@@ -13,6 +13,7 @@ mod private;
 mod private_net;
 mod private_rules;
 mod scriptguard;
+mod snapshot;
 mod scriptguard_rules;
 mod tor;
 mod tor_rules;
@@ -486,6 +487,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         tab_reload,
         tab_show,
         tab_hide_all,
+        snapshot::tab_snapshot,
         tab_close,
         set_viewport,
         set_layout,

@@ -615,8 +615,8 @@ function setupPrivate() {
   // the popover covers the page like the menu: hide native views meanwhile
   const pop = document.getElementById('private-pop');
   new MutationObserver(() => {
-    const open = !pop.hidden;
-    if (open !== pickerOpen) { pickerOpen = open; showActiveNative(); }
+    pickerSources.private = !pop.hidden;
+    setPickerOpen(pickerSources.main || pickerSources.private);
   }).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('popbro-lang-change', () => {
     syncTexts();

@@ -258,16 +258,50 @@ function listenNative() {
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
 }
 
-/* ---------- Popovers: native webviews would cover them, so hide tabs ---------- */
+/* ---------- Popovers: native webviews would cover them, so hide tabs ----------
+   So the page doesn't vanish behind the popover (the start page would show
+   through), a still image of the tab is painted in its place meanwhile. */
+const pickerSources = { main: false, private: false };
+let pickerWant = false;
+let pickerSeq = 0;
+
+function pageSnapHide() {
+  const snap = document.getElementById('page-snap');
+  snap.hidden = true;
+  snap.removeAttribute('src');
+}
+
+async function setPickerOpen(open, allowSnap = true) {
+  if (isLocked()) pageSnapHide(); // never leave page content on screen while locked
+  if (open === pickerWant) return;
+  pickerWant = open;
+  const seq = ++pickerSeq;
+  const snap = document.getElementById('page-snap');
+  if (open) {
+    const t = getTab(activeId);
+    const blocked = (typeof split !== 'undefined' && split && split.active)
+      || (typeof privateHoldsTab === 'function' && privateHoldsTab(activeId))
+      || (typeof guardHoldsTab === 'function' && guardHoldsTab(activeId));
+    if (allowSnap && t && t.url && !blocked) {
+      const url = await invoke('tab_snapshot', { id: t.id });
+      if (seq !== pickerSeq) return; // closed again meanwhile
+      if (url && !isLocked()) { snap.src = url; snap.hidden = false; }
+    }
+  }
+  pickerOpen = open;
+  showActiveNative();
+  // native view needs a moment to repaint before the picture goes away
+  if (!open) setTimeout(() => { if (seq === pickerSeq) pageSnapHide(); }, 150);
+}
+
 function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
   const extPop = document.getElementById('ext-pop');
   const update = () => {
-    const open = !menu.hidden || !shield.hidden || !extPop.hidden || isLocked() || isAssembling();
-    if (open === pickerOpen) return;
-    pickerOpen = open;
-    showActiveNative();
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden;
+    pickerSources.main = pop || isLocked() || isAssembling();
+    setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
   const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
   new MutationObserver(update).observe(menu, opts);
