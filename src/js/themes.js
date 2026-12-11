@@ -1,4 +1,5 @@
-// Registered themes. `swatch` is the preview shown in the theme picker.
+// Registered themes. `swatch` is the preview shown in the theme picker; the
+// visible name comes from the language files (key "theme.<id>").
 const POPBRO_THEMES = [
   { id: 'pop-dark', name: 'Pop Dark', swatch: 'linear-gradient(135deg,#2a2e35,#48b9c7 60%,#faa41a)' },
   { id: 'pop-light', name: 'Pop Light', swatch: 'linear-gradient(135deg,#ffffff,#2b8a99 60%,#e08b00)' },
@@ -9,6 +10,12 @@ const POPBRO_THEMES = [
 
 const THEME_KEY = 'popbro.theme';
 
+function themeName(theme) {
+  const key = `theme.${theme.id}`;
+  const s = typeof t === 'function' ? t(key) : key;
+  return s === key ? theme.name : s;
+}
+
 function applyTheme(id) {
   if (!POPBRO_THEMES.some((t) => t.id === id)) id = POPBRO_THEMES[0].id;
   document.documentElement.dataset.theme = id;
@@ -18,16 +25,20 @@ function applyTheme(id) {
   });
 }
 
+/* (Re)build the theme chips inside the ☰ menu (#theme-picker). Safe to call
+   again after a language change. */
 function buildThemePicker() {
-  // Theme chips live inside the ☰ menu (#theme-picker inside #menu).
   const picker = document.getElementById('theme-picker');
   picker.innerHTML = POPBRO_THEMES.map(
-    (t) => `<button class="theme-option" data-theme="${t.id}" title="${t.name}">
-      <span class="theme-swatch" style="background:${t.swatch}"></span><span class="theme-name">${t.name}</span></button>`
+    (th) => `<button class="theme-option" data-theme="${th.id}" title="${themeName(th)}">
+      <span class="theme-swatch" style="background:${th.swatch}"></span><span class="theme-name">${themeName(th)}</span></button>`
   ).join('');
-  picker.addEventListener('click', (e) => {
-    const opt = e.target.closest('.theme-option');
-    if (opt) applyTheme(opt.dataset.theme);
-  });
+  if (!picker.dataset.wired) {
+    picker.dataset.wired = '1';
+    picker.addEventListener('click', (e) => {
+      const opt = e.target.closest('.theme-option');
+      if (opt) applyTheme(opt.dataset.theme);
+    });
+  }
   applyTheme(localStorage.getItem(THEME_KEY) || POPBRO_THEMES[0].id);
 }

@@ -76,9 +76,10 @@
 /* ---------- Dynamic Island ---------- */
 .dynamic-island {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   top: 0;
-  transform: translateX(-50%);
+  margin: 0 auto; /* centered without transform: the start-up animation owns transform */
   width: 240px;
   height: 30px;
   border-radius: 0 0 18px 18px;
