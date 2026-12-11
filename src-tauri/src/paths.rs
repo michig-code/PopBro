@@ -41,6 +41,10 @@ pub fn data_root<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
             .app_local_data_dir()
             .unwrap_or_else(|_| std::env::temp_dir().join("popbro"))
     });
+    // Dev builds (`npm run dev`) keep their own data, so local testing never
+    // touches the real, password-protected profile (see vault::vault_dev_unlock).
+    #[cfg(debug_assertions)]
+    let root = if portable_root().is_none() { root.join("dev-data") } else { root };
     let _ = std::fs::create_dir_all(&root);
     root
 }

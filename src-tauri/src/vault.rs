@@ -849,3 +849,30 @@ pub fn set_setting_json(app: &AppHandle, key: &str, value: serde_json::Value) ->
         }
     })
 }
+
+/// Password of the throw-away vault of dev builds (`npm run dev`).
+#[cfg(debug_assertions)]
+pub const DEV_PASSWORD: &str = "popbro-dev";
+
+/// Dev builds only: set up / unlock their separate test vault without asking,
+/// so local testing needs no password. Release builds return false.
+#[tauri::command]
+pub async fn vault_dev_unlock(app: AppHandle) -> Result<bool, String> {
+    #[cfg(debug_assertions)]
+    {
+        if is_unlocked(&app) {
+            return Ok(true);
+        }
+        if Files::new(&app).vault().exists() {
+            vault_unlock(app, DEV_PASSWORD.into()).await?;
+        } else {
+            vault_setup(app, DEV_PASSWORD.into()).await?;
+        }
+        Ok(true)
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = app;
+        Ok(false)
+    }
+}
