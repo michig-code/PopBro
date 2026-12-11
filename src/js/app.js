@@ -248,6 +248,7 @@ function syncChrome() {
     if (internal) renderSettings();
   }
   syncShield();
+  if (typeof siteSyncIcon === 'function') siteSyncIcon();
   if (typeof aiSyncContext === 'function') aiSyncContext();
 }
 
@@ -408,9 +409,11 @@ function watchPicker() {
   const shield = document.getElementById('shield-pop');
   const extPop = document.getElementById('ext-pop');
   const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
+  const sitePop = document.getElementById('site-pop'); // lock icon: site info
+  const permPop = document.getElementById('perm-pop'); // permission prompt
   const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || extra.some((p) => !p.hidden);
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden);
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -419,6 +422,8 @@ function watchPicker() {
   new MutationObserver(update).observe(shield, opts);
   new MutationObserver(update).observe(extPop, opts);
   new MutationObserver(update).observe(omniPop, opts);
+  new MutationObserver(update).observe(sitePop, opts);
+  new MutationObserver(update).observe(permPop, opts);
   extra.forEach((p) => new MutationObserver(update).observe(p, opts));
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
@@ -497,6 +502,7 @@ function demoBackend(cmd, a) {
     case 'omni_suggest': return wait(180).then(() => (typeof omniDemoSuggest === 'function' ? omniDemoSuggest(a.q) : []));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
+    case 'site_info': case 'site_perm_set': case 'site_reset': case 'site_clear_data': case 'permission_answer': return siteDemo(cmd, a);
     default: return Promise.resolve();
   }
 }
