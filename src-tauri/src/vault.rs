@@ -131,6 +131,9 @@ impl Files {
     fn store(&self) -> PathBuf {
         self.root.join("store.enc")
     }
+    fn pin(&self) -> PathBuf {
+        self.root.join("pin.json")
+    }
     fn profile_enc(&self) -> PathBuf {
         self.root.join("profile.enc")
     }
@@ -446,8 +449,19 @@ pub async fn vault_unlock(app: AppHandle, password: String) -> Result<(), String
             std::thread::sleep(Duration::from_millis(800));
             return Err(WRONG_PASSWORD.into());
         };
-        // Already unlocked (e.g. a failed lock kept the key): password was
-        // still verified above, so this is no bypass.
+        open_with_key(&app, &f, key)
+    })
+    .await;
+    after_unlock(&app2, &res, "unlock");
+    res
+}
+
+/// Second half of an unlock, once the key is verified (password or PIN).
+/// Caller holds the `op` lock.
+fn open_with_key(app: &AppHandle, f: &Files, key: Key) -> Result<(), String> {
+        let st = state(app);
+        // Already unlocked (e.g. a failed lock kept the key): the secret was
+        // still verified by the caller, so this is no bypass.
         if st.inner.lock().unwrap().key.is_some() {
             return Ok(());
         }
@@ -479,10 +493,6 @@ pub async fn vault_unlock(app: AppHandle, password: String) -> Result<(), String
         g.key = Some(key);
         g.store = store;
         Ok(())
-    })
-    .await;
-    after_unlock(&app2, &res, "unlock");
-    res
 }
 
 /// Cache hot-path flags once the store is readable; log the outcome.
@@ -548,6 +558,8 @@ pub async fn vault_change_password(
             }
         }
         let _ = fs::remove_file(&marker);
+        // the PIN wraps the old key: it has to be set up again
+        let _ = fs::remove_file(f.pin());
 
         let mut g = st.inner.lock().unwrap();
         if g.key.is_some() {
@@ -556,6 +568,119 @@ pub async fn vault_change_password(
         Ok(())
     })
     .await
+}
+
+/* ------------------------------------------------------------------ PIN */
+
+/// Wrong PINs in a row before the PIN is deleted (password needed then).
+const PIN_MAX_FAILURES: u32 = 5;
+const PIN_ENTROPY: &[u8] = b"PopBro vault PIN";
+
+#[derive(Serialize)]
+pub struct PinStatus {
+    enabled: bool,
+    digits: u32,
+    supported: bool,
+}
+
+fn read_pin(f: &Files) -> Option<vc::PinFile> {
+    fs::read(f.pin()).ok().and_then(|b| serde_json::from_slice(&b).ok())
+}
+
+#[tauri::command]
+pub async fn vault_pin_status(app: AppHandle) -> PinStatus {
+    let pf = read_pin(&Files::new(&app));
+    PinStatus { enabled: pf.is_some(), digits: pf.map(|p| p.digits).unwrap_or(0), supported: cfg!(windows) }
+}
+
+/// Set up (or replace) the PIN. Needs the unlocked vault AND the password.
+#[tauri::command]
+pub async fn vault_pin_set(app: AppHandle, webview: tauri::Webview, password: String, pin: String) -> Result<(), String> {
+    if webview.label() != "ui" {
+        return Err("not allowed from this webview".into());
+    }
+    let password = Zeroizing::new(password);
+    let pin = Zeroizing::new(pin);
+    require_unlocked(&app)?;
+    if !vc::valid_pin(&pin) {
+        return Err("PIN muss 4 bis 8 Ziffern haben".into());
+    }
+    blocking(move || {
+        let st = state(&app);
+        let _op = st.op.lock().unwrap();
+        let f = Files::new(&app);
+        let vf = read_vault_file(&f.vault())?;
+        let Some(key) = vf.open(&password)? else {
+            std::thread::sleep(Duration::from_millis(800));
+            return Err(WRONG_PASSWORD.into());
+        };
+        let pf = vc::pin_wrap(&pin, &key, |d| crate::dpapi::protect(d, Some(PIN_ENTROPY)))?;
+        write_json_atomic(&f.pin(), &pf)?;
+        crate::diag::log("vault PIN set up");
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn vault_pin_remove(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    if webview.label() != "ui" {
+        return Err("not allowed from this webview".into());
+    }
+    require_unlocked(&app)?;
+    let f = Files::new(&app);
+    match fs::remove_file(f.pin()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[tauri::command]
+pub async fn vault_unlock_pin(app: AppHandle, pin: String) -> Result<(), String> {
+    let pin = Zeroizing::new(pin);
+    let app2 = app.clone();
+    let res = blocking(move || {
+        let st = state(&app);
+        let _op = st.op.lock().unwrap();
+        let f = Files::new(&app);
+        let mut pf = read_pin(&f).ok_or("PIN ist nicht eingerichtet")?;
+        if pf.failures >= PIN_MAX_FAILURES {
+            let _ = fs::remove_file(f.pin());
+            return Err("PIN gesperrt".into());
+        }
+        let key = match vc::pin_unwrap(&pf, &pin, |d| crate::dpapi::unprotect(d, Some(PIN_ENTROPY))) {
+            Ok(Some(k)) => k,
+            Ok(None) => {
+                pf.failures += 1;
+                // growing delay on top of Argon2
+                std::thread::sleep(Duration::from_millis(600 * pf.failures as u64));
+                if pf.failures >= PIN_MAX_FAILURES {
+                    let _ = fs::remove_file(f.pin());
+                    return Err("PIN gesperrt".into());
+                }
+                write_json_atomic(&f.pin(), &pf)?;
+                return Err(format!("Falsche PIN ({})", PIN_MAX_FAILURES - pf.failures));
+            }
+            Err(e) => {
+                let _ = fs::remove_file(f.pin());
+                return Err(format!("PIN ungültig: {e}"));
+            }
+        };
+        // the key must still be the vault's (password may have changed elsewhere)
+        let vf = read_vault_file(&f.vault())?;
+        if !vf.verifier_matches(&key) {
+            let _ = fs::remove_file(f.pin());
+            return Err("PIN ungültig: Passwort wurde geändert".into());
+        }
+        if pf.failures > 0 {
+            pf.failures = 0;
+            let _ = write_json_atomic(&f.pin(), &pf);
+        }
+        open_with_key(&app, &f, key)
+    })
+    .await;
+    after_unlock(&app2, &res, "PIN unlock");
+    res
 }
 
 /* ------------------------------------------------------------ bookmarks */

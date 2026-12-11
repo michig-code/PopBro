@@ -542,6 +542,50 @@ registerStrings("zh", {
   "set.open": "打开",
 });
 
+// Settings page + data import
+registerStrings("zh", {
+  "set.sec.bookmarks": "书签",
+  "set.secSub.bookmarks": "地址栏中的星形 ☆ 可保存当前打开的页面。在此统一管理所有书签。",
+  "set.bmFind": "搜索书签",
+  "set.bmTitle": "名称",
+  "set.bmEmpty": "暂无书签。点击地址栏中的星形，或从其他浏览器导入。",
+  "set.bmHint": "书签也可在 ☰ 菜单中找到。书签以加密方式存储在保险库中。",
+  "set.bmAll": "管理所有书签",
+  "set.impChoose": "选择要从每个浏览器导入的内容。",
+  "set.impChooseBtn": "选择",
+  "set.impNothing": "请至少选择一种数据类型",
+  "set.imp.cookies": "Cookie（登录信息）",
+  "set.imp.viaCsv": "通过 CSV",
+  "set.res.cookies": "{n} 个 Cookie",
+  "set.res.cookiesSkipped": "无法导入 {n} 个 Cookie（较新的 Chrome 加密方式或无效数据）。",
+});
+
+// Settings page + data import
+registerStrings("zh", {
+  "pin.title": "PIN 解锁",
+  "pin.setSub": "与手机相同：用 4–8 位数字代替长密码",
+  "pin.on": "已开启 · {n} 位数字",
+  "pin.off": "关闭",
+  "pin.setup": "设置 PIN",
+  "pin.remove": "移除 PIN",
+  "pin.removed": "已移除 PIN",
+  "pin.saved": "PIN 已保存",
+  "pin.curPw": "浏览器密码",
+  "pin.new": "新 PIN（4–8 位数字）",
+  "pin.repeat": "重复输入 PIN",
+  "pin.save": "保存",
+  "pin.hint": "PIN 仅适用于此电脑上的 Windows 账户。连续输错 5 次后将被删除，需要重新使用密码。",
+  "pin.enter": "PIN",
+  "pin.sub": "输入 PIN 以解锁 PopBro。",
+  "pin.usePw": "改用密码",
+  "pin.usePin": "使用 PIN 解锁",
+  "pin.errShort": "PIN 太短",
+  "pin.errFormat": "PIN 必须为 4 到 8 位数字",
+  "pin.errMatch": "两次输入的 PIN 不一致",
+  "pin.wrong": "PIN 错误，还剩 {n} 次尝试机会",
+  "pin.locked": "错误次数过多。PIN 已被删除，请使用密码解锁。",
+  "pin.invalid": "PIN 已失效，请使用密码解锁。",
+});
 /* Omnibox: suggestions */
 registerStrings('zh', {
   "omni.sec.suggest": "建议",

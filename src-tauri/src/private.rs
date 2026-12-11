@@ -872,7 +872,7 @@ pub mod win {
     }
 
     /// Write cookies into the private webview's (InPrivate) cookie store.
-    async fn put_cookies(dst: &Webview, cookies: Vec<pr::CookieData>) -> Result<usize, String> {
+    pub(crate) async fn put_cookies(dst: &Webview, cookies: Vec<pr::CookieData>) -> Result<usize, String> {
         let (tx, rx) = tokio::sync::oneshot::channel::<Result<usize, String>>();
         dst.with_webview(move |w| {
             let run = || -> windows::core::Result<usize> {

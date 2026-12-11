@@ -542,6 +542,50 @@ registerStrings("uk", {
   "set.open": "Відкрити",
 });
 
+// Settings page + data import
+registerStrings("uk", {
+  "set.sec.bookmarks": "Закладки",
+  "set.secSub.bookmarks": "Зірочка ☆ в адресному рядку зберігає відкриту сторінку. Керуйте всіма закладками тут.",
+  "set.bmFind": "Пошук закладок",
+  "set.bmTitle": "Назва",
+  "set.bmEmpty": "Закладок ще немає. Натисніть зірочку в адресному рядку або імпортуйте їх з іншого браузера.",
+  "set.bmHint": "Закладки також є в меню ☰. Вони зберігаються в сховищі у зашифрованому вигляді.",
+  "set.bmAll": "Керувати всіма закладками",
+  "set.impChoose": "Виберіть, що перенести з кожного браузера.",
+  "set.impChooseBtn": "Вибрати",
+  "set.impNothing": "Виберіть принаймні один тип даних",
+  "set.imp.cookies": "Cookie-файли (входи в облікові записи)",
+  "set.imp.viaCsv": "через CSV",
+  "set.res.cookies": "Cookie-файлів: {n}",
+  "set.res.cookiesSkipped": "Не вдалося перенести cookie-файли: {n} (новіше шифрування Chrome або некоректні дані).",
+});
+
+// Settings page + data import
+registerStrings("uk", {
+  "pin.title": "Розблокування PIN-кодом",
+  "pin.setSub": "Як на телефоні: 4–8 цифр замість довгого пароля",
+  "pin.on": "Увімк. · {n} цифр",
+  "pin.off": "Вимк.",
+  "pin.setup": "Налаштувати PIN-код",
+  "pin.remove": "Видалити PIN-код",
+  "pin.removed": "PIN-код видалено",
+  "pin.saved": "PIN-код збережено",
+  "pin.curPw": "Пароль браузера",
+  "pin.new": "Новий PIN-код (4–8 цифр)",
+  "pin.repeat": "Повторіть PIN-код",
+  "pin.save": "Зберегти",
+  "pin.hint": "PIN-код працює лише в обліковому записі Windows на цьому ПК. Після 5 невірних спроб його буде видалено, і знову знадобиться пароль.",
+  "pin.enter": "PIN-код",
+  "pin.sub": "Введіть PIN-код, щоб розблокувати PopBro.",
+  "pin.usePw": "Ввести пароль",
+  "pin.usePin": "Розблокувати PIN-кодом",
+  "pin.errShort": "PIN-код занадто короткий",
+  "pin.errFormat": "PIN-код має містити від 4 до 8 цифр",
+  "pin.errMatch": "PIN-коди не збігаються",
+  "pin.wrong": "Невірний PIN-код – залишилось спроб: {n}",
+  "pin.locked": "Забагато невірних спроб. PIN-код видалено – розблокуйте паролем.",
+  "pin.invalid": "PIN-код більше не дійсний – розблокуйте паролем.",
+});
 /* Omnibox: suggestions */
 registerStrings('uk', {
   "omni.sec.suggest": "Підказки",

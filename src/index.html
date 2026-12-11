@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="css/private.css" />
   <link rel="stylesheet" href="css/settings.css" />
   <link rel="stylesheet" href="css/omni.css" />
+  <link rel="stylesheet" href="css/tabs.css" />
+  <link rel="stylesheet" href="css/island.css" />
   <link rel="stylesheet" href="css/startpage.css" />
 </head>
 <body>
@@ -38,6 +40,12 @@
         </button>
       </div>
 
+      <!-- Tabs: right of the wordmark, flowing around the Dynamic Island (tabs.js) -->
+      <div class="tabstrip" id="tabstrip" data-tauri-drag-region>
+        <div class="tabs" id="tabs" data-tauri-drag-region></div>
+        <button class="ico small new-tab" id="btn-newtab" title="Neuer Tab" data-i18n-title="tab.new"><span data-icon="plus"></span></button>
+      </div>
+
       <div class="dynamic-island" id="island" tabindex="0" aria-label="Dynamic Island">
         <div class="island-compact">
           <span class="island-icon" data-icon="lock"></span>
@@ -45,8 +53,17 @@
           <span class="island-sep"></span>
           <span class="island-badge" id="island-trackers">0</span>
           <span class="island-enc" id="island-enc"><span data-icon="mask"></span><span data-i18n="private.encrypted">Verschlüsselt</span></span>
+          <span class="island-eq" id="island-eq" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <i class="island-progress" id="island-progress" aria-hidden="true"></i>
+        <!-- live activity (island.js): short notices with an optional action -->
+        <div class="island-activity" id="island-activity" aria-live="polite">
+          <span class="ia-icon"></span>
+          <div class="ia-text"><b></b><small></small></div>
+          <button class="ia-action" type="button"></button>
         </div>
         <div class="island-expanded">
+          <div class="island-tiles">
           <div class="island-tile">
             <span class="tile-icon" data-icon="shield"></span>
             <div><b id="tile-trackers">0</b><small data-i18n="island.trackers">Tracker blockiert</small></div>
@@ -67,10 +84,26 @@
             <span class="tile-icon" data-icon="tabs"></span>
             <div><b id="tile-tabs">1</b><small data-i18n="island.tabsOpen">Tabs offen</small></div>
           </div>
+          <button class="island-tile island-action normal-only" id="tile-perf" type="button">
+            <span class="tile-icon" data-icon="gauge"></span>
+            <div><b id="tile-perf-ram">– MB</b><small id="tile-perf-sub" data-i18n="perf.tile">Leistung</small></div>
+          </button>
           <button class="island-tile island-action normal-only" id="tile-summary" type="button">
             <span class="tile-icon" data-icon="spark"></span>
             <div><b data-i18n="ai.islandSummary">Zusammenfassen</b><small data-i18n="ai.islandSummarySub">mit KI</small></div>
           </button>
+          </div>
+          <div class="island-media" id="island-media" hidden>
+            <span class="im-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="im-text"><b id="im-title"></b><small id="im-host"></small></div>
+            <button class="island-pill" id="im-go" type="button" data-i18n="isl.goTo">Hin</button>
+            <button class="island-pill" id="im-mute" type="button"><span data-icon="volume"></span><span id="im-mute-text"></span></button>
+          </div>
+          <div class="island-actions">
+            <button class="island-pill" id="ia-copy" type="button"><span data-icon="copy"></span><span data-i18n="isl.copyLink">Link kopieren</span></button>
+            <button class="island-pill" id="ia-reopen" type="button"><span data-icon="undo"></span><span data-i18n="isl.reopen">Geschlossenen Tab öffnen</span></button>
+            <button class="island-pill normal-only" id="ia-sleep" type="button"><span data-icon="moon"></span><span data-i18n="isl.sleepAll">Hintergrund-Tabs schlafen legen</span></button>
+          </div>
           <div class="island-clock" id="island-clock">--:--</div>
         </div>
       </div>
@@ -107,11 +140,8 @@
 
     </nav>
 
-    <!-- Tabs -->
-    <div class="tabstrip" id="tabstrip" data-tauri-drag-region>
-      <div class="tabs" id="tabs"></div>
-      <button class="ico small new-tab" id="btn-newtab" title="Neuer Tab" data-i18n-title="tab.new"><span data-icon="plus"></span></button>
-    </div>
+    <!-- Bookmarks: own glass bubbles under the address bar (bmbar.js) -->
+    <div class="bmbar" id="bmbar" hidden></div>
 
     <!-- Page area (Phase 2: real WebView2 tab views are placed here) -->
     <div class="stage" id="stage">
@@ -352,6 +382,38 @@
     </div>
   </div>
 
+  <!-- Tab group editor (tabs.js) -->
+  <div class="menu-pop tg-pop" id="tg-pop" data-covers-page hidden>
+    <input id="tg-name" type="text" spellcheck="false" autocomplete="off" maxlength="40" data-i18n-placeholder="tg.name" />
+    <div class="tg-colors"></div>
+    <div class="menu-sep"></div>
+    <button class="menu-item" id="tg-newtab" type="button"><span data-icon="plus"></span><span data-i18n="tg.newTab">Neuer Tab in der Gruppe</span></button>
+    <button class="menu-item" id="tg-ungroup" type="button"><span data-icon="ungroup"></span><span data-i18n="tg.ungroup">Gruppierung aufheben</span></button>
+    <button class="menu-item" id="tg-closeall" type="button"><span data-icon="close"></span><span data-i18n="tg.closeAll">Gruppe schließen</span></button>
+  </div>
+
+  <!-- Performance limiter (perf.js) -->
+  <div class="menu-pop perf-pop" id="perf-pop" data-covers-page hidden>
+    <div class="menu-head"><span data-icon="gauge"></span><span data-i18n="perf.title">Leistung</span></div>
+    <div class="perf-live">
+      <div class="perf-meter"><small data-i18n="perf.ram">Arbeitsspeicher</small><b id="perf-ram">–</b><i class="perf-bar"><i id="perf-ram-bar"></i></i></div>
+      <div class="perf-meter"><small data-i18n="perf.cpu">Prozessor</small><b id="perf-cpu">–</b><svg class="perf-spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline id="perf-cpu-line" points="" /></svg></div>
+    </div>
+    <div class="perf-note" id="perf-note"></div>
+    <div class="menu-sep"></div>
+    <div class="perf-row"><span data-icon="moon"></span><div><b data-i18n="perf.sleep">Tabs schlafen legen</b><small data-i18n="perf.sleepSub">Nicht benutzte Hintergrund-Tabs ruhen und sparen Strom</small></div></div>
+    <div class="perf-seg" data-perf="sleep_min"></div>
+    <div class="perf-row"><span data-icon="memory"></span><div><b data-i18n="perf.ramLimit">RAM-Grenze</b><small data-i18n="perf.ramLimitSub">Darüber werden die ältesten Hintergrund-Tabs entladen</small></div></div>
+    <div class="perf-seg" data-perf="ram_mb"></div>
+    <div class="perf-row"><span data-icon="gauge"></span><div><b data-i18n="perf.cpuLimit">CPU-Grenze pro Seite</b><small data-i18n="perf.cpuLimitSub">Eine Seite darf höchstens so viel Prozessor nutzen</small></div></div>
+    <div class="perf-seg" data-perf="cpu"></div>
+    <div class="perf-row"><span data-icon="film"></span><div><b data-i18n="perf.fps">Bildrate von Seiten</b><small data-i18n="perf.fpsSub">Drosselt Animationen und Spiele</small></div></div>
+    <div class="perf-seg" data-perf="fps"></div>
+    <label class="perf-row perf-toggle"><span data-icon="leaf"></span><div><b data-i18n="perf.eco">Sparmodus für PopBro</b><small data-i18n="perf.ecoSub">Weniger Glas-Effekte und Animationen</small></div><input type="checkbox" id="perf-eco" /><i class="perf-switch"></i></label>
+    <div class="menu-sep"></div>
+    <button class="menu-item" id="perf-sleep-now" type="button"><span data-icon="moon"></span><span data-i18n="isl.sleepAll">Hintergrund-Tabs schlafen legen</span></button>
+  </div>
+
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
     <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
@@ -367,10 +429,12 @@
     <div class="menu-sep"></div>
     <div class="menu-head"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
     <div class="menu-bookmarks" id="menu-bookmarks"></div>
+    <button class="menu-item menu-sub" id="menu-bm-all"><span data-icon="bookmark"></span><span data-i18n="set.bmAll">Alle Lesezeichen verwalten</span><kbd>Strg+Shift+O</kbd></button>
     <div class="menu-sep"></div>
     <button class="menu-item" id="menu-fullscreen"><span data-icon="expand"></span><span data-i18n="menu.fullscreen">Vollbild</span><kbd>F11</kbd></button>
     <button class="menu-item" id="menu-settings"><span data-icon="gear"></span><span data-i18n="set.title">Einstellungen</span><kbd>Strg+,</kbd></button>
     <button class="menu-item" id="menu-history"><span data-icon="tabs"></span><span data-i18n="set.sec.history">Verlauf</span><kbd>Strg+H</kbd></button>
+    <button class="menu-item normal-only" id="menu-perf" type="button"><span data-icon="gauge"></span><span data-i18n="perf.title">Leistung</span></button>
     <button class="menu-item" id="menu-import"><span data-icon="vault"></span><span data-i18n="set.menuImport">Browserdaten importieren</span></button>
     <div class="menu-sep"></div>
     <button class="menu-item" id="menu-private"><span data-icon="mask"></span><span data-i18n="private.newWindow">Neues privates Fenster</span><kbd data-i18n="private.newKbd">Strg+Shift+N</kbd></button>
@@ -408,6 +472,7 @@
         <label class="lock-field">
           <span data-icon="key"></span>
           <input id="lock-pw" type="password" placeholder="Browser-Passwort" spellcheck="false" />
+          <span class="pin-dots" id="pin-dots" aria-hidden="true"></span>
           <button type="button" class="lock-eye" id="lock-eye" title="Passwort anzeigen" data-i18n-title="lock.showPw" tabindex="-1"><span data-icon="eye"></span></button>
         </label>
         <div class="lock-meter" id="lock-meter"><i></i><small id="lock-meter-text"></small></div>
@@ -420,6 +485,7 @@
           <span class="btn-text" id="lock-btn-text">Entsperren</span>
           <span class="spinner"></span>
         </button>
+        <button type="button" class="lock-alt" id="lock-alt" hidden></button>
       </form>
 
       <div class="lock-busy" id="lock-busy"><span class="spinner big"></span><span id="lock-busy-text">Verschlüssele …</span></div>
@@ -564,6 +630,10 @@
   <script src="js/guard.js"></script>
   <script src="js/siteinfo.js"></script>
   <script src="js/ext.js"></script>
+  <script src="js/tabs.js"></script>
+  <script src="js/island.js"></script>
+  <script src="js/perf.js"></script>
+  <script src="js/bmbar.js"></script>
   <script src="js/split.js"></script>
   <script src="js/omni.js"></script>
   <script src="js/startpage.js"></script>

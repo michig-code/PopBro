@@ -542,6 +542,50 @@ registerStrings("ko", {
   "set.open": "열기",
 });
 
+// Settings page + data import
+registerStrings("ko", {
+  "set.sec.bookmarks": "북마크",
+  "set.secSub.bookmarks": "주소 표시줄의 ☆ 별을 누르면 열린 페이지가 저장됩니다. 모든 북마크는 여기에서 관리하세요.",
+  "set.bmFind": "북마크 검색",
+  "set.bmTitle": "이름",
+  "set.bmEmpty": "아직 북마크가 없습니다. 주소 표시줄의 별을 클릭하거나 다른 브라우저에서 가져오세요.",
+  "set.bmHint": "북마크는 ☰ 메뉴에도 있습니다. 금고에 암호화되어 저장됩니다.",
+  "set.bmAll": "모든 북마크 관리",
+  "set.impChoose": "각 브라우저에서 가져올 항목을 선택하세요.",
+  "set.impChooseBtn": "선택",
+  "set.impNothing": "데이터 종류를 하나 이상 선택하세요",
+  "set.imp.cookies": "쿠키(로그인)",
+  "set.imp.viaCsv": "CSV로",
+  "set.res.cookies": "쿠키 {n}개",
+  "set.res.cookiesSkipped": "쿠키 {n}개를 가져올 수 없습니다(최신 Chrome 암호화 방식이거나 잘못된 쿠키).",
+});
+
+// Settings page + data import
+registerStrings("ko", {
+  "pin.title": "PIN으로 잠금 해제",
+  "pin.setSub": "휴대폰과 같이: 긴 비밀번호 대신 4~8자리 숫자",
+  "pin.on": "사용 · {n}자리",
+  "pin.off": "사용 안 함",
+  "pin.setup": "PIN 설정",
+  "pin.remove": "PIN 제거",
+  "pin.removed": "PIN이 제거되었습니다",
+  "pin.saved": "PIN이 저장되었습니다",
+  "pin.curPw": "브라우저 비밀번호",
+  "pin.new": "새 PIN (4~8자리)",
+  "pin.repeat": "PIN 다시 입력",
+  "pin.save": "저장",
+  "pin.hint": "PIN은 이 PC의 Windows 계정에서만 작동합니다. 잘못된 시도가 5회 누적되면 삭제되며 다시 비밀번호를 입력해야 합니다.",
+  "pin.enter": "PIN",
+  "pin.sub": "PopBro의 잠금을 해제하려면 PIN을 입력하세요.",
+  "pin.usePw": "대신 비밀번호 사용",
+  "pin.usePin": "PIN으로 잠금 해제",
+  "pin.errShort": "PIN이 너무 짧습니다",
+  "pin.errFormat": "PIN은 4~8자리 숫자여야 합니다",
+  "pin.errMatch": "PIN이 일치하지 않습니다",
+  "pin.wrong": "PIN이 잘못되었습니다 – 남은 시도 {n}회",
+  "pin.locked": "잘못된 시도가 너무 많습니다. PIN이 삭제되었습니다 – 비밀번호로 잠금을 해제하세요.",
+  "pin.invalid": "PIN이 더 이상 유효하지 않습니다 – 비밀번호로 잠금을 해제하세요.",
+});
 /* Omnibox: suggestions */
 registerStrings('ko', {
   "omni.sec.suggest": "추천",

@@ -542,6 +542,50 @@ registerStrings("it", {
   "set.open": "Apri",
 });
 
+// Settings page + data import
+registerStrings("it", {
+  "set.sec.bookmarks": "Segnalibri",
+  "set.secSub.bookmarks": "La stella ☆ nella barra degli indirizzi salva la pagina aperta. Gestiscili tutti qui.",
+  "set.bmFind": "Cerca segnalibri",
+  "set.bmTitle": "Nome",
+  "set.bmEmpty": "Nessun segnalibro per ora. Fai clic sulla stella nella barra degli indirizzi o importali da un altro browser.",
+  "set.bmHint": "I segnalibri si trovano anche nel menu ☰. Sono archiviati crittografati nel vault.",
+  "set.bmAll": "Gestisci tutti i segnalibri",
+  "set.impChoose": "Scegli cosa importare da ogni browser.",
+  "set.impChooseBtn": "Scegli",
+  "set.impNothing": "Seleziona almeno un tipo di dati",
+  "set.imp.cookies": "Cookie (accessi)",
+  "set.imp.viaCsv": "tramite CSV",
+  "set.res.cookies": "{n} cookie",
+  "set.res.cookiesSkipped": "Impossibile importare {n} cookie (crittografia più recente di Chrome o non validi).",
+});
+
+// Settings page + data import
+registerStrings("it", {
+  "pin.title": "Sblocco con PIN",
+  "pin.setSub": "Come sullo smartphone: da 4 a 8 cifre invece della password lunga",
+  "pin.on": "Attivo · {n} cifre",
+  "pin.off": "Disattivo",
+  "pin.setup": "Imposta PIN",
+  "pin.remove": "Rimuovi PIN",
+  "pin.removed": "PIN rimosso",
+  "pin.saved": "PIN salvato",
+  "pin.curPw": "Password del browser",
+  "pin.new": "Nuovo PIN (4–8 cifre)",
+  "pin.repeat": "Ripeti PIN",
+  "pin.save": "Salva",
+  "pin.hint": "Il PIN funziona solo nel tuo account Windows su questo PC. Dopo 5 tentativi errati viene eliminato e serve di nuovo la password.",
+  "pin.enter": "PIN",
+  "pin.sub": "Inserisci il PIN per sbloccare PopBro.",
+  "pin.usePw": "Usa la password",
+  "pin.usePin": "Sblocca con PIN",
+  "pin.errShort": "Il PIN è troppo corto",
+  "pin.errFormat": "Il PIN deve avere da 4 a 8 cifre",
+  "pin.errMatch": "I PIN non corrispondono",
+  "pin.wrong": "PIN errato – {n} tentativi rimasti",
+  "pin.locked": "Troppi tentativi errati. Il PIN è stato eliminato – sblocca con la password.",
+  "pin.invalid": "Il PIN non è più valido – sblocca con la password.",
+});
 /* Omnibox: suggestions */
 registerStrings('it', {
   "omni.sec.suggest": "Suggerimenti",

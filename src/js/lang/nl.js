@@ -542,6 +542,50 @@ registerStrings("nl", {
   "set.open": "Openen",
 });
 
+// Settings page + data import
+registerStrings("nl", {
+  "set.sec.bookmarks": "Bladwijzers",
+  "set.secSub.bookmarks": "De ster ☆ in de adresbalk slaat de geopende pagina op. Beheer ze allemaal hier.",
+  "set.bmFind": "Bladwijzers doorzoeken",
+  "set.bmTitle": "Naam",
+  "set.bmEmpty": "Nog geen bladwijzers. Klik op de ster in de adresbalk of importeer ze uit een andere browser.",
+  "set.bmHint": "Bladwijzers vind je ook in het ☰-menu. Ze worden versleuteld opgeslagen in de kluis.",
+  "set.bmAll": "Alle bladwijzers beheren",
+  "set.impChoose": "Kies per browser wat je wilt overnemen.",
+  "set.impChooseBtn": "Kiezen",
+  "set.impNothing": "Selecteer ten minste één gegevenstype",
+  "set.imp.cookies": "Cookies (inloggegevens)",
+  "set.imp.viaCsv": "via CSV",
+  "set.res.cookies": "{n} cookies",
+  "set.res.cookiesSkipped": "{n} cookies konden niet worden overgenomen (nieuwere Chrome-versleuteling of ongeldig).",
+});
+
+// Settings page + data import
+registerStrings("nl", {
+  "pin.title": "Ontgrendelen met pincode",
+  "pin.setSub": "Zoals op de telefoon: 4 tot 8 cijfers in plaats van het lange wachtwoord",
+  "pin.on": "Aan · {n} cijfers",
+  "pin.off": "Uit",
+  "pin.setup": "Pincode instellen",
+  "pin.remove": "Pincode verwijderen",
+  "pin.removed": "Pincode verwijderd",
+  "pin.saved": "Pincode opgeslagen",
+  "pin.curPw": "Browserwachtwoord",
+  "pin.new": "Nieuwe pincode (4–8 cijfers)",
+  "pin.repeat": "Pincode herhalen",
+  "pin.save": "Opslaan",
+  "pin.hint": "De pincode werkt alleen in je Windows-account op deze pc. Na 5 foute pogingen wordt hij verwijderd en heb je weer het wachtwoord nodig.",
+  "pin.enter": "Pincode",
+  "pin.sub": "Voer je pincode in om PopBro te ontgrendelen.",
+  "pin.usePw": "Wachtwoord gebruiken",
+  "pin.usePin": "Ontgrendelen met pincode",
+  "pin.errShort": "De pincode is te kort",
+  "pin.errFormat": "De pincode moet uit 4 tot 8 cijfers bestaan",
+  "pin.errMatch": "De pincodes komen niet overeen",
+  "pin.wrong": "Verkeerde pincode – nog {n} pogingen",
+  "pin.locked": "Te veel foute pogingen. De pincode is verwijderd – ontgrendel met je wachtwoord.",
+  "pin.invalid": "De pincode is niet meer geldig – ontgrendel met je wachtwoord.",
+});
 /* Omnibox: suggestions */
 registerStrings('nl', {
   "omni.sec.suggest": "Suggesties",
