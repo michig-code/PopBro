@@ -122,7 +122,7 @@ pub(crate) fn shared_env<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &Ap
 
 /// Tab profile inside the shared environment: every webview showing web
 /// content on the normal (encrypted) profile MUST be built through this.
-pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
+pub(crate) fn shared_profile(builder: WebviewBuilder<tauri::Wry>, app: &AppHandle) -> WebviewBuilder<tauri::Wry> {
     let builder = shared_env(builder, app).profile_identifier(paths::TAB_PROFILE_ID);
     // wry loads every entry of extensions_path after creating the webview and
     // FAILS the whole creation on any error there (missing dir, stray file,
