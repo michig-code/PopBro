@@ -120,7 +120,7 @@ Var ExistingVersion
 Var VersionCompareResult
 
 ; --- PopBro: start page state --------------------------------------------
-; 1 = install, 2 = uninstall, 3 = portable
+; 1 = install, 2 = uninstall, 3 = portable, 4 = update (install over existing)
 Var PopMode
 Var PortableDir
 Var PopInstDirOrig
@@ -134,9 +134,16 @@ Var PopBrowseBtn
 Var PopFontTitle
 Var PopFontSmall
 Var PopTmp
-!define POP_BG   "0x12161B"
+Var PopFontLabel
+Var PopTitleInstall
+Var PopTitleUninstall
+Var PopTitlePortable
+Var PopDescInstallCtl
+Var PopDescUninstallCtl
+Var PopDescPortableCtl
+!define POP_BG   "0x1B1E24"
 !define POP_FG   "0xE8EEF0"
-!define POP_DIM  "0x8FA0A8"
+!define POP_DIM  "0xB8C2C8"
 !define POP_TEAL "0x48B9C7"
 !define POP_ORNG "0xFAA41A"
 
@@ -152,7 +159,7 @@ Var PopTmp
 !include "shortcuts.nsh"
 
 Name "${PRODUCTNAME}"
-BrandingText "${COPYRIGHT}"
+BrandingText "PopBro Setup"
 OutFile "${OUTFILE}"
 
 ; We don't actually use this value as default install path,
@@ -340,6 +347,10 @@ LangString PopOptInstall ${LANG_ENGLISH} "Install"
 LangString PopOptInstall ${LANG_GERMAN}  "Installieren"
 LangString PopDescInstall ${LANG_ENGLISH} "Recommended. Installs PopBro for your user account with Start menu and desktop shortcuts."
 LangString PopDescInstall ${LANG_GERMAN}  "Empfohlen. Installiert PopBro für dein Benutzerkonto mit Startmenü- und Desktop-Verknüpfung."
+LangString PopOptUpdate ${LANG_ENGLISH} "Update"
+LangString PopOptUpdate ${LANG_GERMAN}  "Aktualisieren"
+LangString PopDescUpdate ${LANG_ENGLISH} "Install the new version over the existing installation. Your data (password vault, bookmarks, settings) is kept."
+LangString PopDescUpdate ${LANG_GERMAN}  "Neue Version über die bestehende Installation installieren. Deine Daten (Passwort-Tresor, Lesezeichen, Einstellungen) bleiben erhalten."
 LangString PopOptUninstall ${LANG_ENGLISH} "Uninstall"
 LangString PopOptUninstall ${LANG_GERMAN}  "Deinstallieren"
 LangString PopDescUninstall ${LANG_ENGLISH} "Removes the installed PopBro from this computer."
@@ -366,6 +377,7 @@ FunctionEnd
 Function PopSkipIfPassiveOrPortable
   ${If} $PassiveMode = 1
   ${OrIf} $PopMode = 3
+  ${OrIf} $PopMode = 4
     Abort
   ${EndIf}
 FunctionEnd
@@ -373,6 +385,15 @@ FunctionEnd
 Function PopPageReinstall
   ${If} $PopMode = 3
     Abort
+  ${EndIf}
+  ; Update mode: install over the existing installation without uninstalling
+  ; first (app data is never touched by the install section). A previous WiX
+  ; installation still goes through the regular reinstall page.
+  ${If} $PopMode = 4
+    Call FindWixInstall
+    ${If} $WixSearchResult == ""
+      Abort
+    ${EndIf}
   ${EndIf}
   Call PageReinstall
 FunctionEnd
@@ -404,6 +425,29 @@ Function PopBrowse
   ${EndIf}
 FunctionEnd
 
+Function PopSelectInstall
+  ${NSD_Check} $PopRadioInstall
+  ${NSD_Uncheck} $PopRadioUninstall
+  ${NSD_Uncheck} $PopRadioPortable
+  Call PopUpdatePathState
+FunctionEnd
+
+Function PopSelectUninstall
+  ${If} $PopUninstExists != ""
+    ${NSD_Uncheck} $PopRadioInstall
+    ${NSD_Check} $PopRadioUninstall
+    ${NSD_Uncheck} $PopRadioPortable
+    Call PopUpdatePathState
+  ${EndIf}
+FunctionEnd
+
+Function PopSelectPortable
+  ${NSD_Uncheck} $PopRadioInstall
+  ${NSD_Uncheck} $PopRadioUninstall
+  ${NSD_Check} $PopRadioPortable
+  Call PopUpdatePathState
+FunctionEnd
+
 Function PopModePage
   ; Unattended runs (/S, /P, /UPDATE) always install
   ${If} ${Silent}
@@ -433,36 +477,56 @@ Function PopModePage
   ${IfThen} $(^RTL) = 1 ${|} nsDialogs::SetRTL $(^RTL) ${|}
   SetCtlColors $PopDlg "" ${POP_BG}
 
-  CreateFont $PopFontTitle "Segoe UI" 13 700
+  CreateFont $PopFontTitle "Segoe UI" 14 700
+  CreateFont $PopFontLabel "Segoe UI" 9 700
   CreateFont $PopFontSmall "Segoe UI" 8 400
 
   ; Title
-  ${NSD_CreateLabel} 0 0 100% 16u "PopBro"
+  ${NSD_CreateLabel} 4u 0 -4u 15u "PopBro"
   Pop $0
   SendMessage $0 ${WM_SETFONT} $PopFontTitle 0
   SetCtlColors $0 ${POP_TEAL} ${POP_BG}
 
-  ; Install
-  ${NSD_CreateFirstRadioButton} 4u 22u -4u 10u "$(PopOptInstall)"
+  ; Radio buttons have no text of their own: with visual styles they ignore
+  ; SetCtlColors and would draw dark text on the dark page. Each radio is only
+  ; the circle, the title and description are separate (clickable) labels.
+
+  ; Install / Update (first option)
+  ${NSD_CreateFirstRadioButton} 4u 18u 10u 10u ""
   Pop $PopRadioInstall
-  SetCtlColors $PopRadioInstall ${POP_FG} ${POP_BG}
-  ${NSD_CreateLabel} 16u 33u -4u 16u "$(PopDescInstall)"
-  Pop $0
-  SendMessage $0 ${WM_SETFONT} $PopFontSmall 0
-  SetCtlColors $0 ${POP_DIM} ${POP_BG}
+  ${If} $PopUninstExists == ""
+    ${NSD_CreateLabel} 16u 18u -4u 11u "$(PopOptInstall)"
+  ${Else}
+    ${NSD_CreateLabel} 16u 18u -4u 11u "$(PopOptUpdate)"
+  ${EndIf}
+  Pop $PopTitleInstall
+  SendMessage $PopTitleInstall ${WM_SETFONT} $PopFontLabel 0
+  SetCtlColors $PopTitleInstall ${POP_FG} ${POP_BG}
+  ${If} $PopUninstExists == ""
+    ${NSD_CreateLabel} 16u 29u -4u 17u "$(PopDescInstall)"
+  ${Else}
+    ${NSD_CreateLabel} 16u 29u -4u 17u "$(PopDescUpdate)"
+  ${EndIf}
+  Pop $PopDescInstallCtl
+  SendMessage $PopDescInstallCtl ${WM_SETFONT} $PopFontSmall 0
+  SetCtlColors $PopDescInstallCtl ${POP_DIM} ${POP_BG}
 
   ; Uninstall
-  ${NSD_CreateAdditionalRadioButton} 4u 52u -4u 10u "$(PopOptUninstall)"
+  ${NSD_CreateAdditionalRadioButton} 4u 48u 10u 10u ""
   Pop $PopRadioUninstall
-  SetCtlColors $PopRadioUninstall ${POP_FG} ${POP_BG}
+  ${NSD_CreateLabel} 16u 48u -4u 11u "$(PopOptUninstall)"
+  Pop $PopTitleUninstall
+  SendMessage $PopTitleUninstall ${WM_SETFONT} $PopFontLabel 0
   ${If} $PopUninstExists == ""
-    ${NSD_CreateLabel} 16u 63u -4u 10u "$(PopDescNotInstalled)"
+    SetCtlColors $PopTitleUninstall ${POP_DIM} ${POP_BG}
+    ${NSD_CreateLabel} 16u 59u -4u 17u "$(PopDescNotInstalled)"
   ${Else}
-    ${NSD_CreateLabel} 16u 63u -4u 10u "$(PopDescUninstall)"
+    SetCtlColors $PopTitleUninstall ${POP_FG} ${POP_BG}
+    ${NSD_CreateLabel} 16u 59u -4u 17u "$(PopDescUninstall)"
   ${EndIf}
-  Pop $0
-  SendMessage $0 ${WM_SETFONT} $PopFontSmall 0
-  SetCtlColors $0 ${POP_DIM} ${POP_BG}
+  Pop $PopDescUninstallCtl
+  SendMessage $PopDescUninstallCtl ${WM_SETFONT} $PopFontSmall 0
+  SetCtlColors $PopDescUninstallCtl ${POP_DIM} ${POP_BG}
   ${If} $PopUninstExists == ""
     EnableWindow $PopRadioUninstall 0
     ${If} $PopMode = 2
@@ -471,26 +535,37 @@ Function PopModePage
   ${EndIf}
 
   ; Portable
-  ${NSD_CreateAdditionalRadioButton} 4u 80u -4u 10u "$(PopOptPortable)"
+  ${NSD_CreateAdditionalRadioButton} 4u 78u 10u 10u ""
   Pop $PopRadioPortable
-  SetCtlColors $PopRadioPortable ${POP_FG} ${POP_BG}
+  ${NSD_CreateLabel} 16u 78u -4u 11u "$(PopOptPortable)"
+  Pop $PopTitlePortable
+  SendMessage $PopTitlePortable ${WM_SETFONT} $PopFontLabel 0
+  SetCtlColors $PopTitlePortable ${POP_FG} ${POP_BG}
+  ${NSD_CreateLabel} 16u 89u -4u 17u "$(PopDescPortable)"
+  Pop $PopDescPortableCtl
+  SendMessage $PopDescPortableCtl ${WM_SETFONT} $PopFontSmall 0
+  SetCtlColors $PopDescPortableCtl ${POP_DIM} ${POP_BG}
+
   ${NSD_OnClick} $PopRadioInstall PopUpdatePathState
   ${NSD_OnClick} $PopRadioUninstall PopUpdatePathState
   ${NSD_OnClick} $PopRadioPortable PopUpdatePathState
-  ${NSD_CreateLabel} 16u 91u -4u 16u "$(PopDescPortable)"
-  Pop $0
-  SendMessage $0 ${WM_SETFONT} $PopFontSmall 0
-  SetCtlColors $0 ${POP_DIM} ${POP_BG}
+  ${NSD_OnClick} $PopTitleInstall PopSelectInstall
+  ${NSD_OnClick} $PopDescInstallCtl PopSelectInstall
+  ${NSD_OnClick} $PopTitleUninstall PopSelectUninstall
+  ${NSD_OnClick} $PopDescUninstallCtl PopSelectUninstall
+  ${NSD_OnClick} $PopTitlePortable PopSelectPortable
+  ${NSD_OnClick} $PopDescPortableCtl PopSelectPortable
 
-  ${NSD_CreateText} 16u 110u -66u 12u "$PortableDir"
+  ; Portable path row: edit field + "..." button on the same line
+  ${NSD_CreateText} 16u 108u -62u 13u "$PortableDir"
   Pop $PopPathEdit
   SetCtlColors $PopPathEdit ${POP_FG} 0x20262D
-  ${NSD_CreateButton} -46u 109u 42u 14u "..."
+  ${NSD_CreateButton} -46u 107u 42u 15u "..."
   Pop $PopBrowseBtn
   ${NSD_OnClick} $PopBrowseBtn PopBrowse
 
   ; Footer
-  ${NSD_CreateLabel} 4u 128u -4u 10u "$(PopFooter)"
+  ${NSD_CreateLabel} 4u 127u -4u 10u "$(PopFooter)"
   Pop $0
   SendMessage $0 ${WM_SETFONT} $PopFontSmall 0
   SetCtlColors $0 ${POP_ORNG} ${POP_BG}
@@ -524,7 +599,12 @@ Function PopModeLeave
     StrCpy $PopMode 3
     StrCpy $INSTDIR "$PortableDir"
   ${Else}
-    StrCpy $PopMode 1
+    ; Existing installation: update it in place, otherwise fresh install
+    ${If} $PopUninstExists != ""
+      StrCpy $PopMode 4
+    ${Else}
+      StrCpy $PopMode 1
+    ${EndIf}
     ${If} $PopInstDirOrig != ""
       StrCpy $INSTDIR "$PopInstDirOrig"
     ${EndIf}

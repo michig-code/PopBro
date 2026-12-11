@@ -228,7 +228,7 @@ function aiToggle() { aiSetOpen(!aiOpen()); }
 function aiReady() {
   if (!aiCfg) return false;
   const meta = AI_PROVIDERS[aiCfg.provider];
-  return meta.key !== true || aiCfg.keys[aiCfg.provider].set;
+  return !!meta && (meta.key !== true || !!(aiCfg.keys && aiCfg.keys[aiCfg.provider] && aiCfg.keys[aiCfg.provider].set));
 }
 
 function aiRenderChip() {

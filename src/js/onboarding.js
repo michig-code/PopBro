@@ -405,9 +405,8 @@ function setupOnboarding() {
     if (onb.step === 6) onbSummary();
   });
   if (TAURI) {
-    const win = TAURI.window.getCurrentWindow();
-    $('#onb-min').onclick = () => win.minimize();
-    $('#onb-close').onclick = () => win.close();
+    $('#onb-min').onclick = () => TAURI.core.invoke('win_minimize').catch((e) => reportError('win_minimize', e));
+    $('#onb-close').onclick = () => TAURI.core.invoke('win_close').catch((e) => reportError('win_close', e));
   }
   spawnBubbles(document.querySelector('#lock .pb-bubbles'));
 }

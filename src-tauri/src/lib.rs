@@ -345,6 +345,43 @@ fn set_layout(app: AppHandle, webview: Webview, panes: Vec<PaneRect>) -> Result<
     Ok(())
 }
 
+
+// ---- Window controls as app commands (the custom titlebar lives in a child
+// webview; going through our own commands avoids any JS-API/ACL ambiguity). ----
+#[tauri::command]
+fn win_minimize(webview: Webview) -> Result<(), String> {
+    webview.window().minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn win_toggle_maximize(webview: Webview) -> Result<bool, String> {
+    let w = webview.window();
+    let maxed = w.is_maximized().map_err(|e| e.to_string())?;
+    if maxed { w.unmaximize() } else { w.maximize() }.map_err(|e| e.to_string())?;
+    Ok(!maxed)
+}
+
+#[tauri::command]
+fn win_is_maximized(webview: Webview) -> Result<bool, String> {
+    webview.window().is_maximized().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn win_close(webview: Webview) -> Result<(), String> {
+    webview.window().close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn win_start_drag(webview: Webview) -> Result<(), String> {
+    webview.window().start_dragging().map_err(|e| e.to_string())
+}
+
+/// F12 / Ctrl+Shift+I: developer tools for the browser UI (debugging help).
+#[tauri::command]
+fn ui_devtools(webview: Webview) {
+    if webview.is_devtools_open() { webview.close_devtools() } else { webview.open_devtools() }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -359,6 +396,12 @@ pub fn run() {
         .manage(tor::TorState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
+            win_minimize,
+            win_toggle_maximize,
+            win_is_maximized,
+            win_close,
+            win_start_drag,
+            ui_devtools,
             tab_create,
             tab_navigate,
             tab_back,

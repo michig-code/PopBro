@@ -19,24 +19,57 @@ function onNative(event, handler) {
 function setupWindowControls() {
   const maxIcon = document.querySelector('#win-max span');
   if (!TAURI) return;
-  const win = TAURI.window.getCurrentWindow();
+  const inv = (cmd) => TAURI.core.invoke(cmd).catch((e) => reportError(cmd, e));
   const syncMax = async () => {
-    const maxed = await win.isMaximized();
+    const maxed = await TAURI.core.invoke('win_is_maximized').catch(() => false);
     maxIcon.dataset.icon = maxed ? 'restore' : 'max';
     maxIcon.innerHTML = popbroIcon(maxIcon.dataset.icon);
-    document.documentElement.classList.toggle('maximized', maxed);
+    document.documentElement.classList.toggle('maximized', !!maxed);
   };
-  document.getElementById('win-min').onclick = () => win.minimize();
-  document.getElementById('win-max').onclick = async () => { await win.toggleMaximize(); syncMax(); };
-  document.getElementById('win-close').onclick = () => win.close();
-  document.getElementById('lock-min').onclick = () => win.minimize();
-  document.getElementById('lock-close').onclick = () => win.close();
-  win.onResized(syncMax);
+  const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = (e) => { e.stopPropagation(); fn(); }; };
+  bind('win-min', () => inv('win_minimize'));
+  bind('win-max', async () => { await inv('win_toggle_maximize'); syncMax(); });
+  bind('win-close', () => inv('win_close'));
+  bind('lock-min', () => inv('win_minimize'));
+  bind('lock-close', () => inv('win_close'));
+  // Window dragging: any element marked as drag region (but not its buttons/inputs).
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const region = e.target.closest('[data-tauri-drag-region]');
+    if (!region || e.target.closest('button, input, a, select, textarea, [role="button"], .dynamic-island, .tab')) return;
+    if (e.detail === 2) { inv('win_toggle_maximize').then(syncMax); return; }
+    inv('win_start_drag');
+  });
+  window.addEventListener('resize', () => { clearTimeout(syncMax.t); syncMax.t = setTimeout(syncMax, 150); });
   syncMax();
 }
 
+/* ---------- Visible errors (so problems on a real PC can be reported) ---------- */
+function reportError(what, err) {
+  console.error(what, err);
+  let box = document.getElementById('pb-errors');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'pb-errors';
+    box.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:grid;gap:6px;max-width:min(640px,90vw);pointer-events:none';
+    document.body.appendChild(box);
+  }
+  const el = document.createElement('div');
+  el.style.cssText = 'pointer-events:auto;padding:10px 14px;border-radius:14px;background:rgba(40,10,14,.92);color:#ffd9dc;border:1px solid rgba(229,72,77,.5);font-size:12px;box-shadow:0 10px 30px -10px #000;user-select:text';
+  el.textContent = `⚠ ${what}: ${err && err.message ? err.message : err}`;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 9000);
+}
+window.addEventListener('error', (e) => reportError('JS', e.message));
+window.addEventListener('unhandledrejection', (e) => reportError('JS', e.reason));
+document.addEventListener('keydown', (e) => {
+  if (TAURI && (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')))) {
+    e.preventDefault(); TAURI.core.invoke('ui_devtools');
+  }
+});
+
 /* ---------- Native bridge (no-op in browser preview) ---------- */
-const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => console.warn(cmd, e)) : Promise.resolve());
+const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => { console.warn(cmd, e); if (/^(tab_|set_layout|aiweb_|ext_|private_|guard_proceed)/.test(cmd)) reportError(cmd, e); }) : Promise.resolve());
 /* Like invoke, but errors reach the caller. In preview, a small demo backend. */
 const call = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args) : demoBackend(cmd, args || {}));
 
