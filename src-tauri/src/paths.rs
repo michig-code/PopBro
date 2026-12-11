@@ -4,15 +4,18 @@
 //!   vault.json         KDF parameters + password verifier (no secrets)
 //!   store.enc          encrypted bookmarks/settings
 //!   profile.enc        encrypted tar archive of the WebView2 tab profile
-//!   ui/                WebView2 data of the browser chrome ("ui" webview) only
+//!   webview/           the ONE WebView2 data dir (one browser process) shared
+//!                      by the browser chrome and all normal tabs; the chrome
+//!                      uses its default profile, tabs a named profile:
+//!   webview/EBWebView/WV2Profile_<id>/  plaintext tab profile, exists only
+//!                      while unlocked (or after a crash, see vault.rs)
 //!   private/<random>/  ephemeral profile of one private window (wiped)
 //!   extensions/<id>/   unpacked, active browser extensions (plaintext code)
 //!   extensions-disabled/<id>/  installed but switched off
 //!   extensions-staging/        pending installs (wiped at start)
 //!   tor/               own Tor client (bin/ = verified Expert Bundle, data/ =
 //!                      Tor state, torrc), only after "Tor herunterladen"
-//!   session/profile/   plaintext tab profile, exists only while unlocked
-//!                      (or after a crash, see vault.rs)
+//!   session/           other plaintext scratch of an unlocked session
 //!
 //! Portable mode: if a file `popbro.portable` sits next to the executable,
 //! everything lives in `<exe dir>/PopBro-Data` (the installer's portable
@@ -42,11 +45,31 @@ pub fn data_root<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     root
 }
 
-/// WebView2 data dir of the trusted "ui" webview (theme in localStorage etc.).
-/// Separate from the tab profile on purpose: it must stay alive while the
-/// tab profile is locked/encrypted, and it holds no browsing data.
-pub fn ui_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
-    data_root(app).join("ui")
+/// Data dir of the WebView2 environment shared by the browser chrome ("ui" /
+/// "pui-*" webviews, default profile) and all normal tabs (named profile
+/// [`TAB_PROFILE_ID`]). One data dir = one browser + GPU process instead of two.
+/// The chrome's profile holds no browsing data and stays usable while the tab
+/// profile is locked/encrypted.
+pub fn webview_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    let dir = data_root(app).join("webview");
+    // Builds before the shared environment kept the chrome's data in ui/
+    // (theme, onboarding state in localStorage): adopt it once.
+    let legacy = data_root(app).join("ui");
+    if !dir.exists() && legacy.is_dir() {
+        let _ = std::fs::rename(&legacy, &dir);
+    }
+    dir
+}
+
+/// WebView2 profile identifier of the tab profile (cookies, history, logins of
+/// websites). Fixed: it names the profile folder that the vault encrypts.
+pub const TAB_PROFILE_ID: [u8; 16] = *b"popbro-tab-prof1";
+
+/// Folder WebView2 uses for the named tab profile inside [`webview_dir`]
+/// (`EBWebView/WV2Profile_<lowercase hex of the id>`, see tauri-runtime-wry).
+pub fn tab_profile_folder(webview_dir: &std::path::Path) -> PathBuf {
+    let hex: String = TAB_PROFILE_ID.iter().map(|b| format!("{b:02x}")).collect();
+    webview_dir.join("EBWebView").join(format!("WV2Profile_{hex}"))
 }
 
 /// Plaintext working area, only present while the vault is unlocked.
@@ -54,9 +77,9 @@ pub fn session_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     data_root(app).join("session")
 }
 
-/// The shared WebView2 profile of all tab webviews (inside `session/`).
+/// The plaintext WebView2 profile of all tab webviews (while unlocked).
 pub fn profile_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
-    session_dir(app).join("profile")
+    tab_profile_folder(&webview_dir(app))
 }
 
 /// Ephemeral WebView2 profiles of private windows, one random subdir per

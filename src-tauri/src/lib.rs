@@ -100,24 +100,30 @@ pub(crate) async fn create_lock(app: &AppHandle) -> tokio::sync::MutexGuard<'_, 
     app.state::<CreateLock>().inner().0.lock().await
 }
 
-/// WebView2 args of every tab webview. All webviews sharing one data dir
-/// must use identical args (else environment creation fails), so this is the
-/// single source. The "ui" webview uses its own data dir (paths::ui_dir) and
-/// thus its own WebView2 environment, which is also what lets the UI stay
-/// alive while the tab profile is locked and its files are encrypted.
+/// WebView2 args of the shared environment (chrome + normal tabs). All
+/// webviews sharing one data dir must use identical args and environment
+/// options (else environment creation fails), so `shared_env` is the single
+/// source. Tabs use a separate named profile inside it (`shared_profile`), so
+/// the chrome stays alive while the tab profile is locked and encrypted.
 /// Setting args replaces wry's defaults, so they are repeated here.
 pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --disk-cache-size=1 --media-cache-size=1";
 
-/// Profile of the shared tab environment: data dir, args and the extension
-/// options. Every webview on `paths::profile_dir` (tabs, AI web panels, the
-/// private-window cookie importer) MUST be built through this, because
-/// webviews sharing a data dir need identical environment options.
-pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
-    let builder = builder
-        .data_directory(paths::profile_dir(app))
+/// Environment options of the one shared WebView2 environment. Every webview
+/// on `paths::webview_dir` (UI, tabs, AI web panels, cookie importer) MUST be
+/// built through this, because webviews sharing a data dir need identical
+/// environment options.
+pub(crate) fn shared_env<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle<R>) -> WebviewBuilder<R> {
+    builder
+        .data_directory(paths::webview_dir(app))
         .additional_browser_args(TAB_BROWSER_ARGS)
-        .browser_extensions_enabled(true);
+        .browser_extensions_enabled(true)
+}
+
+/// Tab profile inside the shared environment: every webview showing web
+/// content on the normal (encrypted) profile MUST be built through this.
+pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
+    let builder = shared_env(builder, app).profile_identifier(paths::TAB_PROFILE_ID);
     // wry loads every entry of extensions_path after creating the webview and
     // FAILS the whole creation on any error there (missing dir, stray file,
     // WebView2 runtime without ICoreWebView2Profile7). Only pass it when there
@@ -723,8 +729,7 @@ pub fn run() {
 
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(
-                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
-                    .data_directory(paths::ui_dir(app.handle()))
+                shared_env(WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())), app.handle())
                     .transparent(true)
                     .auto_resize(),
                 LogicalPosition::new(0.0, 0.0),
