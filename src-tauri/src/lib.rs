@@ -297,9 +297,24 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
 
 /// Hide every tab webview of the window except `keep` (if any).
 pub(crate) fn show_only(app: &AppHandle, ctx: &WinCtx, keep: Option<u32>) {
+    // A split layout may have shrunk the kept tab to half the page: always put
+    // it back on the full viewport rect before showing it.
+    let vp = app
+        .state::<ViewportState>()
+        .0
+        .lock()
+        .unwrap()
+        .get(&ctx.window)
+        .map(|w| w.viewport);
     for (label, wv) in app.webviews() {
         let Some(id) = ctx.tab_id(&label) else { continue };
         if Some(id) == keep {
+            if let Some(v) = vp {
+                if v.w > 1.0 && v.h > 1.0 {
+                    let _ = wv.set_position(LogicalPosition::new(v.x, v.y));
+                    let _ = wv.set_size(LogicalSize::new(v.w, v.h));
+                }
+            }
             let _ = wv.show();
         } else {
             let _ = wv.hide();
