@@ -1,6 +1,7 @@
 mod ai;
 mod ai_stream;
 mod aiweb;
+mod backdrop;
 mod blocker;
 mod browsing;
 mod import;
@@ -726,6 +727,7 @@ pub fn run() {
                     ..Default::default()
                 })
                 .build()?;
+            backdrop::keep_glass(&window);
 
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(
