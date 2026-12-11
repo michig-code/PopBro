@@ -79,7 +79,7 @@ fn validate(key: &str, v: &Value) -> Result<Value, String> {
             Some(m) if m <= 240 => Ok(json!(m)),
             _ => bad(),
         },
-        "history_enabled" | "clear_history_on_exit" | "suggest_history" | "confirm_close_tabs" => {
+        "history_enabled" | "clear_history_on_exit" => {
             v.as_bool().map(Value::Bool).ok_or(()).or_else(|_| bad())
         }
         k if PERMS.contains(&k) => match v.as_str() {
@@ -227,31 +227,6 @@ pub async fn history_list(
             total: hits.len(),
             items: hits.into_iter().skip(offset).take(limit.min(500)).cloned().collect(),
         }
-    })
-}
-
-/// Address bar suggestions: bookmarks + history matching the typed text.
-#[tauri::command]
-pub async fn suggest(app: AppHandle, webview: Webview, query: String) -> Result<Vec<Value>, String> {
-    only_main(&webview)?;
-    let q = query.trim().to_lowercase();
-    if q.len() < 2 || pref(&app, "suggest_history").and_then(|v| v.as_bool()) == Some(false) {
-        return Ok(vec![]);
-    }
-    vault::with_store(&app, false, |s| {
-        let mut out: Vec<Value> = Vec::new();
-        for b in s.bookmarks.iter().filter(|b| matches(&q, &[&b.url, &b.title])).take(3) {
-            out.push(json!({ "kind": "bookmark", "url": b.url, "title": b.title }));
-        }
-        for h in s.history.iter().filter(|h| matches(&q, &[&h.url, &h.title])) {
-            if out.len() >= 7 {
-                break;
-            }
-            if !out.iter().any(|o| o["url"] == h.url) {
-                out.push(json!({ "kind": "history", "url": h.url, "title": h.title }));
-            }
-        }
-        out
     })
 }
 

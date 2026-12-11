@@ -575,7 +575,6 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         browsing::history_add,
         browsing::history_list,
         browsing::history_remove,
-        browsing::suggest,
         browsing::browsing_clear,
         browsing::logins_list,
         browsing::login_save,
