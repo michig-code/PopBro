@@ -98,6 +98,7 @@ function renderTabs() {
     el.addEventListener('animationend', () => el.remove(), { once: true });
   });
   document.getElementById('tile-tabs').textContent = tabs.length;
+  if (typeof splitDecorate === 'function') splitDecorate();
   if (typeof aiSyncContext === 'function') aiSyncContext();
 }
 
@@ -114,6 +115,7 @@ function syncChrome() {
 }
 
 function showActiveNative() {
+  if (typeof splitApplyNative === 'function' && splitApplyNative()) return;
   const t = getTab(activeId);
   const held = typeof guardHoldsTab === 'function' && guardHoldsTab(activeId); // script-guard interstitial
   if (!t || !t.url || pickerOpen || held) invoke('tab_hide_all');
@@ -131,6 +133,7 @@ function newTab(url = '') {
 
 function activateTab(id) {
   activeId = id;
+  if (typeof splitOnActivate === 'function') splitOnActivate(id);
   syncChrome();
   renderTabs();
   showActiveNative();
@@ -141,8 +144,9 @@ function closeTab(id) {
   if (i < 0) return;
   tabs.splice(i, 1);
   invoke('tab_close', { id });
+  const partner = typeof splitOnClose === 'function' ? splitOnClose(id) : null;
   if (!tabs.length) return newTab();
-  if (activeId === id) activateTab(tabs[Math.min(i, tabs.length - 1)].id);
+  if (activeId === id) activateTab(partner != null ? partner : tabs[Math.min(i, tabs.length - 1)].id);
   else renderTabs();
 }
 
@@ -163,6 +167,7 @@ function navigate(raw) {
 function syncViewport() {
   const r = $viewport.getBoundingClientRect();
   invoke('set_viewport', { x: r.x, y: r.y, width: r.width, height: r.height });
+  if (typeof splitRelayout === 'function') splitRelayout();
 }
 
 /* ---------- Native events ---------- */
@@ -385,6 +390,7 @@ function setupLockScreen() {
 }
 
 function resetTabs() {
+  if (typeof splitReset === 'function') splitReset();
   tabs = [];
   activeId = null;
   starUrl = null;
