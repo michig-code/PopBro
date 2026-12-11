@@ -1,3 +1,5 @@
+mod blocker;
+mod blocker_rules;
 mod paths;
 mod vault;
 mod vault_crypto;
@@ -85,6 +87,9 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
         .additional_browser_args(TAB_BROWSER_ARGS)
         .on_page_load(move |_wv, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
+            if loading {
+                blocker::reset_tab(&a_load, id);
+            }
             emit_ui(
                 &a_load,
                 "tab-url",
@@ -121,13 +126,14 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
             NewWindowResponse::Deny
         });
 
-    window
+    let webview = window
         .add_child(
             builder,
             LogicalPosition::new(vp.x, vp.y),
             LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0)),
         )
         .map_err(|e| e.to_string())?;
+    blocker::install(app, id, &webview);
     Ok(())
 }
 
@@ -206,6 +212,7 @@ fn tab_hide_all(app: AppHandle) {
 
 #[tauri::command]
 fn tab_close(app: AppHandle, id: u32) -> Result<(), String> {
+    blocker::forget_tab(&app, id);
     with_tab(&app, id, |wv| wv.close())
 }
 
@@ -230,6 +237,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(ViewportState::default())
         .manage(vault::VaultState::default())
+        .manage(blocker::BlockerState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             tab_create,
@@ -241,6 +249,8 @@ pub fn run() {
             tab_hide_all,
             tab_close,
             set_viewport,
+            blocker::blocker_set_enabled,
+            blocker::blocker_status,
             vault::vault_status,
             vault::vault_setup,
             vault::vault_unlock,

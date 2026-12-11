@@ -72,7 +72,7 @@
       <div class="group">
         <button class="ico" id="btn-ext" title="Erweiterungen"><span data-icon="puzzle"></span></button>
         <button class="ico" id="btn-sidebar" title="Seitenleiste"><span data-icon="sidebar"></span></button>
-        <button class="ico accent" id="btn-shield" title="Privatsphäre-Schild"><span data-icon="shield"></span></button>
+        <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
         <button class="ico" id="btn-menu" title="Menü"><span data-icon="menu"></span></button>
       </div>
 
@@ -98,6 +98,23 @@
     </main>
   </div>
 
+
+  <!-- Shield popover (tracker protection) -->
+  <div class="menu-pop shield-pop" id="shield-pop" hidden>
+    <div class="shield-hero">
+      <b id="shield-count">0</b>
+      <small id="shield-label">Tracker blockiert</small>
+      <em id="shield-host"></em>
+    </div>
+    <div class="menu-head"><span data-icon="shield"></span>Zuletzt blockiert</div>
+    <div class="shield-list" id="shield-list"></div>
+    <div class="menu-sep"></div>
+    <label class="shield-toggle">
+      <span class="shield-toggle-text"><b>Tracker-Schutz</b><small id="shield-state">Aktiv auf allen Seiten</small></span>
+      <input type="checkbox" id="shield-switch" checked />
+      <i class="switch" aria-hidden="true"></i>
+    </label>
+  </div>
 
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>

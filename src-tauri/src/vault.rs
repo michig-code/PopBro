@@ -502,3 +502,19 @@ pub fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
     let Ok(url) = normalize_url(&url) else { return Ok(false) };
     with_store(&app, false, |s| s.bookmarks.iter().any(|b| b.url == url))
 }
+
+/* ------------------------------------------------------------- settings */
+
+/// Read a boolean setting from the encrypted store (None while locked / unset).
+pub fn setting_bool(app: &AppHandle, key: &str) -> Option<bool> {
+    with_store(app, false, |s| s.settings.get(key).and_then(|v| v.as_bool()))
+        .ok()
+        .flatten()
+}
+
+/// Persist a boolean setting in the encrypted store.
+pub fn set_setting_bool(app: &AppHandle, key: &str, value: bool) -> Result<(), String> {
+    with_store(app, true, |s| {
+        s.settings.insert(key.to_string(), serde_json::Value::Bool(value));
+    })
+}

@@ -2524,6 +2524,8 @@ dependencies = [
  "tar",
  "tauri",
  "tauri-build",
+ "webview2-com",
+ "windows",
  "zeroize",
 ]
 

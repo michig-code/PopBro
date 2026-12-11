@@ -108,6 +108,7 @@ function syncChrome() {
   document.getElementById('island-host').textContent = hostOf(t.url) || 'Neuer Tab';
   document.getElementById('btn-reload').classList.toggle('loading', !!t.loading);
   $viewport.classList.toggle('has-page', !!t.url);
+  syncShield();
 }
 
 function showActiveNative() {
@@ -187,20 +188,29 @@ function listenNative() {
     if (id === activeId) syncChrome();
     renderTabs();
   });
+  listen('tab-blocked', ({ payload: { id, count, recent } }) => {
+    const t = getTab(id);
+    if (!t) return;
+    t.blocked = count;
+    t.recent = recent || [];
+    if (id === activeId) syncShield();
+  });
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
 }
 
 /* ---------- Popovers: native webviews would cover them, so hide tabs ---------- */
 function watchPicker() {
   const menu = document.getElementById('menu');
+  const shield = document.getElementById('shield-pop');
   const update = () => {
-    const open = !menu.hidden || isLocked();
+    const open = !menu.hidden || !shield.hidden || isLocked();
     if (open === pickerOpen) return;
     pickerOpen = open;
     showActiveNative();
   };
   const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
   new MutationObserver(update).observe(menu, opts);
+  new MutationObserver(update).observe(shield, opts);
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -218,7 +228,7 @@ function tick() {
 
 /* ---------- Demo backend (browser preview only, no real crypto) ---------- */
 const params = new URLSearchParams(location.search);
-const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [] };
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true };
 function demoBackend(cmd, a) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   switch (cmd) {
@@ -233,6 +243,8 @@ function demoBackend(cmd, a) {
       return Promise.resolve();
     case 'bookmark_remove': demo.bookmarks = demo.bookmarks.filter((b) => b.url !== a.url); return Promise.resolve();
     case 'bookmark_is': return Promise.resolve(demo.bookmarks.some((b) => b.url === a.url));
+    case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
+    case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
     default: return Promise.resolve();
   }
 }
@@ -469,6 +481,7 @@ async function renderBookmarks() {
 const $menu = $('#menu');
 
 function openMenu() {
+  closeShield();
   const r = $('#btn-menu').getBoundingClientRect();
   $menu.style.top = `${r.bottom + 10}px`;
   $menu.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
@@ -536,6 +549,76 @@ function setupMenu() {
   $('#pw-form').addEventListener('submit', changePassword);
 }
 
+/* ---------- Tracker shield ---------- */
+const $shield = $('#shield-pop');
+const DEMO_HOSTS = ['securepubads.g.doubleclick.net', 'www.google-analytics.com', 'connect.facebook.net', 'static.criteo.net', 'cdn.taboola.com', 'script.hotjar.com'];
+let shieldOn = true;
+
+function shieldData() {
+  const t = getTab(activeId);
+  if (!t) return { count: 0, recent: [], host: '' };
+  if (!TAURI && t.url && t.blocked == null) { // preview: lively fake numbers
+    t.blocked = 23 + (hostOf(t.url).length * 7) % 40;
+    t.recent = DEMO_HOSTS.slice(0, 5);
+  }
+  return { count: t.blocked || 0, recent: t.recent || [], host: hostOf(t.url) };
+}
+
+function syncShield() {
+  const { count, recent, host } = shieldData();
+  const badge = $('#shield-badge');
+  const shown = shieldOn && count > 0;
+  const text = count > 999 ? '999+' : String(count);
+  if (badge.textContent !== text && shown) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
+  badge.textContent = text;
+  badge.hidden = !count;
+  $('#btn-shield').classList.toggle('off', !shieldOn);
+  $('#island-trackers').textContent = count;
+  $('#tile-trackers').textContent = count;
+  $('#island-trackers').classList.toggle('off', !shieldOn);
+  $('#shield-count').textContent = count;
+  $('#shield-host').textContent = host ? `auf ${host}` : 'Öffne eine Seite, um Tracker zu sehen';
+  const list = $('#shield-list');
+  list.innerHTML = '';
+  if (!recent.length) {
+    const e = document.createElement('div');
+    e.className = 'menu-empty';
+    e.textContent = shieldOn ? 'Noch nichts blockiert.' : 'Schutz ist ausgeschaltet.';
+    list.append(e);
+  }
+  recent.slice(0, 5).forEach((h) => { const d = document.createElement('div'); d.textContent = h; d.title = h; list.append(d); });
+  $('#shield-switch').checked = shieldOn;
+  $('#shield-state').textContent = shieldOn ? 'Aktiv auf allen Seiten' : 'Ausgeschaltet';
+}
+
+function openShield() {
+  const r = $('#btn-shield').getBoundingClientRect();
+  $shield.style.top = `${r.bottom + 10}px`;
+  $shield.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
+  syncShield();
+  $shield.hidden = false;
+}
+
+function closeShield() { if ($shield && !$shield.hidden) $shield.hidden = true; }
+
+async function setupShield() {
+  try { const s = await call('blocker_status'); if (s) shieldOn = s.enabled; } catch {}
+  syncShield();
+  $('#btn-shield').addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeMenu();
+    if ($shield.hidden) openShield(); else closeShield();
+  });
+  document.addEventListener('click', (e) => {
+    if (!$shield.hidden && !$shield.contains(e.target)) closeShield();
+  });
+  $('#shield-switch').addEventListener('change', async (e) => {
+    shieldOn = e.target.checked;
+    syncShield();
+    try { await call('blocker_set_enabled', { enabled: shieldOn }); } catch (err) { console.warn(err); }
+  });
+}
+
 /* ---------- Boot ---------- */
 hydrateIcons();
 buildThemePicker();
@@ -561,7 +644,7 @@ document.querySelector('.start-search input').addEventListener('keydown', (e) =>
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (isLocked()) return;
-  if (e.key === 'Escape') closeMenu();
+  if (e.key === 'Escape') { closeMenu(); closeShield(); }
   if (e.ctrlKey && e.shiftKey && k === 'l') { e.preventDefault(); lockNow(); }
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
@@ -571,6 +654,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'F5' || (e.ctrlKey && k === 'r')) { e.preventDefault(); reload(); }
 });
 setupMenu();
+setupShield();
 setupLockScreen();
 document.getElementById('btn-bookmark').onclick = (e) => { e.preventDefault(); toggleBookmark(); };
 tick();
