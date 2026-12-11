@@ -71,7 +71,8 @@ function splitReset() {
 
 /* Called by showActiveNative(); returns true when the split layer owns the native views. */
 function splitApplyNative() {
-  if (splitDrag && splitDrag.started) { invoke('tab_hide_all'); return true; }
+  // dragging into the page area: the drop zones need the native views out of the way
+  if (splitDrag && splitDrag.started && splitDrag.mode === 'split') { invoke('tab_hide_all'); return true; }
   if (!split || !split.active || !getTab(split.a) || !getTab(split.b)) {
     if (split && (!getTab(split.a) || !getTab(split.b))) split = null;
     if (splitLayer) { splitLayer.hidden = true; $viewport.classList.remove('split-on'); }
@@ -285,7 +286,7 @@ function splitDecorate() {
   tabs.forEach((tab) => {
     const el = els.get(tab.id);
     if (!el) return;
-    const live = [...box.children].filter((c) => !c.classList.contains('closing'));
+    const live = [...box.querySelectorAll('.tab')].filter((c) => !c.classList.contains('closing'));
     const idx = tabs.indexOf(tab);
     if (live[idx] !== el) box.insertBefore(el, live[idx] || null);
     prev = el;
@@ -370,6 +371,31 @@ function splitPartnerFor(id) {
 function splitDragUpdate(ev) {
   const d = splitDrag;
   d.ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 10}px) rotate(-2deg)`;
+  // still in the tab bar: sort / group (tabs.js); further down: split zones
+  if (typeof tabStripZone === 'function' && tabStripZone(ev)) {
+    if (d.mode !== 'strip') {
+      d.mode = 'strip';
+      d.zone = null;
+      d.ghost.classList.remove('split-mode');
+      splitDragLayer.classList.remove('in');
+      showActiveNative();
+    }
+    tabStripDragMove(ev, d);
+    return;
+  }
+  if (d.mode !== 'split') {
+    d.mode = 'split';
+    if (typeof tabStripDragLeave === 'function') tabStripDragLeave();
+    d.ghost.classList.add('split-mode');
+    d.ghost.classList.remove('grouping');
+    const L = splitDragLayer;
+    L.hidden = false;
+    L.classList.remove('in');
+    void L.offsetWidth;
+    L.classList.add('in');
+    d.zone = undefined;
+    showActiveNative(); // hides native views while dragging
+  }
   const r = $viewport.getBoundingClientRect();
   const zone = splitZoneAt(ev.clientX, ev.clientY, r);
   if (zone === d.zone) return;
@@ -408,7 +434,7 @@ function splitDragStart(ev) {
   const tab = getTab(d.id);
   const g = document.createElement('div');
   g.className = 'tab-ghost glass';
-  g.innerHTML = `<span data-icon="split"></span><span class="tg-title"></span>`;
+  g.innerHTML = `<span class="tg-ico-tab" data-icon="tabs"></span><span class="tg-ico-split" data-icon="split"></span><span class="tg-title"></span><em class="tg-hint" hidden></em>`;
   g.querySelector('.tg-title').textContent = tab.title;
   hydrateIcons(g);
   document.body.appendChild(g);
@@ -420,12 +446,9 @@ function splitDragStart(ev) {
   });
   L.querySelector('.dz-center em').textContent = t('split.dropCancel');
   L.querySelector('.dz-hint-text').textContent = t('split.hint');
-  L.hidden = false;
-  L.classList.remove('in');
-  void L.offsetWidth;
-  L.classList.add('in');
+  d.mode = null;
   d.zone = undefined;
-  showActiveNative(); // hides native views while dragging
+  if (typeof tabStripDragStart === 'function') tabStripDragStart(d);
   splitDragUpdate(ev);
 }
 
@@ -441,7 +464,8 @@ function splitDragEnd(commit) {
   const L = splitDragLayer;
   L.classList.remove('in');
   setTimeout(() => { if (!splitDrag) L.hidden = true; }, 200);
-  if (commit && ZONE_BOX[d.zone]) splitCreate(d.id, d.zone);
+  if (typeof tabStripDragEnd === 'function') tabStripDragEnd(d, commit && d.mode === 'strip');
+  if (commit && d.mode === 'split' && ZONE_BOX[d.zone]) splitCreate(d.id, d.zone);
   else showActiveNative();
   // swallow the click that follows a drag
   const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
