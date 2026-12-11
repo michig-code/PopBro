@@ -703,13 +703,15 @@ pub fn run() {
             }
             // The own right-click menu does not follow the window around.
             WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                if matches!(event, WindowEvent::Resized(_)) {
+                    frame::on_window_resized(window.app_handle(), window.label());
+                }
                 let (app, label) = (window.app_handle().clone(), window.label().to_string());
                 let _ = window.app_handle().run_on_main_thread(move || ctxmenu::close_window_menu(&app, &label));
             }
             // Private window gone: forget its state, wipe its profile.
             WindowEvent::Destroyed => private::on_window_destroyed(window.app_handle(), window.label()),
             // A fullscreen video follows the window size.
-            WindowEvent::Resized(_) => frame::on_window_resized(window.app_handle(), window.label()),
             _ => {}
         })
         .setup(|app| {

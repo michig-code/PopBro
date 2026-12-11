@@ -172,7 +172,8 @@ fn create_overlay(app: &AppHandle, ctx: &WinCtx) -> Result<Webview, String> {
 pub fn ctxmenu_place(app: AppHandle, webview: Webview, width: f64, height: f64) -> Result<(), String> {
     let window = overlay_window(webview.label()).ok_or("not allowed from this webview")?.to_string();
     let anchor = {
-        let mut st = app.state::<CtxState>().0.lock().unwrap();
+        let state = app.state::<CtxState>();
+        let mut st = state.0.lock().unwrap();
         let Some(m) = st.get_mut(&window) else { return Ok(()) };
         m.shown = true;
         m.clone()
@@ -234,7 +235,8 @@ pub fn ctxmenu_cancel(app: AppHandle, webview: Webview, req: Option<u64>) -> Res
     match req {
         Some(r) => {
             let mine = {
-                let st = app.state::<CtxState>().0.lock().unwrap();
+                let state = app.state::<CtxState>();
+                let st = state.0.lock().unwrap();
                 st.get(&ctx.window).map(|o| o.req == Some(r)).unwrap_or(false)
             };
             if mine {
@@ -484,7 +486,7 @@ mod win {
             let dst = GlobalLock(mem) as *mut u16;
             if dst.is_null() {
                 let _ = GlobalFree(Some(mem));
-                return Err(windows::core::Error::from_win32());
+                return Err(windows::core::Error::from_thread());
             }
             std::ptr::copy_nonoverlapping(wide.as_ptr(), dst, wide.len());
             let _ = GlobalUnlock(mem);
@@ -493,7 +495,7 @@ mod win {
                 tries += 1;
                 if tries > 10 {
                     let _ = GlobalFree(Some(mem));
-                    return Err(windows::core::Error::from_win32());
+                    return Err(windows::core::Error::from_thread());
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }

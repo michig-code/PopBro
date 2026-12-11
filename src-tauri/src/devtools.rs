@@ -67,7 +67,8 @@ pub fn devtools_listen(app: AppHandle, webview: Webview, id: u32, events: Vec<St
     let label = ctx.tab_label(id);
     let wv = app.get_webview(&label).ok_or("tab missing")?;
     let new: Vec<String> = {
-        let mut st = app.state::<DevtoolsState>().0.lock().unwrap();
+        let state = app.state::<DevtoolsState>();
+        let mut st = state.0.lock().unwrap();
         events
             .into_iter()
             .filter(|e| allowed_method(e) && st.insert((label.clone(), e.clone())))
