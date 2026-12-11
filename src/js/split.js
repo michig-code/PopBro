@@ -95,7 +95,8 @@ function splitSendLayout() {
     const body = splitLayer.querySelector(`.split-pane[data-side="${side}"] .sp-body`);
     if (!t || !t.url || !body) return;
     const r = body.getBoundingClientRect();
-    panes.push({ id, x: r.x, y: r.y, width: Math.max(1, r.width), height: Math.max(1, r.height) });
+    const radius = parseFloat(getComputedStyle(body).borderBottomLeftRadius) || 0;
+    panes.push({ id, x: r.x, y: r.y, width: Math.max(1, r.width), height: Math.max(1, r.height), radius });
   });
   invoke('set_layout', { panes });
 }

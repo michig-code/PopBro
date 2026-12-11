@@ -10,6 +10,7 @@ const POPBRO_ICONS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   bookmark: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
   min: '<path d="M6 12h12"/>',
+  expand: '<path d="M4.5 9V5.5a1 1 0 0 1 1-1H9M15 4.5h3.5a1 1 0 0 1 1 1V9M19.5 15v3.5a1 1 0 0 1-1 1H15M9 19.5H5.5a1 1 0 0 1-1-1V15"/>',
   max: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   restore: '<rect x="5.5" y="8.5" width="10" height="10" rx="2"/><path d="M8.5 8.5V7.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',

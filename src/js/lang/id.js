@@ -40,6 +40,8 @@ registerStrings('id', {
   'menu.noBookmarks': 'Belum ada bookmark. Ketuk ikon bookmark di bilah alamat.',
   'menu.lock': 'Kunci sekarang',
   'menu.logs': 'Buka folder log',
+  'menu.fullscreen': 'Layar penuh',
+  'fs.hint': 'Tekan F11 atau Esc untuk keluar',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Ubah kata sandi',
   'menu.lockFailed': 'Gagal mengunci: {err}',

@@ -125,14 +125,15 @@ fn create(app: &AppHandle, s: &'static Service, rect: Rect) -> Result<(), String
                 NewWindowResponse::Deny
             }
         });
-    window
+    let wv = window
         .add_child(
             builder,
             LogicalPosition::new(rect.x, rect.y),
             LogicalSize::new(rect.w.max(1.0), rect.h.max(1.0)),
         )
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    crate::frame::install(app, &wv, rect.r);
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -141,12 +142,32 @@ struct Rect {
     y: f64,
     w: f64,
     h: f64,
+    /// Corner radius (logical px), from the panel's CSS.
+    r: f64,
 }
 
 fn place(app: &AppHandle, id: &str, r: Rect) {
     if let Some(wv) = app.get_webview(&label(id)) {
-        let _ = wv.set_position(LogicalPosition::new(r.x, r.y));
-        let _ = wv.set_size(LogicalSize::new(r.w.max(1.0), r.h.max(1.0)));
+        crate::frame::place(app, &wv, r.x, r.y, r.w, r.h, r.r);
+    }
+}
+
+/// Element fullscreen ended in the main window: show the wanted panel again.
+pub fn reapply(app: &AppHandle) {
+    let wanted = *WANTED.lock().unwrap();
+    for (l, wv) in app.webviews() {
+        if !l.starts_with("aiweb-") {
+            continue;
+        }
+        match wanted {
+            Some((id, r)) if l == label(id) => {
+                place(app, id, r);
+                let _ = wv.show();
+            }
+            _ => {
+                let _ = wv.hide();
+            }
+        }
     }
 }
 
@@ -166,10 +187,19 @@ static WANTED: Mutex<Option<(&'static str, Rect)>> = Mutex::new(None);
 /// hide the others. Creates it on first use — async, because creating a
 /// webview from a sync command deadlocks WebView2 (wry#583).
 #[tauri::command]
-pub async fn aiweb_show(app: AppHandle, service: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+pub async fn aiweb_show(
+    app: AppHandle,
+    service: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    radius: Option<f64>,
+) -> Result<(), String> {
     vault::require_unlocked(&app)?;
     let s = lookup(&service)?;
-    let r = Rect { x, y, w: width, h: height };
+    let r = Rect { x, y, w: width, h: height, r: crate::frame::radius(radius) };
     *WANTED.lock().unwrap() = Some((s.id, r));
     {
         let _one = crate::create_lock(&app).await;
@@ -195,13 +225,23 @@ pub async fn aiweb_show(app: AppHandle, service: String, x: f64, y: f64, width: 
     if let Some(wv) = app.get_webview(&label(s.id)) {
         let _ = wv.show();
     }
+    // A fullscreen video in the main window stays on top of everything.
+    crate::frame::enforce(&app, "main");
     Ok(())
 }
 
 #[tauri::command]
-pub fn aiweb_set_bounds(app: AppHandle, service: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+pub fn aiweb_set_bounds(
+    app: AppHandle,
+    service: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    radius: Option<f64>,
+) -> Result<(), String> {
     let s = lookup(&service)?;
-    let r = Rect { x, y, w: width, h: height };
+    let r = Rect { x, y, w: width, h: height, r: crate::frame::radius(radius) };
     if let Some((id, rect)) = WANTED.lock().unwrap().as_mut() {
         if *id == s.id {
             *rect = r;
