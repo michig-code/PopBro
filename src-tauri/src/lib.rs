@@ -18,6 +18,7 @@ mod netchain;
 mod omni;
 mod paths;
 mod perf;
+mod pip;
 mod private;
 mod private_net;
 mod private_rules;
@@ -229,6 +230,11 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         .on_navigation(move |u| {
             diag::main_op("on_navigation");
             diag::log(format!("navigate {} -> {}", t_nav.label, diag::url_kind(u.as_str())));
+            // Mini player closed: bring the window back, keep the page.
+            if pip::is_restore(u.host_str(), u.path()) {
+                pip::restore(&a_nav, &t_nav);
+                return false;
+            }
             // "Add to PopBro" button on Chrome Web Store pages (normal windows only).
             if t_nav.private.is_none() {
                 if let Some(id) = crx::store_button_id(u.host_str(), u.path()) {
@@ -307,6 +313,8 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
 
     // Performance limiter: frame-rate cap for page animations (off = untouched).
     let builder = builder.initialization_script(perf::fps_script());
+    // Video mini player button (all frames, so embedded videos get it too).
+    let builder = builder.initialization_script_for_all_frames(pip::script());
     let builder = if ctx.private.is_none() {
         builder.initialization_script(crx::STORE_BUTTON_JS)
     } else {
@@ -694,6 +702,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::bookmark_remove,
         vault::bookmark_is,
         vault::bookmark_update,
+        vault::bookmarks_reorder,
         browsing::settings_get,
         browsing::settings_set,
         browsing::settings_pick_folder,

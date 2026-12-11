@@ -802,6 +802,16 @@ pub async fn bookmark_update(app: AppHandle, old_url: String, title: String, url
     })
 }
 
+/// New order of the bookmarks (drag & drop in the bookmarks bar). URLs not
+/// listed keep their relative order at the end.
+#[tauri::command]
+pub async fn bookmarks_reorder(app: AppHandle, urls: Vec<String>) -> Result<(), String> {
+    with_store(&app, true, |s| {
+        let rank = |u: &str| urls.iter().position(|x| x == u).unwrap_or(usize::MAX);
+        s.bookmarks.sort_by_key(|b| rank(&b.url)); // stable: unknown ones keep order
+    })
+}
+
 #[tauri::command]
 pub async fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
     let Ok(url) = normalize_url(&url) else { return Ok(false) };

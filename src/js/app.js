@@ -349,6 +349,7 @@ function listenNative() {
     t.recent = recent || [];
     if (id === activeId) syncShield();
   });
+  listen('tab-pip-restore', ({ payload: { id } }) => { if (getTab(id) && id !== activeId) activateTab(id); });
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
   listen('tab-fullscreen', ({ payload: { on } }) => { elemFs = !!on; applyFsClass(); });
   listen('fs-key', ({ payload: { key } }) => {
