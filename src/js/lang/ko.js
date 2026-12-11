@@ -409,6 +409,8 @@ registerStrings('ko', {
   "split.maximize": "이 페이지만 표시",
   "split.close": "분할 닫기",
   "split.pair": "분할 보기",
+  "split.search": "검색 또는 주소 입력",
+  "split.unlink": "탭 연결 해제",
   "split.divider": "끌어서 크기 조절",
   "split.newTab": "새 탭"
 });

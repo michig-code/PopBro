@@ -409,6 +409,8 @@ registerStrings('pl', {
   "split.maximize": "Pokaż tylko tę stronę",
   "split.close": "Zamknij podział",
   "split.pair": "Widok podzielony",
+  "split.search": "Wyszukaj lub wpisz adres",
+  "split.unlink": "Rozłącz karty",
   "split.divider": "Przeciągnij, aby zmienić rozmiar",
   "split.newTab": "Nowa karta"
 });

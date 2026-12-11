@@ -409,6 +409,8 @@ registerStrings('id', {
   "split.maximize": "Tampilkan halaman ini saja",
   "split.close": "Tutup pembagian",
   "split.pair": "Tampilan terbagi",
+  "split.search": "Cari atau masukkan alamat",
+  "split.unlink": "Pisahkan tab",
   "split.divider": "Seret untuk mengubah ukuran",
   "split.newTab": "Tab baru"
 });

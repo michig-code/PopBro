@@ -409,6 +409,8 @@ registerStrings('uk', {
   "split.maximize": "Показати лише цю сторінку",
   "split.close": "Закрити розподіл",
   "split.pair": "Розділений перегляд",
+  "split.search": "Пошук або введення адреси",
+  "split.unlink": "Роз’єднати вкладки",
   "split.divider": "Перетягніть, щоб змінити розмір",
   "split.newTab": "Нова вкладка"
 });

@@ -409,6 +409,8 @@ registerStrings('zh', {
   "split.maximize": "仅显示此页面",
   "split.close": "关闭分屏",
   "split.pair": "分屏视图",
+  "split.search": "搜索或输入网址",
+  "split.unlink": "取消标签页关联",
   "split.divider": "拖动以调整大小",
   "split.newTab": "新建标签页"
 });

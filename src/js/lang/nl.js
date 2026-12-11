@@ -409,6 +409,8 @@ registerStrings('nl', {
   "split.maximize": "Alleen deze pagina tonen",
   "split.close": "Splitsing sluiten",
   "split.pair": "Gesplitste weergave",
+  "split.search": "Zoek of voer een adres in",
+  "split.unlink": "Tabbladen ontkoppelen",
   "split.divider": "Sleep om het formaat te wijzigen",
   "split.newTab": "Nieuw tabblad"
 });

@@ -409,6 +409,8 @@ registerStrings('ar', {
   "split.maximize": "عرض هذه الصفحة فقط",
   "split.close": "إغلاق التقسيم",
   "split.pair": "عرض مقسّم",
+  "split.search": "ابحث أو أدخل عنوانًا",
+  "split.unlink": "فصل علامات التبويب",
   "split.divider": "اسحب لتغيير الحجم",
   "split.newTab": "تبويب جديد"
 });

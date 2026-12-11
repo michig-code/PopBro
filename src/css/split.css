@@ -150,6 +150,27 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
 .sp-lines i:nth-child(2) { width: 80%; }
 .sp-lines i:nth-child(3) { width: 55%; }
 .split-pane.blank .sp-lines { display: none; }
+.split-pane:not(.blank) .sp-search { display: none; }
+.split-pane.blank .sp-card { cursor: text; }
+.sp-search {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px; width: min(300px, 60vw);
+  height: 38px; padding: 0 14px; border-radius: 14px;
+  background: var(--hover); border: 1px solid var(--glass-border); color: var(--text-dim);
+}
+.sp-search:focus-within { border-color: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-glow); }
+.sp-search > span { display: grid; font-size: 14px; }
+.sp-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; }
+
+/* ---------- Unlink button on the joint of a split pair ---------- */
+.split-unlink {
+  position: fixed; z-index: 50; width: 26px; height: 26px; translate: -50% -50%;
+  display: grid; place-items: center; border-radius: 50%; font-size: 14px;
+  color: var(--text); background: var(--glass-bg); border: 1px solid var(--glass-border);
+  box-shadow: 0 4px 14px -4px var(--glass-shadow); backdrop-filter: blur(var(--glass-blur));
+  opacity: 0; scale: 0.6; transition: opacity 0.15s, scale 0.15s, background 0.15s, color 0.15s;
+}
+.split-unlink[hidden], html.locked .split-unlink, html.assembling .split-unlink, html.split-dragging .split-unlink { display: none; }
+.split-unlink:hover, .split-unlink:focus-visible { opacity: 1; scale: 1; background: color-mix(in srgb, var(--danger) 18%, var(--glass-bg)); color: var(--danger); }
 
 /* ---------- Divider ---------- */
 .split-divider { flex: 0 0 8px; position: relative; cursor: col-resize; z-index: 2; touch-action: none; }

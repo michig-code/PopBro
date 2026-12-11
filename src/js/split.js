@@ -14,6 +14,8 @@ registerStrings('de', {
   'split.pair': 'Geteilte Ansicht',
   'split.divider': 'Ziehen zum Anpassen',
   'split.newTab': 'Neuer Tab',
+  'split.search': 'Suchen oder Adresse eingeben',
+  'split.unlink': 'Verknüpfung trennen',
 });
 registerStrings('en', {
   'split.dropLeft': 'Left',
@@ -28,11 +30,14 @@ registerStrings('en', {
   'split.pair': 'Split view',
   'split.divider': 'Drag to resize',
   'split.newTab': 'New tab',
+  'split.search': 'Search or enter address',
+  'split.unlink': 'Unlink tabs',
 });
 Object.assign(POPBRO_ICONS, {
   swap: '<path d="M4.5 8.5h13M14 5l3.5 3.5L14 12"/><path d="M19.5 15.5h-13M10 12l-3.5 3.5L10 19"/>',
   split: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/>',
   focus: '<rect x="4.5" y="5.5" width="15" height="13" rx="2.5"/>',
+  unlink: '<path d="M9.5 14.5 7.8 16.2a3 3 0 0 1-4.2-4.2l1.7-1.7M14.5 9.5l1.7-1.7a3 3 0 0 1 4.2 4.2l-1.7 1.7"/><path d="M8 4v2.5M4 8h2.5M16 20v-2.5M20 16h-2.5"/>',
 });
 
 const SPLIT_MIN = 0.2;
@@ -118,7 +123,8 @@ function splitBuildLayer() {
       </header>
       <div class="sp-body"><div class="sp-card"><span class="sp-card-ico" data-icon="globe"></span>
         <b class="sp-host"></b><span class="sp-url"></span>
-        <div class="sp-lines"><i></i><i></i><i></i></div></div></div>
+        <div class="sp-lines"><i></i><i></i><i></i></div>
+        <label class="sp-search"><span data-icon="search"></span><input type="text" spellcheck="false" /></label></div></div>
     </section>`).join('');
   hydrateIcons(el);
   el.querySelectorAll('.split-pane').forEach((pane) => {
@@ -128,6 +134,19 @@ function splitBuildLayer() {
       e.stopPropagation();
       ({ swap: splitSwap, max: () => splitMaximize(side), close: splitClose })[b.dataset.act]();
     }));
+  });
+  // blank pane: its own search field, so the new tab in a pane is usable
+  el.querySelectorAll('.split-pane').forEach((pane) => {
+    const input = pane.querySelector('.sp-search input');
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !input.value.trim()) return;
+      splitFocus(pane.dataset.side);
+      const v = input.value;
+      input.value = '';
+      if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(v, e.shiftKey)) return;
+      navigate(v);
+    });
+    pane.querySelector('.sp-card').addEventListener('click', () => { if (pane.classList.contains('blank')) input.focus(); });
   });
   el.querySelector('.split-divider').addEventListener('pointerdown', splitDividerDown);
   new ResizeObserver(splitQueueLayout).observe(el);
@@ -154,6 +173,7 @@ function splitRender() {
     pane.querySelector('.sp-host').textContent = host || t('split.newTab');
     pane.querySelector('.sp-url').textContent = tab.url || '';
     pane.classList.toggle('blank', !tab.url);
+    pane.querySelector('.sp-search input').placeholder = t('split.search');
     const titles = { swap: 'split.swap', max: 'split.maximize', close: 'split.close' };
     pane.querySelectorAll('.sp-btn').forEach((b) => { b.title = t(titles[b.dataset.act]); });
     const fav = pane.querySelector('.sp-fav');
@@ -276,8 +296,37 @@ function splitDecorate() {
     el.classList.toggle('split-live', !!(first || second) && split.active);
     el.title = first || second ? t('split.pair') : '';
   });
+  splitPlaceUnlink();
   if ($viewport.classList.contains('split-on') && !(split && split.active)) $viewport.classList.remove('split-on');
   if (split && split.active && splitLayer && !splitLayer.hidden) splitRender();
+}
+
+/* Unlink button on the joint of the pair. Every tab is its own stacking
+   context (backdrop-filter), so the button lives outside the strip and is
+   placed over the joint by coordinates. */
+let splitUnlinkEl = null;
+function splitPlaceUnlink() {
+  const box = document.getElementById('tabs');
+  const elB = split && box && box.querySelector(`.tab[data-id="${split.b}"]`);
+  if (!elB) { if (splitUnlinkEl) splitUnlinkEl.hidden = true; return; }
+  if (!splitUnlinkEl) {
+    splitUnlinkEl = document.createElement('button');
+    splitUnlinkEl.className = 'split-unlink';
+    splitUnlinkEl.innerHTML = popbroIcon('unlink');
+    splitUnlinkEl.addEventListener('click', (e) => { e.stopPropagation(); splitClose(); });
+    document.body.appendChild(splitUnlinkEl);
+    const later = () => requestAnimationFrame(splitPlaceUnlink);
+    window.addEventListener('resize', later);
+    box.addEventListener('scroll', later, { passive: true });
+    box.addEventListener('transitionend', later);
+  }
+  const r = elB.getBoundingClientRect();
+  const bx = box.getBoundingClientRect();
+  const x = r.left - 2; // the pair overlaps by 5px; centre on the seam
+  splitUnlinkEl.hidden = x < bx.left || x > bx.right;
+  splitUnlinkEl.style.left = `${x}px`;
+  splitUnlinkEl.style.top = `${r.top + r.height / 2}px`;
+  splitUnlinkEl.title = t('split.unlink');
 }
 
 /* ---------- Drag a tab into the page area ---------- */

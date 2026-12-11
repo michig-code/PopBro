@@ -409,6 +409,8 @@ registerStrings('hi', {
   "split.maximize": "केवल यह पेज दिखाएँ",
   "split.close": "विभाजन बंद करें",
   "split.pair": "विभाजित दृश्य",
+  "split.search": "खोजें या पता दर्ज करें",
+  "split.unlink": "टैब अलग करें",
   "split.divider": "आकार बदलने के लिए खींचें",
   "split.newTab": "नया टैब"
 });

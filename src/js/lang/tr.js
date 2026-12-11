@@ -409,6 +409,8 @@ registerStrings('tr', {
   "split.maximize": "Yalnızca bu sayfayı göster",
   "split.close": "Bölmeyi kapat",
   "split.pair": "Bölünmüş görünüm",
+  "split.search": "Ara veya adres gir",
+  "split.unlink": "Sekmeleri ayır",
   "split.divider": "Boyutlandırmak için sürükleyin",
   "split.newTab": "Yeni sekme"
 });

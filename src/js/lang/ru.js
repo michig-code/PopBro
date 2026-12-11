@@ -409,6 +409,8 @@ registerStrings('ru', {
   "split.maximize": "Показать только эту страницу",
   "split.close": "Закрыть разделение",
   "split.pair": "Разделённый вид",
+  "split.search": "Поиск или ввод адреса",
+  "split.unlink": "Разъединить вкладки",
   "split.divider": "Перетащите, чтобы изменить размер",
   "split.newTab": "Новая вкладка"
 });

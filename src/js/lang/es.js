@@ -409,6 +409,8 @@ registerStrings('es', {
   "split.maximize": "Mostrar solo esta página",
   "split.close": "Cerrar división",
   "split.pair": "Vista dividida",
+  "split.search": "Busca o escribe una dirección",
+  "split.unlink": "Separar pestañas",
   "split.divider": "Arrastra para cambiar el tamaño",
   "split.newTab": "Nueva pestaña"
 });

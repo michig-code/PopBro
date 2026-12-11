@@ -409,6 +409,8 @@ registerStrings('ja', {
   "split.maximize": "このページのみ表示",
   "split.close": "分割を閉じる",
   "split.pair": "分割表示",
+  "split.search": "検索またはアドレスを入力",
+  "split.unlink": "タブの連結を解除",
   "split.divider": "ドラッグしてサイズ変更",
   "split.newTab": "新しいタブ"
 });

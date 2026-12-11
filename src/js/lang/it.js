@@ -409,6 +409,8 @@ registerStrings('it', {
   "split.maximize": "Mostra solo questa pagina",
   "split.close": "Chiudi divisione",
   "split.pair": "Vista divisa",
+  "split.search": "Cerca o inserisci un indirizzo",
+  "split.unlink": "Separa le schede",
   "split.divider": "Trascina per ridimensionare",
   "split.newTab": "Nuova scheda"
 });
