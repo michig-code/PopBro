@@ -281,4 +281,6 @@ function setupPerf() {
 
 setupPerf();
 // icons registered by tabs.js / island.js / perf.js came after the first hydrate pass
-document.querySelectorAll('[data-icon]:empty').forEach((el) => { el.innerHTML = popbroIcon(el.dataset.icon); });
+['group', 'ungroup', 'undo', 'volume', 'mute', 'moon', 'gauge', 'memory', 'film', 'leaf', 'check'].forEach((n) => {
+  document.querySelectorAll(`[data-icon="${n}"]`).forEach((el) => { el.innerHTML = popbroIcon(n); });
+});

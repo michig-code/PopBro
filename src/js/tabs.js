@@ -16,7 +16,7 @@ registerStrings('de', {
   'tg.dropGroup': 'Loslassen: Gruppe bilden',
   'tg.dropJoin': 'Loslassen: zur Gruppe',
   'tg.closed': 'Tab geschlossen',
-  'tg.reopen': 'Wiederherstellen',
+  'tg.reopen': 'Rückgängig',
   'tg.more': '{n} weitere Tabs',
 });
 registerStrings('en', {
@@ -32,7 +32,7 @@ registerStrings('en', {
   'tg.dropGroup': 'Release: make a group',
   'tg.dropJoin': 'Release: add to group',
   'tg.closed': 'Tab closed',
-  'tg.reopen': 'Reopen',
+  'tg.reopen': 'Undo',
   'tg.more': '{n} more tabs',
 });
 Object.assign(POPBRO_ICONS, {

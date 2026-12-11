@@ -206,3 +206,5 @@
 .bm-fav { display: grid; place-items: center; width: 16px; height: 16px; font-size: 14px; color: var(--accent); flex-shrink: 0; }
 .bm-fav img { width: 16px; height: 16px; border-radius: 4px; display: block; }
 .bm-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.fullscreen:not(.fs-peek) .bmbar,
+html.elem-fs .bmbar { display: none; }
