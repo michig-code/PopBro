@@ -11,7 +11,10 @@
 //!   UI shows an interstitial ("Unverschlüsselt öffnen" = per-host exception
 //!   for this window). Plain-http subresources are blocked (blocker.rs).
 //! * Encrypted DNS: all traffic goes through private_net's local proxy, which
-//!   resolves names via DNS-over-HTTPS.
+//!   resolves names via DNS-over-HTTPS, or (mode "proxy" / "tor") tunnels it
+//!   through the user's own proxy or Tor (netchain.rs, tor.rs). Windows
+//!   opened in Tor mode are "strict": no WebRTC at all, loopback through the
+//!   proxy (refused), no QUIC.
 //! * Cookie question: before a tab enters a site (registrable domain) for the
 //!   first time in this window, the navigation is held and the UI asks
 //!   whether to copy that site's cookies from the normal profile (one way:
@@ -44,7 +47,8 @@ pub const COOKIE_SOURCE_LABEL: &str = "cookiesrc";
 struct PrivWin {
     dir: PathBuf,
     args: String,
-    mode: &'static str,
+    /// Opened in Tor mode: WebRTC removed, loopback via proxy, no QUIC.
+    strict: bool,
     /// "Für dieses Fenster merken": Some(import?) answers all further sites.
     cookie_default: Option<bool>,
     /// site (registrable domain) -> cookies imported?
@@ -77,7 +81,9 @@ pub fn network(app: &AppHandle) -> PrivateNetwork {
     let st = state(app);
     let mut g = st.net.lock().unwrap();
     if g.is_none() {
-        let loaded = vault::setting_json(app, NET_KEY).and_then(|v| serde_json::from_value(v).ok());
+        let loaded = vault::setting_json(app, NET_KEY)
+            .and_then(|v| serde_json::from_value::<PrivateNetwork>(v).ok())
+            .map(PrivateNetwork::migrate);
         // only cache what came from the unlocked store
         if vault::is_unlocked(app) {
             *g = Some(loaded.clone().unwrap_or_default());
@@ -110,6 +116,29 @@ pub fn webview_profile(app: &AppHandle, n: u32) -> Result<(PathBuf, String, bool
     Ok((w.dir.clone(), w.args.clone(), true))
 }
 
+/// Removes WebRTC from every frame of a strict (Tor) window's tabs: peer
+/// connections could reach STUN/TURN servers outside Tor.
+const NO_WEBRTC_JS: &str = r#"(() => {
+  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCSessionDescription',
+    'RTCIceCandidate', 'RTCRtpSender', 'RTCRtpReceiver', 'RTCRtpTransceiver', 'RTCDtlsTransport', 'RTCIceTransport']) {
+    try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }); } catch (e) {}
+  }
+})();"#;
+
+/// Initialization script for a private tab webview (all frames), if any.
+pub fn tab_init_script(app: &AppHandle, n: u32) -> Option<&'static str> {
+    let g = state(app).wins.lock().unwrap();
+    g.get(&n).filter(|w| w.strict).map(|_| NO_WEBRTC_JS)
+}
+
+/// Event to the UI webview of every private window.
+pub fn emit_all<S: Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
+    let ns: Vec<u32> = state(app).wins.lock().unwrap().keys().copied().collect();
+    for n in ns {
+        emit_ui(app, &WinCtx::private(n).ui, event, payload.clone());
+    }
+}
+
 /* ------------------------------------------------------------- lifecycle */
 
 #[tauri::command]
@@ -118,9 +147,13 @@ pub async fn private_open(app: AppHandle) -> Result<(), String> {
     let n = state(&app).next.fetch_add(1, Ordering::SeqCst) + 1;
     let dir = paths::private_root(&app).join(random_name());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let net = network(&app);
-    let (args, mode) = crate::private_net::browser_args(&app, &net).await?;
-    state(&app).wins.lock().unwrap().insert(n, PrivWin { dir, args, mode, ..Default::default() });
+    let strict = network(&app).mode() == "tor";
+    let args = crate::private_net::browser_args(&app, strict).await?;
+    state(&app).wins.lock().unwrap().insert(n, PrivWin { dir, args, strict, ..Default::default() });
+    if strict {
+        let a = app.clone();
+        tauri::async_runtime::spawn(async move { crate::tor::ensure(&a).await });
+    }
 
     let build = || -> tauri::Result<()> {
         let window = WindowBuilder::new(&app, format!("private-{n}"))
@@ -527,14 +560,29 @@ pub fn private_https_back(app: AppHandle, webview: Webview, id: u32) -> Result<O
 /* ----------------------------------------------------- status / settings */
 
 #[derive(Serialize)]
+pub struct CustomOut {
+    kind: crate::netchain::ProxyKind,
+    host: String,
+    port: u16,
+    user: String,
+    has_pass: bool,
+    display: String,
+}
+
+#[derive(Serialize)]
 pub struct PrivateStatus {
-    /// "doh" (local DoH proxy) or "proxy" (external proxy)
+    /// Current network mode: "doh" | "proxy" | "tor" (applies live)
     mode: &'static str,
+    /// This window was opened in Tor mode (strict protections active).
+    strict: bool,
     doh: &'static str,
     doh_host: &'static str,
     resolved: u64,
     cookie_default: Option<bool>,
+    /// Display form of the own proxy ("socks5://host:port"), if set.
     proxy: Option<String>,
+    custom: Option<CustomOut>,
+    tor: crate::tor::TorStatus,
 }
 
 #[tauri::command]
@@ -545,13 +593,29 @@ pub fn private_status(app: AppHandle, webview: Webview) -> Result<PrivateStatus,
     let g = state(&app).wins.lock().unwrap();
     let w = g.get(&ctx.private.unwrap());
     Ok(PrivateStatus {
-        mode: w.map(|w| w.mode).unwrap_or("doh"),
+        mode: net.mode(),
+        strict: w.is_some_and(|w| w.strict),
         doh: p.code(),
         doh_host: p.host(),
         resolved: app.state::<crate::private_net::NetState>().resolved.load(Ordering::Relaxed),
         cookie_default: w.and_then(|w| w.cookie_default),
-        proxy: net.external_proxy(),
+        proxy: net.custom.as_ref().map(|c| c.display()),
+        custom: net.custom.as_ref().map(|c| CustomOut {
+            kind: c.kind,
+            host: c.host.clone(),
+            port: c.port,
+            user: c.user.clone(),
+            has_pass: !c.pass.is_empty(),
+            display: c.display(),
+        }),
+        tor: crate::tor::status(&app),
     })
+}
+
+fn save_network(app: &AppHandle, net: PrivateNetwork) -> Result<(), String> {
+    vault::set_setting_json(app, NET_KEY, serde_json::to_value(&net).map_err(|e| e.to_string())?)?;
+    *state(app).net.lock().unwrap() = Some(net);
+    Ok(())
 }
 
 /// Choose the DoH provider (takes effect immediately for all private windows).
@@ -561,9 +625,114 @@ pub fn private_set_doh(app: AppHandle, webview: Webview, provider: String) -> Re
     pr::DohProvider::from_code(&provider).ok_or("unknown provider")?;
     let mut net = network(&app);
     net.doh = provider;
-    vault::set_setting_json(&app, NET_KEY, serde_json::to_value(&net).map_err(|e| e.to_string())?)?;
-    *state(&app).net.lock().unwrap() = Some(net);
+    save_network(&app, net)
+}
+
+/// Switch the network mode of all private windows (live: the local proxy
+/// picks the route per connection; open tunnels are dropped).
+#[tauri::command]
+pub async fn private_set_mode(app: AppHandle, webview: Webview, mode: String) -> Result<(), String> {
+    private_ctx(&webview)?;
+    vault::require_unlocked(&app)?;
+    let mut net = network(&app);
+    match mode.as_str() {
+        "doh" | "tor" => {}
+        "proxy" => {
+            net.custom.as_ref().ok_or("Kein Proxy eingerichtet")?.validate()?;
+        }
+        _ => return Err("unknown mode".into()),
+    }
+    net.mode = mode.clone();
+    save_network(&app, net)?;
+    crate::private_net::new_route(&app);
+    if mode == "tor" {
+        let a = app.clone();
+        tauri::async_runtime::spawn(async move { crate::tor::ensure(&a).await });
+    }
     Ok(())
+}
+
+#[derive(serde::Deserialize)]
+pub struct ProxyInput {
+    kind: crate::netchain::ProxyKind,
+    host: String,
+    port: u16,
+    #[serde(default)]
+    user: String,
+    /// None: keep the stored password
+    pass: Option<String>,
+}
+
+fn proxy_from_input(app: &AppHandle, i: ProxyInput) -> Result<crate::private_net::CustomProxy, String> {
+    let keep = network(app).custom.map(|c| c.pass).unwrap_or_default();
+    let c = crate::private_net::CustomProxy {
+        kind: i.kind,
+        host: i.host.trim().to_string(),
+        port: i.port,
+        pass: if i.user.trim().is_empty() { String::new() } else { i.pass.unwrap_or(keep) },
+        user: i.user.trim().to_string(),
+    };
+    c.validate()?;
+    Ok(c)
+}
+
+/// Save the own proxy (credentials go into the encrypted store) and use it.
+#[tauri::command]
+pub fn private_set_proxy(app: AppHandle, webview: Webview, proxy: ProxyInput) -> Result<(), String> {
+    private_ctx(&webview)?;
+    vault::require_unlocked(&app)?;
+    let c = proxy_from_input(&app, proxy)?;
+    let mut net = network(&app);
+    net.custom = Some(c);
+    net.mode = "proxy".into();
+    save_network(&app, net)?;
+    crate::private_net::new_route(&app);
+    Ok(())
+}
+
+/// "Verbindung testen": the proxy being edited (if given), else the
+/// current route. Returns exit IP, country and latency.
+#[tauri::command]
+pub async fn private_net_test(
+    app: AppHandle,
+    webview: Webview,
+    proxy: Option<ProxyInput>,
+) -> Result<crate::private_net::TestResult, String> {
+    private_ctx(&webview)?;
+    vault::require_unlocked(&app)?;
+    let route = match proxy {
+        Some(p) => crate::private_net::Route::Upstream(proxy_from_input(&app, p)?.upstream()),
+        None => crate::private_net::current_route(&app),
+    };
+    crate::private_net::test_route(&app, route).await
+}
+
+/// "Tor herunterladen" (official Expert Bundle, signature-checked).
+#[tauri::command]
+pub async fn private_tor_download(app: AppHandle, webview: Webview) -> Result<(), String> {
+    private_ctx(&webview)?;
+    vault::require_unlocked(&app)?;
+    crate::tor::download(&app).await
+}
+
+/// Retry detecting / starting Tor.
+#[tauri::command]
+pub async fn private_tor_start(app: AppHandle, webview: Webview) -> Result<crate::tor::TorStatus, String> {
+    private_ctx(&webview)?;
+    crate::tor::ensure(&app).await;
+    Ok(crate::tor::status(&app))
+}
+
+/// "Neue Identität": new SOCKS isolation key (new circuits), open tunnels
+/// dropped, NEWNYM via the control port. Ok(true) if Tor confirmed NEWNYM.
+#[tauri::command]
+pub async fn private_tor_new_identity(app: AppHandle, webview: Webview) -> Result<bool, String> {
+    private_ctx(&webview)?;
+    if network(&app).mode() != "tor" {
+        return Err("Tor ist nicht aktiv".into());
+    }
+    crate::private_net::new_route(&app);
+    Ok(crate::tor::newnym(&app).await.is_ok())
 }
 
 /* ---------------------------------------------------------------- Windows */

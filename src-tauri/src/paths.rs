@@ -9,6 +9,8 @@
 //!   extensions/<id>/   unpacked, active browser extensions (plaintext code)
 //!   extensions-disabled/<id>/  installed but switched off
 //!   extensions-staging/        pending installs (wiped at start)
+//!   tor/               own Tor client (bin/ = verified Expert Bundle, data/ =
+//!                      Tor state, torrc), only after "Tor herunterladen"
 //!   session/profile/   plaintext tab profile, exists only while unlocked
 //!                      (or after a crash, see vault.rs)
 //!

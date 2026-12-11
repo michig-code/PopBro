@@ -298,9 +298,38 @@
       <span class="ph-mask" aria-hidden="true"><span data-icon="mask"></span></span>
       <div><b data-i18n="private.popTitle">Privates Fenster</b><small data-i18n="private.popSub">Anfragen nach außen werden verschlüsselt</small></div>
     </div>
-    <div class="menu-head"><span data-icon="dns"></span><span data-i18n="private.dnsTitle">Verschlüsseltes DNS (DoH)</span></div>
-    <div class="pp-providers" id="pp-providers" role="radiogroup"></div>
-    <div class="pp-note" id="pp-note"></div>
+    <div class="menu-head"><span data-icon="globe"></span><span data-i18n="private.netTitle">Netzwerk</span></div>
+    <div class="pp-seg" id="pp-mode" role="radiogroup" data-i18n-aria="private.netTitle">
+      <i class="pp-seg-thumb" aria-hidden="true"></i>
+      <button type="button" role="radio" data-mode="doh"><span data-icon="dns"></span><span data-i18n="private.modeDoh">Direkt (DoH)</span></button>
+      <button type="button" role="radio" data-mode="proxy"><span data-icon="route"></span><span data-i18n="private.modeProxy">Eigener Proxy</span></button>
+      <button type="button" role="radio" data-mode="tor"><span data-icon="onion"></span><span data-i18n="private.modeTor">Tor</span></button>
+    </div>
+    <div class="pp-panes">
+      <div class="pp-pane" data-pane="doh">
+        <div class="pp-providers" id="pp-providers" role="radiogroup"></div>
+        <div class="pp-note" id="pp-note"></div>
+      </div>
+      <form class="pp-pane pp-proxy" data-pane="proxy" id="pp-proxy" autocomplete="off">
+        <div class="pp-kind" role="radiogroup">
+          <button type="button" role="radio" data-kind="http">HTTP</button>
+          <button type="button" role="radio" data-kind="socks5">SOCKS5</button>
+        </div>
+        <div class="pp-fields">
+          <label class="pp-field host"><span data-i18n="private.proxyHost">Host</span><input id="pp-host" type="text" spellcheck="false" placeholder="proxy.example.org" /></label>
+          <label class="pp-field port"><span data-i18n="private.proxyPort">Port</span><input id="pp-port" type="text" inputmode="numeric" maxlength="5" placeholder="1080" /></label>
+          <label class="pp-field"><span data-i18n="private.proxyUser">Benutzer (optional)</span><input id="pp-user" type="text" spellcheck="false" /></label>
+          <label class="pp-field"><span data-i18n="private.proxyPass">Passwort (optional)</span><input id="pp-pass" type="password" /></label>
+        </div>
+        <small class="pp-hint" data-i18n="private.proxyHint">Zugangsdaten liegen verschlüsselt im Tresor. Adressen löst der Proxy auf.</small>
+        <div class="pp-actions">
+          <button type="button" class="pp-btn ghost" id="pp-proxy-test"><span data-icon="spark"></span><span data-i18n="private.test">Verbindung testen</span></button>
+          <button type="submit" class="pp-btn primary" id="pp-proxy-save"><span data-i18n="private.proxyUse">Speichern &amp; verwenden</span></button>
+        </div>
+      </form>
+      <div class="pp-pane pp-tor" data-pane="tor" id="pp-tor"></div>
+    </div>
+    <div class="pp-test" id="pp-test" hidden></div>
     <div class="menu-sep"></div>
     <div class="pp-rows">
       <div class="pp-row"><span data-icon="lock"></span><span data-i18n="private.rowHttps">Nur HTTPS</span><i class="pp-on" data-i18n="private.on">An</i></div>

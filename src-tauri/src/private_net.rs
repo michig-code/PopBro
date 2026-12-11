@@ -14,9 +14,13 @@
 //! `http://` only passes when the user explicitly allowed it (HTTPS-only mode
 //! cancels it before; see private.rs).
 //!
-//! `PrivateNetwork::proxy` is the hook for an external proxy / Tor later: when
-//! set, private webviews use it directly (`--proxy-server=<url>`) and the
-//! remote proxy resolves names.
+//! Upstream modes (netchain.rs): with "Eigener Proxy" or "Tor" the local
+//! proxy stays Chromium's only proxy but opens every tunnel through the
+//! user's HTTP / SOCKS5 proxy (with auth) or Tor's SOCKS port; host names
+//! then go to the upstream unresolved (no DoH, no local lookup). The route
+//! is chosen per connection, so switching mode applies live; open tunnels
+//! are dropped on a switch (and on "Neue Identität"). Tor / proxy not
+//! reachable -> the connection fails (never falls back to direct).
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -25,31 +29,86 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::private_rules::{self as pr, DohProvider, ProxyRequest};
+use crate::netchain::{self, ProxyKind, Upstream};
+use crate::private_rules::{self as pr, DohProvider};
 
-const HEAD_MAX: usize = 32 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const DOH_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_CAP: usize = 2048;
+
+/// User's own upstream proxy ("Eigener Proxy"); stored in the encrypted
+/// vault store together with its credentials.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomProxy {
+    pub kind: ProxyKind,
+    pub host: String,
+    pub port: u16,
+    #[serde(default)]
+    pub user: String,
+    #[serde(default)]
+    pub pass: String,
+}
+
+impl CustomProxy {
+    pub fn validate(&self) -> Result<(), String> {
+        if !netchain::valid_host(self.host.trim()) {
+            return Err("Ungültiger Proxy-Host".into());
+        }
+        if self.port == 0 {
+            return Err("Ungültiger Port".into());
+        }
+        if self.user.len() > 255 || self.pass.len() > 255 {
+            return Err("Benutzername/Passwort zu lang".into());
+        }
+        if self.kind == ProxyKind::Socks5 && self.user.is_empty() && !self.pass.is_empty() {
+            return Err("Passwort ohne Benutzername".into());
+        }
+        Ok(())
+    }
+
+    pub fn upstream(&self) -> Upstream {
+        Upstream {
+            kind: self.kind,
+            host: self.host.trim().trim_start_matches('[').trim_end_matches(']').to_string(),
+            port: self.port,
+            auth: (!self.user.is_empty()).then(|| (self.user.clone(), self.pass.clone())),
+        }
+    }
+
+    /// "socks5://host:port" for display (never the credentials).
+    pub fn display(&self) -> String {
+        let s = match self.kind {
+            ProxyKind::Http => "http",
+            ProxyKind::Socks5 => "socks5",
+        };
+        format!("{s}://{}", self.upstream().addr())
+    }
+}
 
 /// Persisted (encrypted store) network settings of private windows.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PrivateNetwork {
     /// "cloudflare" | "quad9" | "mullvad"
     pub doh: String,
-    /// Optional external proxy for private windows (`http://` or
-    /// `socks5://host:port`), e.g. a local Tor client later. Not exposed in
-    /// the UI yet. Applies to newly opened private windows.
+    /// "doh" (direct + DoH) | "proxy" (own proxy) | "tor"
+    #[serde(default = "mode_doh")]
+    pub mode: String,
     #[serde(default)]
-    pub proxy: Option<String>,
+    pub custom: Option<CustomProxy>,
+    /// Old field (`http://` / `socks5://host:port`), migrated into `custom`.
+    #[serde(default, skip_serializing)]
+    proxy: Option<String>,
+}
+
+fn mode_doh() -> String {
+    "doh".into()
 }
 
 impl Default for PrivateNetwork {
     fn default() -> Self {
-        PrivateNetwork { doh: "cloudflare".into(), proxy: None }
+        PrivateNetwork { doh: "cloudflare".into(), mode: mode_doh(), custom: None, proxy: None }
     }
 }
 
@@ -57,22 +116,100 @@ impl PrivateNetwork {
     pub fn provider(&self) -> DohProvider {
         DohProvider::from_code(&self.doh).unwrap_or(DohProvider::Cloudflare)
     }
-    /// Validated external proxy URL, if any.
-    pub fn external_proxy(&self) -> Option<String> {
-        let p = self.proxy.as_deref()?.trim();
-        let u = tauri::Url::parse(p).ok()?;
-        let (host, port) = (u.host_str()?, u.port()?);
-        matches!(u.scheme(), "http" | "socks5").then(|| format!("{}://{host}:{port}", u.scheme()))
+
+    pub fn mode(&self) -> &'static str {
+        match self.mode.as_str() {
+            "proxy" => "proxy",
+            "tor" => "tor",
+            _ => "doh",
+        }
+    }
+
+    /// Take over the old `proxy` URL field.
+    pub fn migrate(mut self) -> Self {
+        if let Some(p) = self.proxy.take() {
+            if self.custom.is_none() {
+                if let Ok(u) = tauri::Url::parse(p.trim()) {
+                    let kind = match u.scheme() {
+                        "http" => Some(ProxyKind::Http),
+                        "socks5" => Some(ProxyKind::Socks5),
+                        _ => None,
+                    };
+                    if let (Some(kind), Some(host), Some(port)) = (kind, u.host_str(), u.port()) {
+                        self.custom =
+                            Some(CustomProxy { kind, host: host.to_string(), port, user: String::new(), pass: String::new() });
+                        self.mode = "proxy".into();
+                    }
+                }
+            }
+        }
+        self
     }
 }
 
-#[derive(Default)]
 pub struct NetState {
     port: Mutex<Option<u16>>,
     cache: Mutex<HashMap<String, (Vec<IpAddr>, Instant)>>,
     clients: Mutex<HashMap<&'static str, reqwest::Client>>,
     /// Lookups answered by DoH (shown in the island tooltip).
     pub resolved: std::sync::atomic::AtomicU64,
+    /// Route generation: bumped on mode switch / new identity; open tunnels
+    /// end, and it is Tor's SOCKS isolation key.
+    gen: tokio::sync::watch::Sender<u64>,
+}
+
+impl Default for NetState {
+    fn default() -> Self {
+        NetState {
+            port: Mutex::new(None),
+            cache: Mutex::new(HashMap::new()),
+            clients: Mutex::new(HashMap::new()),
+            resolved: Default::default(),
+            gen: tokio::sync::watch::channel(rand::random::<u32>() as u64).0,
+        }
+    }
+}
+
+/// Where the local proxy sends a connection.
+#[derive(Clone, Debug)]
+pub enum Route {
+    /// DoH lookup, then a direct TCP connection.
+    Direct,
+    Upstream(Upstream),
+    /// Mode needs an upstream that is not there: fail closed.
+    Blocked(String),
+}
+
+/// Drop open tunnels and start a new route generation (mode switch,
+/// Tor became ready, "Neue Identität").
+pub fn new_route(app: &AppHandle) {
+    app.state::<NetState>().gen.send_modify(|g| *g = g.wrapping_add(1));
+}
+
+pub fn current_route(app: &AppHandle) -> Route {
+    let net = crate::private::network(app);
+    match net.mode() {
+        "proxy" => match net.custom.as_ref().filter(|c| c.validate().is_ok()) {
+            Some(c) => Route::Upstream(c.upstream()),
+            None => Route::Blocked("Kein Proxy eingerichtet".into()),
+        },
+        "tor" => {
+            let gen = *app.state::<NetState>().gen.borrow();
+            match crate::tor::upstream(app, gen) {
+                Some(u) => Route::Upstream(u),
+                None => Route::Blocked("Tor ist nicht verbunden".into()),
+            }
+        }
+        _ => Route::Direct,
+    }
+}
+
+async fn dial_route(app: &AppHandle, route: &Route, host: &str, port: u16) -> Result<TcpStream, String> {
+    match route {
+        Route::Direct => dial(app, host, port).await,
+        Route::Upstream(up) => netchain::connect(up, host, port).await,
+        Route::Blocked(why) => Err(why.clone()),
+    }
 }
 
 fn current_provider(app: &AppHandle) -> DohProvider {
@@ -184,33 +321,11 @@ pub async fn ensure_proxy(app: &AppHandle) -> Result<u16, String> {
             }
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                let _ = handle(app, sock).await;
+                let _ = serve(app, sock).await;
             });
         }
     });
     Ok(port)
-}
-
-async fn read_head(sock: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let mut buf = Vec::with_capacity(2048);
-    let mut chunk = [0u8; 4096];
-    loop {
-        let n = tokio::time::timeout(Duration::from_secs(20), sock.read(&mut chunk))
-            .await
-            .map_err(|_| "head timeout")?
-            .map_err(|e| e.to_string())?;
-        if n == 0 {
-            return Err("closed".into());
-        }
-        buf.extend_from_slice(&chunk[..n]);
-        if let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-            let rest = buf.split_off(end + 4);
-            return Ok((buf, rest));
-        }
-        if buf.len() > HEAD_MAX {
-            return Err("head too large".into());
-        }
-    }
 }
 
 async fn dial(app: &AppHandle, host: &str, port: u16) -> Result<TcpStream, String> {
@@ -236,72 +351,107 @@ async fn dial(app: &AppHandle, host: &str, port: u16) -> Result<TcpStream, Strin
     Err(last)
 }
 
-async fn fail(sock: &mut TcpStream, code: &str) {
-    let _ = sock
-        .write_all(format!("HTTP/1.1 {code}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes())
-        .await;
-}
-
-async fn handle(app: AppHandle, mut sock: TcpStream) -> Result<(), String> {
-    let _ = sock.set_nodelay(true);
-    let (head, rest) = read_head(&mut sock).await?;
-    let req = match pr::parse_proxy_request(&head) {
-        Ok(r) => r,
-        Err(e) => {
-            fail(&mut sock, "400 Bad Request").await;
-            return Err(e);
-        }
+/// One client connection: the route is fixed when it arrives; a new
+/// route generation ends the tunnel.
+async fn serve(app: AppHandle, sock: TcpStream) -> Result<(), String> {
+    let route = current_route(&app);
+    let mut rx = app.state::<NetState>().gen.subscribe();
+    rx.mark_unchanged();
+    let cancel = async move {
+        let _ = rx.changed().await;
     };
-    let (host, port) = match &req {
-        ProxyRequest::Connect { host, port } | ProxyRequest::Forward { host, port, .. } => (host.clone(), *port),
-    };
-    let mut remote = match dial(&app, &host, port).await {
-        Ok(r) => r,
-        Err(e) => {
-            fail(&mut sock, "502 Bad Gateway").await;
-            return Err(e);
-        }
-    };
-    match req {
-        ProxyRequest::Connect { .. } => {
-            sock.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await.map_err(|e| e.to_string())?;
-        }
-        ProxyRequest::Forward { head, .. } => {
-            remote.write_all(&head).await.map_err(|e| e.to_string())?;
-        }
-    }
-    if !rest.is_empty() {
-        remote.write_all(&rest).await.map_err(|e| e.to_string())?;
-    }
-    tokio::io::copy_bidirectional(&mut sock, &mut remote).await.map_err(|e| e.to_string())?;
-    Ok(())
+    let a = app.clone();
+    netchain::serve_client(sock, move |host, port| async move { dial_route(&a, &route, &host, port).await }, cancel).await
 }
 
 /// WebView2 args of one private window's environment. Same base as normal
-/// tabs plus the proxy and a WebRTC policy that keeps UDP from bypassing it
-/// (it would otherwise reveal the local / public IP).
-pub async fn browser_args(app: &AppHandle, net: &PrivateNetwork) -> Result<(String, &'static str), String> {
-    let (proxy, mode) = match net.external_proxy() {
-        Some(p) => (p, "proxy"),
-        None => (format!("http://127.0.0.1:{}", ensure_proxy(app).await?), "doh"),
-    };
-    Ok((
-        format!(
-            "{} --proxy-server={proxy} --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-            crate::TAB_BROWSER_ARGS
-        ),
-        mode,
-    ))
+/// tabs plus the local proxy and a WebRTC policy that keeps UDP from
+/// bypassing it (it would otherwise reveal the local / public IP).
+/// `strict` (Tor): loopback goes through the proxy too (which refuses it:
+/// no probing of local services) and QUIC is off.
+pub async fn browser_args(app: &AppHandle, strict: bool) -> Result<String, String> {
+    let port = ensure_proxy(app).await?;
+    let mut a = format!(
+        "{} --proxy-server=http://127.0.0.1:{port} --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        crate::TAB_BROWSER_ARGS
+    );
+    if strict {
+        a.push_str(" --proxy-bypass-list=<-loopback> --disable-quic");
+    }
+    Ok(a)
 }
 
 /// reqwest proxy URL matching the private webviews (for the script guard's
-/// own script fetches), or None when that is not possible (SOCKS upstream:
-/// reqwest is built without SOCKS support -> the guard fails open there).
+/// own script fetches): always PopBro's local proxy, i.e. the same route.
 pub fn reqwest_proxy(app: &AppHandle) -> Option<String> {
-    let net = crate::private::network(app);
-    match net.external_proxy() {
-        Some(p) if p.starts_with("http://") => Some(p),
-        Some(_) => None,
-        None => app.state::<NetState>().port.lock().unwrap().map(|p| format!("http://127.0.0.1:{p}")),
+    app.state::<NetState>().port.lock().unwrap().map(|p| format!("http://127.0.0.1:{p}"))
+}
+
+/* --------------------------------------------------------- connection test */
+
+#[derive(Serialize)]
+pub struct TestResult {
+    pub ip: String,
+    pub loc: String,
+    pub ms: u64,
+    pub route: &'static str,
+}
+
+pub const TEST_URL: &str = "https://www.cloudflare.com/cdn-cgi/trace";
+
+/// "Verbindung testen": fetch TEST_URL through a throwaway local proxy
+/// that uses `route` (the full chain a private tab would use). Reports
+/// the exit IP as the site sees it and the round-trip time.
+pub async fn test_route(app: &AppHandle, route: Route) -> Result<TestResult, String> {
+    if let Route::Blocked(why) = &route {
+        return Err(why.clone());
     }
+    let kind = match &route {
+        Route::Direct => "doh",
+        _ => "upstream",
+    };
+    let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let a = app.clone();
+    let server = tauri::async_runtime::spawn(async move {
+        while let Ok((sock, peer)) = listener.accept().await {
+            if !peer.ip().is_loopback() {
+                continue;
+            }
+            let (a, route) = (a.clone(), route.clone());
+            tauri::async_runtime::spawn(async move {
+                let _ = netchain::serve_client(
+                    sock,
+                    move |h, p| async move { dial_route(&a, &route, &h, p).await },
+                    tokio::time::sleep(Duration::from_secs(40)),
+                )
+                .await;
+            });
+        }
+    });
+    let res = async {
+        let client = reqwest::Client::builder()
+            .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())?)
+            .timeout(Duration::from_secs(30))
+            .user_agent("PopBro")
+            .build()
+            .map_err(|e| e.to_string())?;
+        let t0 = Instant::now();
+        let r = client.get(TEST_URL).send().await.map_err(|e| {
+            let mut s = e.to_string();
+            let mut src = std::error::Error::source(&e);
+            while let Some(x) = src {
+                s = x.to_string();
+                src = x.source();
+            }
+            s
+        })?;
+        let ms = t0.elapsed().as_millis() as u64;
+        let body = r.text().await.map_err(|e| e.to_string())?;
+        let (ip, loc) = netchain::parse_trace(&body).ok_or("unerwartete Antwort")?;
+        Ok(TestResult { ip, loc, ms, route: kind })
+    }
+    .await;
+    server.abort();
+    res
 }
