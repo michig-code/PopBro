@@ -5,6 +5,7 @@
 //! the one file the user last picked in the native dialog. Copies of foreign
 //! SQLite files live in a temp dir that is always removed.
 
+use crate::private_rules::CookieData;
 use crate::vault::{Bookmark, HistoryEntry, Login};
 use serde::Serialize;
 use serde_json::Value;
@@ -357,15 +358,54 @@ fn parse_csv_logins(data: &[u8], source: &str, now: u64) -> Result<(Vec<Login>, 
 /// AES-256-GCM decrypt of a Chromium "v10"/"v11" blob.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn chromium_gcm_decrypt(key: &[u8], blob: &[u8]) -> Option<String> {
+    let mut pt = chromium_gcm_decrypt_bytes(key, blob)?;
+    String::from_utf8(std::mem::take(&mut *pt)).ok()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn chromium_gcm_decrypt_bytes(key: &[u8], blob: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
     use aes_gcm::aead::{Aead, KeyInit};
     use aes_gcm::{Aes256Gcm, Nonce};
     if key.len() != 32 || blob.len() < 3 + 12 + 16 {
         return None;
     }
     let cipher = Aes256Gcm::new_from_slice(key).ok()?;
-    let pt = cipher.decrypt(Nonce::from_slice(&blob[3..15]), &blob[15..]).ok()?;
-    let mut pt = Zeroizing::new(pt);
-    String::from_utf8(std::mem::take(&mut *pt)).ok()
+    cipher.decrypt(Nonce::from_slice(&blob[3..15]), &blob[15..]).ok().map(Zeroizing::new)
+}
+
+/// Decrypted Chromium cookie value: since cookie DB version 24 the plaintext
+/// starts with SHA-256(host) (32 bytes), which is not part of the value.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn chromium_cookie_plain(plain: &[u8], db_version: i64) -> Option<String> {
+    let v = if db_version >= 24 { plain.get(32..)? } else { plain };
+    String::from_utf8(v.to_vec()).ok()
+}
+
+/// Chromium cookie expiry (µs since 1601, 0 = session) -> (unix secs, session).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn chromium_cookie_expiry(us: i64) -> (f64, bool) {
+    match chromium_us_to_unix(us) {
+        Some(s) => (s as f64, false),
+        None => (-1.0, true),
+    }
+}
+
+/// Firefox cookie expiry: seconds in older, milliseconds in newer versions.
+fn firefox_cookie_expiry(v: i64) -> f64 {
+    if v > 100_000_000_000 {
+        (v / 1000) as f64
+    } else {
+        v as f64
+    }
+}
+
+/// Chromium samesite column (-1 unspecified, 0 none, 1 lax, 2 strict) -> WebView2 kind.
+fn same_site_kind(v: i64) -> i32 {
+    match v {
+        0 => 0,
+        2 => 2,
+        _ => 1,
+    }
 }
 
 /// Extracts the DPAPI-protected key from Local State JSON (prefix stripped).
@@ -400,6 +440,7 @@ pub struct Source {
     pub history: bool,
     pub passwords: bool,
     pub passwords_direct: bool,
+    pub cookies: bool,
 }
 
 #[derive(Serialize, Default)]
@@ -408,6 +449,8 @@ pub struct ImportResult {
     pub history: usize,
     pub passwords: usize,
     pub passwords_skipped: usize,
+    pub cookies: usize,
+    pub cookies_skipped: usize,
     pub errors: Vec<String>,
 }
 
@@ -419,19 +462,25 @@ fn join_rel(base: &Path, rel: &str) -> PathBuf {
     rel.split('\\').fold(base.to_path_buf(), |p, c| p.join(c))
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
-fn is_opera(browser: &str) -> bool {
-    browser == "opera" || browser == "operagx"
+/// Firefox and its forks (same profile format).
+fn is_gecko(browser: &str) -> bool {
+    matches!(browser, "firefox" | "waterfox" | "librewolf" | "floorp" | "zen")
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-/// Local State (holds the DPAPI-wrapped key) for a Chromium profile.
-fn local_state_path(browser: &str, profile: &Path) -> PathBuf {
-    if is_opera(browser) {
-        profile.join("Local State")
-    } else {
-        profile.parent().unwrap_or(profile).join("Local State")
-    }
+/// Local State (holds the DPAPI-wrapped key) for a Chromium profile: in the
+/// profile dir itself (Opera) or one of its parents (User Data, Opera side profiles).
+fn local_state_path(_browser: &str, profile: &Path) -> PathBuf {
+    profile
+        .ancestors()
+        .take(3)
+        .map(|d| d.join("Local State"))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| profile.parent().unwrap_or(profile).join("Local State"))
+}
+
+fn chromium_cookie_db(profile: &Path) -> Option<PathBuf> {
+    [profile.join("Network").join("Cookies"), profile.join("Cookies")].into_iter().find(|p| p.is_file())
 }
 
 fn chromium_source(browser: &str, name: &str, dir: &Path, profile: &str, profile_name: &str) -> Option<Source> {
@@ -450,6 +499,7 @@ fn chromium_source(browser: &str, name: &str, dir: &Path, profile: &str, profile
         history: has_h,
         passwords: dir.join("Login Data").is_file(),
         passwords_direct: true,
+        cookies: chromium_cookie_db(dir).is_some(),
     })
 }
 
@@ -470,6 +520,7 @@ fn detect_sources() -> Vec<Source> {
             ("brave", "Brave", "BraveSoftware\\Brave-Browser\\User Data"),
             ("vivaldi", "Vivaldi", "Vivaldi\\User Data"),
             ("chromium", "Chromium", "Chromium\\User Data"),
+            ("yandex", "Yandex Browser", "Yandex\\YandexBrowser\\User Data"),
         ] {
             let ud = join_rel(&local, rel);
             let Ok(rd) = fs::read_dir(&ud) else { continue };
@@ -510,17 +561,36 @@ fn detect_sources() -> Vec<Source> {
                 if let Some(s) = chromium_source(id, name, &p, dir, name) {
                     out.push(s);
                 }
+                // extra profiles ("side profiles") of Opera / Opera GX
+                if let Ok(rd) = fs::read_dir(p.join("_side_profiles")) {
+                    let mut side: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()).collect();
+                    side.sort();
+                    for (i, sp) in side.iter().enumerate() {
+                        let pid = sp.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        if let Some(s) = chromium_source(id, name, sp, &pid, &format!("{name} – Profil {}", i + 2)) {
+                            out.push(s);
+                        }
+                    }
+                }
             }
         }
-        if let Ok(rd) = fs::read_dir(roaming.join("Mozilla").join("Firefox").join("Profiles")) {
+        for (id, name, rel) in [
+            ("firefox", "Mozilla Firefox", "Mozilla\\Firefox\\Profiles"),
+            ("waterfox", "Waterfox", "Waterfox\\Profiles"),
+            ("librewolf", "LibreWolf", "librewolf\\Profiles"),
+            ("floorp", "Floorp", "Floorp\\Profiles"),
+            ("zen", "Zen Browser", "zen\\Profiles"),
+        ] {
+        let Ok(rd) = fs::read_dir(join_rel(&roaming, rel)) else { continue };
+        {
             let mut dirs: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("places.sqlite").is_file()).collect();
             dirs.sort();
             for p in dirs {
                 let dn = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 let pname = dn.split_once('.').map(|(_, r)| r).filter(|r| !r.is_empty()).unwrap_or(&dn).to_string();
                 out.push(Source {
-                    browser: "firefox".into(),
-                    name: "Mozilla Firefox".into(),
+                    browser: id.into(),
+                    name: name.into(),
                     profile: dn,
                     profile_name: pname,
                     path: p.to_string_lossy().to_string(),
@@ -528,8 +598,10 @@ fn detect_sources() -> Vec<Source> {
                     history: true,
                     passwords: p.join("logins.json").is_file(),
                     passwords_direct: false,
+                    cookies: p.join("cookies.sqlite").is_file(),
                 });
             }
+        }
         }
     }
     out
@@ -669,25 +741,7 @@ fn firefox_history(profile: &Path, now: u64) -> Result<Vec<HistoryEntry>, String
 
 #[cfg(windows)]
 fn dpapi_unprotect(data: &[u8]) -> Option<Vec<u8>> {
-    use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{CryptUnprotectData, CRYPT_INTEGER_BLOB};
-    if data.is_empty() || data.len() > u32::MAX as usize {
-        return None;
-    }
-    // SAFETY: input blob points at `data` for the call; output buffer is
-    // allocated by DPAPI, copied, wiped and released with LocalFree.
-    unsafe {
-        let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
-        let mut out = CRYPT_INTEGER_BLOB::default();
-        CryptUnprotectData(&input, None, None, None, None, 0, &mut out).ok()?;
-        if out.pbData.is_null() {
-            return None;
-        }
-        let v = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-        std::ptr::write_bytes(out.pbData, 0, out.cbData as usize);
-        let _ = LocalFree(Some(HLOCAL(out.pbData as _)));
-        Some(v)
-    }
+    crate::dpapi::unprotect(data, None)
 }
 
 #[cfg(windows)]
@@ -736,6 +790,105 @@ fn chromium_passwords(browser: &str, profile: &Path, now: u64) -> Result<(Vec<Lo
     Ok((out, skipped))
 }
 
+/// Cookies of a Chromium profile ("v10"/"v11" are decrypted; "v20" app-bound
+/// ones can't be read by other programs and are counted as skipped).
+#[cfg(windows)]
+fn chromium_cookies(browser: &str, profile: &Path) -> Result<(Vec<CookieData>, usize), String> {
+    let db = chromium_cookie_db(profile).ok_or("keine Cookie-Datenbank")?;
+    let key: Option<Zeroizing<Vec<u8>>> = fs::read_to_string(local_state_path(browser, profile))
+        .ok()
+        .and_then(|s| encrypted_key_from_local_state(&s).ok())
+        .and_then(|k| dpapi_unprotect(&k))
+        .map(Zeroizing::new);
+    type Row = (String, String, String, Vec<u8>, String, i64, bool, bool, i64);
+    let (version, rows): (i64, Vec<Row>) = with_db(&db, |c| {
+        let version: i64 = c
+            .query_row("SELECT value FROM meta WHERE key = 'version'", [], |r| r.get::<_, String>(0))
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        let mut st = c.prepare(
+            "SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly, samesite FROM cookies",
+        )?;
+        let r = st.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                r.get::<_, Option<Vec<u8>>>(3)?.unwrap_or_default(),
+                r.get::<_, String>(4)?,
+                r.get::<_, i64>(5)?,
+                r.get::<_, i64>(6)? != 0,
+                r.get::<_, i64>(7)? != 0,
+                r.get::<_, i64>(8).unwrap_or(-1),
+            ))
+        })?;
+        let v: Vec<Row> = r.filter_map(|r| r.ok()).collect();
+        Ok((version, v))
+    })?;
+    let now = crate::vault::now_secs() as f64;
+    let mut out = Vec::new();
+    let mut skipped = 0usize;
+    for (host, name, plain, enc, path, exp, secure, http_only, ss) in rows {
+        let (expires, session) = chromium_cookie_expiry(exp);
+        if !session && expires < now {
+            continue; // expired: not worth importing
+        }
+        let value = if !plain.is_empty() || enc.is_empty() {
+            Some(plain)
+        } else if enc.starts_with(b"v10") || enc.starts_with(b"v11") {
+            key.as_ref()
+                .and_then(|k| chromium_gcm_decrypt_bytes(k, &enc))
+                .and_then(|p| chromium_cookie_plain(&p, version))
+        } else {
+            None
+        };
+        match value {
+            Some(value) if !name.is_empty() || !value.is_empty() => out.push(CookieData {
+                name,
+                value,
+                domain: host,
+                path: if path.is_empty() { "/".into() } else { path },
+                expires,
+                http_only,
+                secure,
+                same_site: same_site_kind(ss),
+                session,
+            }),
+            _ => skipped += 1,
+        }
+    }
+    Ok((out, skipped))
+}
+
+#[cfg(not(windows))]
+fn chromium_cookies(_browser: &str, _profile: &Path) -> Result<(Vec<CookieData>, usize), String> {
+    Err("nur unter Windows".to_string())
+}
+
+/// Cookies of a Firefox(-fork) profile (stored unencrypted in cookies.sqlite).
+fn firefox_cookies(profile: &Path) -> Result<(Vec<CookieData>, usize), String> {
+    let now = crate::vault::now_secs() as f64;
+    with_db(&profile.join("cookies.sqlite"), |c| {
+        let mut st = c.prepare("SELECT host, name, value, path, expiry, isSecure, isHttpOnly, sameSite FROM moz_cookies")?;
+        let r = st.query_map([], |r| {
+            Ok(CookieData {
+                domain: r.get::<_, String>(0)?,
+                name: r.get::<_, String>(1)?,
+                value: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                path: r.get::<_, Option<String>>(3)?.filter(|p| !p.is_empty()).unwrap_or_else(|| "/".into()),
+                expires: firefox_cookie_expiry(r.get::<_, i64>(4)?),
+                secure: r.get::<_, i64>(5)? != 0,
+                http_only: r.get::<_, i64>(6)? != 0,
+                same_site: same_site_kind(r.get::<_, i64>(7).unwrap_or(1)),
+                session: false,
+            })
+        })?;
+        let v: Vec<CookieData> = r.filter_map(|r| r.ok()).filter(|c| c.expires > now).collect();
+        Ok((v, 0))
+    })
+}
+
 #[cfg(not(windows))]
 fn chromium_passwords(_browser: &str, _profile: &Path, _now: u64) -> Result<(Vec<Login>, usize), String> {
     Err("nur unter Windows".to_string())
@@ -758,13 +911,24 @@ pub async fn import_detect(app: AppHandle, webview: tauri::Webview) -> Result<Ve
         .map_err(|_| "Erkennung fehlgeschlagen".to_string())
 }
 
-fn run_blocking(app: &AppHandle, browser: &str, path: &str, bm: bool, hi: bool, pw: bool) -> Result<ImportResult, String> {
+/// Most cookies taken over per import.
+const COOKIE_LIMIT: usize = 20_000;
+
+fn run_blocking(
+    app: &AppHandle,
+    browser: &str,
+    path: &str,
+    bm: bool,
+    hi: bool,
+    pw: bool,
+    ck: bool,
+) -> Result<(ImportResult, Vec<CookieData>), String> {
     let src = detect_sources()
         .into_iter()
         .find(|s| s.browser == browser && s.path == path)
         .ok_or_else(|| "Unbekannte Importquelle".to_string())?;
     let dir = PathBuf::from(&src.path);
-    let firefox = src.browser == "firefox";
+    let firefox = is_gecko(&src.browser);
     let now = crate::vault::now_secs();
     let mut res = ImportResult::default();
 
@@ -784,7 +948,7 @@ fn run_blocking(app: &AppHandle, browser: &str, path: &str, bm: bool, hi: bool, 
     }
     if pw {
         if firefox {
-            res.errors.push("Passwörter: Firefox bitte per CSV-Export importieren".to_string());
+            res.errors.push(format!("Passwörter: {} bitte per CSV-Export importieren", src.name));
         } else if !src.passwords {
             res.errors.push("Passwörter: keine Anmeldedaten gefunden".to_string());
         } else {
@@ -800,7 +964,23 @@ fn run_blocking(app: &AppHandle, browser: &str, path: &str, bm: bool, hi: bool, 
             }
         }
     }
-    Ok(res)
+    let mut cookies = Vec::new();
+    if ck {
+        if !src.cookies {
+            res.errors.push("Cookies: keine Cookies gefunden".to_string());
+        } else {
+            let r = if firefox { firefox_cookies(&dir) } else { chromium_cookies(&src.browser, &dir) };
+            match r {
+                Ok((mut items, skipped)) => {
+                    res.cookies_skipped += skipped + items.len().saturating_sub(COOKIE_LIMIT);
+                    items.truncate(COOKIE_LIMIT);
+                    cookies = items;
+                }
+                Err(e) => res.errors.push(format!("Cookies: {e}")),
+            }
+        }
+    }
+    Ok((res, cookies))
 }
 
 #[tauri::command]
@@ -812,11 +992,25 @@ pub async fn import_run(
     bookmarks: bool,
     history: bool,
     passwords: bool,
+    cookies: bool,
 ) -> Result<ImportResult, String> {
     guard(&app, &webview)?;
-    tauri::async_runtime::spawn_blocking(move || run_blocking(&app, &browser, &path, bookmarks, history, passwords))
-        .await
-        .map_err(|_| "Import fehlgeschlagen".to_string())?
+    let app2 = app.clone();
+    let (mut res, jar) =
+        tauri::async_runtime::spawn_blocking(move || run_blocking(&app2, &browser, &path, bookmarks, history, passwords, cookies))
+            .await
+            .map_err(|_| "Import fehlgeschlagen".to_string())??;
+    if !jar.is_empty() {
+        let total = jar.len();
+        match crate::browsing::put_profile_cookies(&app, jar).await {
+            Ok(n) => {
+                res.cookies = n;
+                res.cookies_skipped += total - n.min(total);
+            }
+            Err(e) => res.errors.push(format!("Cookies: {e}")),
+        }
+    }
+    Ok(res)
 }
 
 static PICKED_CSV: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -1025,5 +1219,19 @@ mod tests {
         let ls = r#"{"os_crypt":{"encrypted_key":"RFBBUEkxMjM="}}"#; // "DPAPI123"
         assert_eq!(encrypted_key_from_local_state(ls).unwrap(), b"123");
         assert!(encrypted_key_from_local_state("{}").is_err());
+    }
+
+    #[test]
+    fn cookie_helpers() {
+        assert_eq!(chromium_cookie_expiry(0), (-1.0, true));
+        assert_eq!(chromium_cookie_expiry(13_350_000_000_000_000), (1_705_526_400.0, false));
+        assert_eq!(firefox_cookie_expiry(1_800_000_000), 1_800_000_000.0);
+        assert_eq!(firefox_cookie_expiry(1_800_000_000_000), 1_800_000_000.0);
+        assert_eq!((same_site_kind(-1), same_site_kind(0), same_site_kind(2)), (1, 0, 2));
+        let mut plain = vec![7u8; 32];
+        plain.extend_from_slice(b"abc");
+        assert_eq!(chromium_cookie_plain(&plain, 24).as_deref(), Some("abc"));
+        assert_eq!(chromium_cookie_plain(b"abc", 23).as_deref(), Some("abc"));
+        assert_eq!(chromium_cookie_plain(b"abc", 24), None);
     }
 }

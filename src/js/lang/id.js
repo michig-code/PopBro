@@ -542,6 +542,50 @@ registerStrings("id", {
   "set.open": "Buka",
 });
 
+// Settings page + data import
+registerStrings("id", {
+  "set.sec.bookmarks": "Bookmark",
+  "set.secSub.bookmarks": "Bintang ☆ di bilah alamat menyimpan halaman yang sedang dibuka. Kelola semuanya di sini.",
+  "set.bmFind": "Cari bookmark",
+  "set.bmTitle": "Nama",
+  "set.bmEmpty": "Belum ada bookmark. Klik bintang di bilah alamat atau impor dari browser lain.",
+  "set.bmHint": "Bookmark juga ada di menu ☰. Disimpan terenkripsi di brankas.",
+  "set.bmAll": "Kelola semua bookmark",
+  "set.impChoose": "Pilih apa yang ingin diambil dari setiap browser.",
+  "set.impChooseBtn": "Pilih",
+  "set.impNothing": "Pilih minimal satu jenis data",
+  "set.imp.cookies": "Cookie (login)",
+  "set.imp.viaCsv": "melalui CSV",
+  "set.res.cookies": "{n} cookie",
+  "set.res.cookiesSkipped": "{n} cookie tidak dapat diambil (enkripsi Chrome yang lebih baru atau tidak valid).",
+});
+
+// Settings page + data import
+registerStrings("id", {
+  "pin.title": "Buka kunci PIN",
+  "pin.setSub": "Seperti di ponsel: 4–8 digit sebagai ganti kata sandi panjang",
+  "pin.on": "Aktif · {n} digit",
+  "pin.off": "Nonaktif",
+  "pin.setup": "Atur PIN",
+  "pin.remove": "Hapus PIN",
+  "pin.removed": "PIN dihapus",
+  "pin.saved": "PIN disimpan",
+  "pin.curPw": "Kata sandi browser",
+  "pin.new": "PIN baru (4–8 digit)",
+  "pin.repeat": "Ulangi PIN",
+  "pin.save": "Simpan",
+  "pin.hint": "PIN hanya berfungsi di akun Windows Anda pada PC ini. Setelah 5 percobaan salah, PIN dihapus dan Anda perlu kata sandi lagi.",
+  "pin.enter": "PIN",
+  "pin.sub": "Masukkan PIN Anda untuk membuka kunci PopBro.",
+  "pin.usePw": "Gunakan kata sandi saja",
+  "pin.usePin": "Buka kunci dengan PIN",
+  "pin.errShort": "PIN terlalu pendek",
+  "pin.errFormat": "PIN harus terdiri dari 4 sampai 8 digit",
+  "pin.errMatch": "PIN tidak cocok",
+  "pin.wrong": "PIN salah – sisa {n} percobaan",
+  "pin.locked": "Terlalu banyak percobaan salah. PIN dihapus – silakan buka kunci dengan kata sandi.",
+  "pin.invalid": "PIN tidak lagi valid – silakan buka kunci dengan kata sandi.",
+});
 /* Omnibox: suggestions */
 registerStrings('id', {
   "omni.sec.suggest": "Saran",

@@ -999,6 +999,19 @@ html.locked .lock-screen { transition: opacity 0.35s ease; }
 .ext-warn > span:first-child { display: grid; font-size: 14px; color: var(--danger); margin-top: 1px; flex-shrink: 0; }
 .ext-store-form { padding-top: 2px; }
 
+/* ---------- PIN unlock on the lock screen ---------- */
+.lock-alt { margin-top: 2px; font-size: 12.5px; color: var(--accent); justify-self: center; padding: 4px 10px; border-radius: 8px; }
+.lock-alt:hover { background: var(--hover); }
+.lock-alt[hidden] { display: none; }
+.pin-dots { display: none; gap: 10px; position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.lock-card.pin-mode .lock-field:first-of-type { position: relative; justify-content: center; }
+.lock-card.pin-mode #lock-pw { color: transparent; caret-color: transparent; text-align: center; }
+.lock-card.pin-mode #lock-pw::placeholder { color: transparent; }
+.lock-card.pin-mode .pin-dots { display: flex; }
+.lock-card.pin-mode .lock-eye { display: none; }
+.pin-dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--text-dim); transition: background 0.15s, border-color 0.15s, transform 0.2s cubic-bezier(0.32, 1.6, 0.4, 1); }
+.pin-dots i.on { background: var(--accent); border-color: var(--accent); transform: scale(1.15); }
+
 /* ---------- Fullscreen (F11 / menu, or a video's fullscreen button) ---------- */
 /* Chrome hidden, the page fills the window edge to edge (no frame radius).
    A 1px strip stays at the top: moving the mouse there peeks the chrome. */

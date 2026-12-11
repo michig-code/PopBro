@@ -542,6 +542,50 @@ registerStrings("tr", {
   "set.open": "Aç",
 });
 
+// Settings page + data import
+registerStrings("tr", {
+  "set.sec.bookmarks": "Yer imleri",
+  "set.secSub.bookmarks": "Adres çubuğundaki ☆ yıldızı açık sayfayı kaydeder. Tümünü buradan yönetin.",
+  "set.bmFind": "Yer imlerinde ara",
+  "set.bmTitle": "Ad",
+  "set.bmEmpty": "Henüz yer imi yok. Adres çubuğundaki yıldıza tıklayın ya da başka bir tarayıcıdan içe aktarın.",
+  "set.bmHint": "Yer imleri ☰ menüsünde de bulunur. Kasada şifreli olarak saklanır.",
+  "set.bmAll": "Tüm yer imlerini yönet",
+  "set.impChoose": "Her tarayıcıdan neyi aktaracağınızı seçin.",
+  "set.impChooseBtn": "Seç",
+  "set.impNothing": "Lütfen en az bir veri türü seçin",
+  "set.imp.cookies": "Çerezler (oturum açmalar)",
+  "set.imp.viaCsv": "CSV ile",
+  "set.res.cookies": "{n} çerez",
+  "set.res.cookiesSkipped": "{n} çerez aktarılamadı (daha yeni Chrome şifrelemesi veya geçersiz).",
+});
+
+// Settings page + data import
+registerStrings("tr", {
+  "pin.title": "PIN ile kilit açma",
+  "pin.setSub": "Telefondaki gibi: uzun şifre yerine 4–8 haneli PIN",
+  "pin.on": "Açık · {n} hane",
+  "pin.off": "Kapalı",
+  "pin.setup": "PIN ayarla",
+  "pin.remove": "PIN'i kaldır",
+  "pin.removed": "PIN kaldırıldı",
+  "pin.saved": "PIN kaydedildi",
+  "pin.curPw": "Tarayıcı şifresi",
+  "pin.new": "Yeni PIN (4–8 hane)",
+  "pin.repeat": "PIN'i tekrarla",
+  "pin.save": "Kaydet",
+  "pin.hint": "PIN yalnızca bu bilgisayardaki Windows hesabınızda çalışır. 5 yanlış denemeden sonra silinir ve yeniden şifre gerekir.",
+  "pin.enter": "PIN",
+  "pin.sub": "PopBro'nun kilidini açmak için PIN'inizi girin.",
+  "pin.usePw": "Bunun yerine şifre kullan",
+  "pin.usePin": "PIN ile kilidi aç",
+  "pin.errShort": "PIN çok kısa",
+  "pin.errFormat": "PIN 4 ila 8 haneli olmalı",
+  "pin.errMatch": "PIN'ler eşleşmiyor",
+  "pin.wrong": "Yanlış PIN – {n} deneme hakkınız kaldı",
+  "pin.locked": "Çok fazla yanlış deneme. PIN silindi – lütfen şifrenizle kilidi açın.",
+  "pin.invalid": "PIN artık geçerli değil – lütfen şifrenizle kilidi açın.",
+});
 /* Omnibox: suggestions */
 registerStrings('tr', {
   "omni.sec.suggest": "Öneriler",

@@ -542,6 +542,50 @@ registerStrings("ru", {
   "set.open": "Открыть",
 });
 
+// Settings page + data import
+registerStrings("ru", {
+  "set.sec.bookmarks": "Закладки",
+  "set.secSub.bookmarks": "Звезда ☆ в адресной строке сохраняет открытую страницу. Управляйте всеми закладками здесь.",
+  "set.bmFind": "Поиск закладок",
+  "set.bmTitle": "Название",
+  "set.bmEmpty": "Закладок пока нет. Нажмите звезду в адресной строке или импортируйте их из другого браузера.",
+  "set.bmHint": "Закладки также доступны в меню ☰. Они хранятся в зашифрованном виде в хранилище.",
+  "set.bmAll": "Управление всеми закладками",
+  "set.impChoose": "Выберите, что перенести из каждого браузера.",
+  "set.impChooseBtn": "Выбрать",
+  "set.impNothing": "Выберите хотя бы один тип данных",
+  "set.imp.cookies": "Cookie-файлы (входы в аккаунты)",
+  "set.imp.viaCsv": "через CSV",
+  "set.res.cookies": "Cookie-файлов: {n}",
+  "set.res.cookiesSkipped": "Не удалось перенести cookie-файлы: {n} (новое шифрование Chrome или неверные данные).",
+});
+
+// Settings page + data import
+registerStrings("ru", {
+  "pin.title": "Разблокировка PIN-кодом",
+  "pin.setSub": "Как на телефоне: 4–8 цифр вместо длинного пароля",
+  "pin.on": "Вкл · {n} цифр",
+  "pin.off": "Выкл",
+  "pin.setup": "Настроить PIN-код",
+  "pin.remove": "Удалить PIN-код",
+  "pin.removed": "PIN-код удалён",
+  "pin.saved": "PIN-код сохранён",
+  "pin.curPw": "Пароль браузера",
+  "pin.new": "Новый PIN-код (4–8 цифр)",
+  "pin.repeat": "Повторите PIN-код",
+  "pin.save": "Сохранить",
+  "pin.hint": "PIN-код работает только в вашей учётной записи Windows на этом ПК. После 5 неверных попыток он удаляется, и снова нужен пароль.",
+  "pin.enter": "PIN-код",
+  "pin.sub": "Введите PIN-код, чтобы разблокировать PopBro.",
+  "pin.usePw": "Ввести пароль",
+  "pin.usePin": "Разблокировать PIN-кодом",
+  "pin.errShort": "PIN-код слишком короткий",
+  "pin.errFormat": "PIN-код должен содержать от 4 до 8 цифр",
+  "pin.errMatch": "PIN-коды не совпадают",
+  "pin.wrong": "Неверный PIN-код – осталось попыток: {n}",
+  "pin.locked": "Слишком много неверных попыток. PIN-код удалён – разблокируйте паролем.",
+  "pin.invalid": "PIN-код больше не действителен – разблокируйте паролем.",
+});
 /* Omnibox: suggestions */
 registerStrings('ru', {
   "omni.sec.suggest": "Подсказки",
