@@ -1,7 +1,7 @@
 /* PopBro split view: drag overlay, pane frames, divider, joined tab pair. */
 
 /* ---------- Joined pill pair in the tab strip ---------- */
-.tab.split-a, .tab.split-b { width: 158px; background: var(--tab-bg-active); }
+.tab.split-a, .tab.split-b { width: var(--tab-w); background: var(--tab-bg-active); }
 .tab.split-a { border-radius: 12px 4px 4px 12px; margin-right: -5px; }
 .tab.split-b { border-radius: 4px 12px 12px 4px; }
 .tab.split-b::before { content: none; }
@@ -24,7 +24,9 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
   box-shadow: 0 16px 36px -10px var(--glass-shadow), 0 0 0 1px var(--accent-soft), 0 0 24px var(--accent-glow);
   color: var(--text); will-change: transform;
 }
-.tab-ghost > span:first-child { display: grid; color: var(--accent); font-size: 15px; }
+.tab-ghost > span[data-icon] { display: grid; color: var(--accent); font-size: 15px; }
+.tab-ghost > .tg-ico-split, .tab-ghost.split-mode > .tg-ico-tab { display: none; }
+.tab-ghost.split-mode > .tg-ico-split { display: grid; }
 .tab-ghost .tg-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ---------- Drop-zone overlay ---------- */

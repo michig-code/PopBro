@@ -197,7 +197,7 @@ function setFavicon(el, t) {
 
 function renderTabs() {
   const box = document.getElementById('tabs');
-  const existing = new Map([...box.children].map((el) => [Number(el.dataset.id), el]));
+  const existing = new Map([...box.querySelectorAll('.tab')].map((el) => [Number(el.dataset.id), el]));
   tabs.forEach((t) => {
     let el = existing.get(t.id);
     if (!el) {
@@ -227,6 +227,7 @@ function renderTabs() {
   });
   document.getElementById('tile-tabs').textContent = tabs.length;
   if (typeof splitDecorate === 'function') splitDecorate();
+  if (typeof tabsAfterRender === 'function') tabsAfterRender();
   if (typeof aiSyncContext === 'function') aiSyncContext();
   if (typeof rememberSession === 'function' && tabs.length) rememberSession();
 }
@@ -272,6 +273,7 @@ function newTab(url = '') {
 
 function activateTab(id) {
   activeId = id;
+  if (typeof perfOnActivate === 'function') perfOnActivate(id);
   if (typeof splitOnActivate === 'function') splitOnActivate(id);
   syncChrome();
   renderTabs();
@@ -281,7 +283,8 @@ function activateTab(id) {
 function closeTab(id) {
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
-  tabs.splice(i, 1);
+  const [gone] = tabs.splice(i, 1);
+  if (typeof tgRememberClosed === 'function') tgRememberClosed(gone);
   invoke('tab_close', { id });
   const partner = typeof splitOnClose === 'function' ? splitOnClose(id) : null;
   if (!tabs.length) return newTab();
@@ -406,8 +409,9 @@ function watchPicker() {
   const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
   const sitePop = document.getElementById('site-pop'); // lock icon: site info
   const permPop = document.getElementById('perm-pop'); // permission prompt
+  const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden;
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden);
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -418,6 +422,7 @@ function watchPicker() {
   new MutationObserver(update).observe(omniPop, opts);
   new MutationObserver(update).observe(sitePop, opts);
   new MutationObserver(update).observe(permPop, opts);
+  extra.forEach((p) => new MutationObserver(update).observe(p, opts));
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -448,7 +453,7 @@ function tick() {
 const params = new URLSearchParams(location.search);
 const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [
   { title: 'Google Maps', url: 'https://www.google.com/maps', added: 1700000300 }, { title: 'GitHub · PopBro', url: 'https://github.com/michig-code/popbro', added: 1700000200 },
-  { title: 'Gmail', url: 'https://mail.google.com/', added: 1700000100 }], shield: true, prefs: {} };
+  { title: 'Gmail', url: 'https://mail.google.com/', added: 1700000100 }], shield: true, prefs: {}, pin: params.get('pin') };
 const DEMO_NOW = Math.floor(Date.now() / 1000);
 const DEMO_HISTORY = [
   ['https://www.google.com/', 'Google', 200], ['https://news.google.com/', 'Google News', 2500], ['https://www.golem.de/', 'Golem.de: IT-News für Profis', 9000],
@@ -463,9 +468,10 @@ const DEMO_LOGINS = [
   { origin: 'https://accounts.google.com', username: 'michi@example.com', password: 'demo-passwort-3', added: DEMO_NOW, source: 'csv' },
 ];
 const DEMO_SOURCES = [
-  { browser: 'chrome', name: 'Google Chrome', profile: 'Default', profile_name: 'Michi', path: 'x', bookmarks: true, history: true, passwords: true, passwords_direct: true },
-  { browser: 'edge', name: 'Microsoft Edge', profile: 'Default', profile_name: 'Profil 1', path: 'y', bookmarks: true, history: true, passwords: true, passwords_direct: true },
-  { browser: 'firefox', name: 'Mozilla Firefox', profile: 'abc.default-release', profile_name: 'default-release', path: 'z', bookmarks: true, history: true, passwords: true, passwords_direct: false },
+  { browser: 'chrome', name: 'Google Chrome', profile: 'Default', profile_name: 'Michi', path: 'x', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
+  { browser: 'edge', name: 'Microsoft Edge', profile: 'Default', profile_name: 'Profil 1', path: 'y', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
+  { browser: 'firefox', name: 'Mozilla Firefox', profile: 'abc.default-release', profile_name: 'default-release', path: 'z', bookmarks: true, history: true, passwords: true, passwords_direct: false, cookies: true },
+  { browser: 'operagx', name: 'Opera GX', profile: 'Opera GX Stable', profile_name: 'Opera GX', path: 'g', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
 ];
 function demoBackend(cmd, a) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -475,7 +481,10 @@ function demoBackend(cmd, a) {
     case 'vault_unlock': return wait(900).then(() => { demo.initialized = demo.unlocked = true; });
     case 'vault_lock': return wait(700).then(() => { demo.unlocked = false; });
     case 'vault_change_password': return wait(900);
-    case 'bookmarks_list': return Promise.resolve(demo.bookmarks.slice());
+    case 'vault_pin_status': return Promise.resolve({ enabled: !!demo.pin, digits: demo.pin ? demo.pin.length : 0, supported: true });
+    case 'vault_pin_set': return wait(700).then(() => { demo.pin = a.pin; });
+    case 'vault_pin_remove': demo.pin = null; return Promise.resolve();
+    case 'vault_unlock_pin': return wait(700).then(() => { if (a.pin !== demo.pin) throw 'Falsche PIN (4)'; demo.unlocked = true; });
     case 'bookmark_add':
       if (!demo.bookmarks.some((b) => b.url === a.url)) demo.bookmarks.push({ title: a.title, url: a.url, added: Date.now() / 1000 | 0 });
       return Promise.resolve();
@@ -489,9 +498,14 @@ function demoBackend(cmd, a) {
       const items = DEMO_HISTORY.filter((h) => !q || (h.url + h.title).toLowerCase().includes(q));
       return Promise.resolve({ items: items.slice(a.offset, a.offset + a.limit), total: items.length });
     }
+    case 'bookmarks_list': return Promise.resolve(demo.bookmarks.length ? demo.bookmarks.slice() : [
+      { title: 'PopBro auf GitHub', url: 'https://github.com/michig-code/popbro', added: DEMO_NOW },
+      { title: 'Pop!_OS', url: 'https://pop.system76.com/', added: DEMO_NOW },
+      { title: 'YouTube', url: 'https://www.youtube.com/', added: DEMO_NOW },
+    ]);
     case 'logins_list': return Promise.resolve(DEMO_LOGINS.filter((l) => !a.query || l.origin.includes(a.query)));
     case 'import_detect': return wait(300).then(() => DEMO_SOURCES);
-    case 'import_run': return wait(1200).then(() => ({ bookmarks: 48, history: 2311, passwords: 37, passwords_skipped: 0, errors: [] }));
+    case 'import_run': return wait(1200).then(() => ({ bookmarks: a.bookmarks ? 48 : 0, history: a.history ? 2311 : 0, passwords: a.passwords ? 37 : 0, passwords_skipped: 0, cookies: a.cookies ? 1834 : 0, cookies_skipped: a.cookies ? 12 : 0, errors: [] }));
     case 'omni_suggest': return wait(180).then(() => (typeof omniDemoSuggest === 'function' ? omniDemoSuggest(a.q) : []));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
@@ -508,6 +522,9 @@ const $pw2 = $('#lock-pw2');
 const $lockErr = $('#lock-error');
 const $lockBtn = $('#lock-btn');
 let lockMode = 'unlock';
+/* PIN unlock (vault_pin_*): set up in Settings → Privacy */
+let pinInfo = { enabled: false, digits: 0 };
+let pinMode = false;
 
 const LOCK_TEXT = {
   unlock: { title: 'lock.title', sub: 'lock.sub', btn: 'lock.btn', busy: 'lock.busyUnlock' },
@@ -535,6 +552,8 @@ function showLock(mode, busyText = tr('lock.busyEnc')) {
     $pw.value = $pw2.value = '';
     $lockErr.textContent = '';
     updateMeter();
+    setPinMode(false);
+    if (mode === 'unlock') refreshPinInfo(true);
     setTimeout(() => $pw.focus(), 60);
   }
   $lock.dataset.mode = mode;
@@ -587,9 +606,40 @@ function updateMeter() {
   paintMeter($('#lock-meter'), $('#lock-meter-text'), $pw.value);
 }
 
+async function refreshPinInfo(usePin) {
+  if (IS_PRIVATE) return;
+  try { pinInfo = (await call('vault_pin_status')) || pinInfo; } catch { pinInfo = { enabled: false, digits: 0 }; }
+  if (isLocked() && lockMode === 'unlock' && $lock.dataset.mode === 'unlock') setPinMode(usePin && pinInfo.enabled);
+}
+
+/* Lock screen in PIN mode: digits only, dots, unlocks once all digits are in */
+function setPinMode(on) {
+  pinMode = !!on && pinInfo.enabled && lockMode === 'unlock';
+  $lock.classList.toggle('pin-mode', pinMode);
+  $pw.value = '';
+  $pw.type = 'password';
+  $pw.inputMode = pinMode ? 'numeric' : 'text';
+  $pw.maxLength = pinMode ? pinInfo.digits : 1024;
+  $pw.placeholder = tr(pinMode ? 'pin.enter' : 'lock.pw');
+  $('#lock-sub').textContent = tr(lockMode === 'setup' ? 'lock.setupSub' : pinMode ? 'pin.sub' : 'lock.sub');
+  const alt = $('#lock-alt');
+  alt.hidden = !(pinInfo.enabled && lockMode === 'unlock');
+  alt.textContent = tr(pinMode ? 'pin.usePw' : 'pin.usePin');
+  renderPinDots();
+  $lockErr.textContent = '';
+}
+
+function renderPinDots() {
+  const box = $('#pin-dots');
+  if (!pinMode) { box.innerHTML = ''; return; }
+  const n = $pw.value.length;
+  box.innerHTML = Array.from({ length: pinInfo.digits }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+}
+
 async function submitLock(e) {
   e.preventDefault();
   if ($lockBtn.disabled) return;
+  if (pinMode) return submitPin();
   const pw = $pw.value;
   if (!pw) return lockError(tr('lock.errEmpty'));
   if (lockMode === 'setup') {
@@ -611,8 +661,41 @@ async function submitLock(e) {
   setLockBusy(false);
 }
 
+async function submitPin() {
+  const pin = $pw.value;
+  if (pin.length < 4) return lockError(tr('pin.errShort'));
+  $lockErr.textContent = '';
+  setLockBusy(true);
+  try {
+    await call('vault_unlock_pin', { pin });
+    setLockBusy(false);
+    hideLock();
+    startBrowsing();
+    playAssemble();
+  } catch (err) {
+    setLockBusy(false);
+    const msg = String(err);
+    if (/^PIN (gesperrt|ungültig)/.test(msg) || msg === 'PIN ist nicht eingerichtet') {
+      pinInfo = { enabled: false, digits: 0 };
+      setPinMode(false);
+    } else {
+      $pw.value = '';
+      renderPinDots();
+    }
+    lockError(localizeError(err));
+  }
+}
+
 function setupLockScreen() {
   $('#lock-form').addEventListener('submit', submitLock);
+  $('#lock-alt').onclick = () => { setPinMode(!pinMode); $pw.focus(); };
+  $pw.addEventListener('input', () => {
+    if (!pinMode) return;
+    const digits = $pw.value.replace(/\D/g, '');
+    if (digits !== $pw.value) $pw.value = digits;
+    renderPinDots();
+    if (digits.length === pinInfo.digits) submitPin();
+  });
   $pw.addEventListener('input', () => { updateMeter(); $lockErr.textContent = ''; });
   $pw2.addEventListener('input', () => { $lockErr.textContent = ''; });
   $('#lock-eye').onclick = () => {
@@ -631,6 +714,7 @@ function setupLockScreen() {
 
 function resetTabs() {
   if (typeof splitReset === 'function') splitReset();
+  if (typeof tabsReset === 'function') tabsReset();
   tabs = [];
   activeId = null;
   starUrl = null;
@@ -711,6 +795,7 @@ async function toggleBookmark() {
     $star.classList.remove('pop');
     void $star.offsetWidth;
     $star.classList.add('pop');
+    if (typeof bmbarRefresh === 'function') bmbarRefresh();
   } catch (err) {
     console.warn('bookmark', err);
   }
@@ -832,7 +917,8 @@ function setupMenu() {
   $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
   $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
   $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
-  if (IS_PRIVATE) ['#menu-settings', '#menu-history', '#menu-import'].forEach((s) => { $(s).hidden = true; });
+  $('#menu-bm-all').onclick = () => { closeMenu(); openSettings('bookmarks'); };
+  if (IS_PRIVATE) ['#menu-settings', '#menu-history', '#menu-import', '#menu-bm-all'].forEach((s) => { $(s).hidden = true; });
   $('#menu-pw').onclick = () => togglePwForm();
   $('#pw-cancel').onclick = () => togglePwForm(false);
   $('#pw-form').addEventListener('submit', changePassword);
@@ -973,6 +1059,7 @@ function refreshDynamicTexts() {
     $('#lock-sub').textContent = tr(k.sub);
     $('#lock-btn-text').textContent = tr(k.btn);
     $pw.placeholder = tr(lockMode === 'setup' ? 'lock.pwNew' : 'lock.pw');
+    if (lockMode === 'unlock' && $lock.dataset.mode === 'unlock') { const v = $pw.value; setPinMode(pinMode); $pw.value = v; renderPinDots(); }
   }
   updateMeter();
 }
@@ -1016,6 +1103,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); openPrivateWindow(); }
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && (k === ',' || (k === 'h' && !e.shiftKey)) && !IS_PRIVATE) { e.preventDefault(); openSettings(k === 'h' ? 'history' : 'general'); }
+  else if (e.ctrlKey && e.shiftKey && k === 'o' && !IS_PRIVATE) { e.preventDefault(); openSettings('bookmarks'); }
   else if (e.ctrlKey && k === 'j' && !IS_PRIVATE) { e.preventDefault(); invoke('download_show'); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }

@@ -117,6 +117,13 @@ impl VaultFile {
     }
 }
 
+impl VaultFile {
+    /// True if `key` is this vault's key.
+    pub fn verifier_matches(&self, key: &Key) -> bool {
+        check_verifier(key, &self.verifier)
+    }
+}
+
 pub fn make_verifier(key: &Key) -> Result<String, String> {
     let cipher = Aes256Gcm::new_from_slice(key.as_ref()).map_err(|e| e.to_string())?;
     let nonce: [u8; 12] = random();
@@ -503,6 +510,97 @@ pub fn wipe_dir(path: &Path) -> io::Result<()> {
 
 /* ----------------------------------------------------------------- tests */
 
+/* ------------------------------------------------------------------ PIN */
+
+/// pin.json: the vault key, encrypted with a key derived from the PIN and
+/// then bound to the Windows account (`protect`, DPAPI). Neither the PIN
+/// nor the vault key is stored in the clear.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PinFile {
+    pub version: u32,
+    pub digits: u32,
+    pub m_cost: u32,
+    pub t_cost: u32,
+    pub p_cost: u32,
+    /// base64, 16 random bytes
+    pub salt: String,
+    /// base64(protect(nonce(12) || AES-256-GCM(pin_key, vault_key)))
+    pub wrapped: String,
+    /// wrong PINs in a row (the PIN is dropped at the limit)
+    #[serde(default)]
+    pub failures: u32,
+}
+
+const PIN_AAD: &[u8] = b"PopBro PIN v1";
+
+pub fn valid_pin(pin: &str) -> bool {
+    (4..=8).contains(&pin.len()) && pin.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub fn pin_wrap(
+    pin: &str,
+    vault_key: &Key,
+    protect: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+) -> Result<PinFile, String> {
+    if !valid_pin(pin) {
+        return Err("PIN muss 4 bis 8 Ziffern haben".into());
+    }
+    let salt: [u8; 16] = random();
+    let (m, t, p) = (DEFAULT_M_COST, DEFAULT_T_COST, DEFAULT_P_COST);
+    let pin_key = derive_key(pin, &salt, m, t, p)?;
+    let cipher = Aes256Gcm::new_from_slice(pin_key.as_ref()).map_err(|e| e.to_string())?;
+    let nonce: [u8; 12] = random();
+    let ct = cipher
+        .encrypt(Nonce::from_slice(&nonce), Payload { msg: vault_key.as_ref(), aad: PIN_AAD })
+        .map_err(|e| e.to_string())?;
+    let mut inner = Zeroizing::new(nonce.to_vec());
+    inner.extend_from_slice(&ct);
+    let bound = protect(&inner).ok_or("Windows-Schutz (DPAPI) nicht verfügbar")?;
+    Ok(PinFile {
+        version: 1,
+        digits: pin.len() as u32,
+        m_cost: m,
+        t_cost: t,
+        p_cost: p,
+        salt: B64.encode(salt),
+        wrapped: B64.encode(bound),
+        failures: 0,
+    })
+}
+
+/// Ok(None) = wrong PIN. Err = the PIN file can't be used any more
+/// (other Windows account, damaged file).
+pub fn pin_unwrap(
+    pf: &PinFile,
+    pin: &str,
+    unprotect: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+) -> Result<Option<Key>, String> {
+    if pf.version != 1 {
+        return Err("Unbekanntes PIN-Format".into());
+    }
+    let bound = B64.decode(&pf.wrapped).map_err(|e| e.to_string())?;
+    let inner = Zeroizing::new(unprotect(&bound).ok_or("PIN gehört zu einem anderen Windows-Konto")?);
+    if inner.len() < 12 + 32 + TAG_LEN {
+        return Err("PIN-Datei beschädigt".into());
+    }
+    if !valid_pin(pin) {
+        return Ok(None);
+    }
+    let salt = B64.decode(&pf.salt).map_err(|e| e.to_string())?;
+    let pin_key = derive_key(pin, &salt, pf.m_cost, pf.t_cost, pf.p_cost)?;
+    let cipher = Aes256Gcm::new_from_slice(pin_key.as_ref()).map_err(|e| e.to_string())?;
+    let Ok(pt) = cipher.decrypt(Nonce::from_slice(&inner[..12]), Payload { msg: &inner[12..], aad: PIN_AAD }) else {
+        return Ok(None);
+    };
+    let pt = Zeroizing::new(pt);
+    if pt.len() != 32 {
+        return Err("PIN-Datei beschädigt".into());
+    }
+    let mut key = Zeroizing::new([0u8; 32]);
+    key.copy_from_slice(&pt);
+    Ok(Some(key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -663,5 +761,21 @@ mod tests {
         assert_eq!(fs::read(&p).unwrap(), b"two");
         assert!(!base.join("store.enc.tmp").exists());
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn pin_roundtrip() {
+        let key: Key = Zeroizing::new([7u8; 32]);
+        let xor = |d: &[u8]| Some(d.iter().map(|b| b ^ 0x5a).collect::<Vec<u8>>());
+        let pf = pin_wrap("123456", &key, xor).unwrap();
+        assert_eq!(pf.digits, 6);
+        assert!(!pf.wrapped.contains(&B64.encode([7u8; 32])));
+        assert_eq!(*pin_unwrap(&pf, "123456", xor).unwrap().unwrap(), [7u8; 32]);
+        assert!(pin_unwrap(&pf, "123457", xor).unwrap().is_none());
+        assert!(pin_unwrap(&pf, "12ab", xor).unwrap().is_none());
+        assert!(pin_unwrap(&pf, "123456", |_| None).is_err());
+        assert!(pin_wrap("12", &key, xor).is_err());
+        assert!(pin_wrap("12345678", &key, xor).is_ok());
+        assert!(!valid_pin("123456789"));
     }
 }

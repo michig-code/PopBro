@@ -9,12 +9,14 @@ mod crx;
 mod ctxmenu;
 mod devtools;
 mod diag;
+mod dpapi;
 mod ext;
 mod extmanifest;
 mod frame;
 mod netchain;
 mod omni;
 mod paths;
+mod perf;
 mod private;
 mod private_net;
 mod private_rules;
@@ -289,6 +291,9 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
             true
         });
 
+    // Performance limiter: frame-rate cap for page animations (off = untouched).
+    let builder = builder.initialization_script(perf::fps_script());
+
     // Tor-mode private windows: no WebRTC in any frame.
     let builder = match ctx.private.and_then(|n| private::tab_init_script(app, n)) {
         Some(js) => builder.initialization_script_for_all_frames(js),
@@ -305,6 +310,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
     ctxmenu::install(app, ctx, Some(id), &webview);
+    perf::install(app, &tab, &webview);
     browsing::on_tab_created(app, &webview);
     siteinfo::install(app, &tab, &webview);
     Ok(webview)
@@ -593,6 +599,11 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         tab_hide_all,
         snapshot::tab_snapshot,
         tab_close,
+        perf::tab_sleep,
+        perf::tab_wake,
+        perf::tab_set_muted,
+        perf::perf_set_limits,
+        perf::perf_stats,
         set_viewport,
         set_layout,
         private::private_open,
@@ -639,6 +650,10 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::vault_unlock,
         vault::vault_lock,
         vault::vault_change_password,
+        vault::vault_pin_status,
+        vault::vault_pin_set,
+        vault::vault_pin_remove,
+        vault::vault_unlock_pin,
         vault::bookmarks_list,
         vault::bookmark_add,
         vault::bookmark_remove,

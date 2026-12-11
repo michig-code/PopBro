@@ -61,6 +61,8 @@ function playAssemble() {
   const cleanup = () => {
     targets.forEach((el) => el.classList.remove('asm-target', 'asm-in'));
     root.classList.remove('assembling');
+    // transforms don't fire the ResizeObserver: measure the page area again
+    if (typeof syncViewport === 'function') requestAnimationFrame(syncViewport);
     window.removeEventListener('pointerdown', skip, true);
     window.removeEventListener('keydown', skip, true);
     assembleRun = null;

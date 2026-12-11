@@ -542,6 +542,50 @@ registerStrings("hi", {
   "set.open": "खोलें",
 });
 
+// Settings page + data import
+registerStrings("hi", {
+  "set.sec.bookmarks": "बुकमार्क",
+  "set.secSub.bookmarks": "एड्रेस बार में ☆ स्टार खुले पेज को सेव करता है। सभी बुकमार्क यहाँ प्रबंधित करें।",
+  "set.bmFind": "बुकमार्क खोजें",
+  "set.bmTitle": "नाम",
+  "set.bmEmpty": "अभी कोई बुकमार्क नहीं है। एड्रेस बार में स्टार पर क्लिक करें या उन्हें किसी और ब्राउज़र से इंपोर्ट करें।",
+  "set.bmHint": "बुकमार्क ☰ मेनू में भी हैं। ये वॉल्ट में एन्क्रिप्टेड रूप में सेव होते हैं।",
+  "set.bmAll": "सभी बुकमार्क प्रबंधित करें",
+  "set.impChoose": "हर ब्राउज़र से क्या लाना है, यह चुनें।",
+  "set.impChooseBtn": "चुनें",
+  "set.impNothing": "कृपया कम से कम एक प्रकार का डेटा चुनें",
+  "set.imp.cookies": "कुकीज़ (लॉगिन)",
+  "set.imp.viaCsv": "CSV के ज़रिए",
+  "set.res.cookies": "{n} कुकीज़",
+  "set.res.cookiesSkipped": "{n} कुकीज़ नहीं लाई जा सकीं (नई Chrome एन्क्रिप्शन या अमान्य कुकीज़)।",
+});
+
+// Settings page + data import
+registerStrings("hi", {
+  "pin.title": "PIN से अनलॉक",
+  "pin.setSub": "फ़ोन की तरह: लंबे पासवर्ड की जगह 4–8 अंक",
+  "pin.on": "चालू · {n} अंक",
+  "pin.off": "बंद",
+  "pin.setup": "PIN सेट करें",
+  "pin.remove": "PIN हटाएँ",
+  "pin.removed": "PIN हटा दिया गया",
+  "pin.saved": "PIN सहेजा गया",
+  "pin.curPw": "ब्राउज़र पासवर्ड",
+  "pin.new": "नया PIN (4–8 अंक)",
+  "pin.repeat": "PIN दोबारा डालें",
+  "pin.save": "सहेजें",
+  "pin.hint": "PIN केवल इस PC पर आपके Windows खाते में काम करता है। 5 गलत प्रयासों के बाद यह हटा दिया जाता है और फिर से पासवर्ड चाहिए।",
+  "pin.enter": "PIN",
+  "pin.sub": "PopBro को अनलॉक करने के लिए अपना PIN डालें।",
+  "pin.usePw": "इसके बजाय पासवर्ड का उपयोग करें",
+  "pin.usePin": "PIN से अनलॉक करें",
+  "pin.errShort": "PIN बहुत छोटा है",
+  "pin.errFormat": "PIN में 4 से 8 अंक होने चाहिए",
+  "pin.errMatch": "PIN मेल नहीं खाते",
+  "pin.wrong": "गलत PIN – {n} प्रयास बाकी",
+  "pin.locked": "बहुत अधिक गलत प्रयास। PIN हटा दिया गया – कृपया पासवर्ड से अनलॉक करें।",
+  "pin.invalid": "PIN अब मान्य नहीं है – कृपया पासवर्ड से अनलॉक करें।",
+});
 /* Omnibox: suggestions */
 registerStrings('hi', {
   "omni.sec.suggest": "सुझाव",

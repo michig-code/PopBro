@@ -96,6 +96,11 @@ function localizeError(err) {
   if (s === 'Tresor ist gesperrt') return t('err.locked');
   if (s === 'Tresor ist bereits eingerichtet') return t('err.already');
   if (/^Mindestens \d+ Zeichen$/.test(s)) return t('lock.errLen');
+  let m = /^Falsche PIN \((\d+)\)$/.exec(s);
+  if (m) return t('pin.wrong', { n: m[1] });
+  if (s === 'PIN gesperrt') return t('pin.locked');
+  if (s.startsWith('PIN ungültig')) return t('pin.invalid');
+  if (s === 'PIN muss 4 bis 8 Ziffern haben') return t('pin.errFormat');
   return s;
 }
 

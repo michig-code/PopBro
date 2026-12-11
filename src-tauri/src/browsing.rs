@@ -92,6 +92,22 @@ fn validate(key: &str, v: &Value) -> Result<Value, String> {
             }
             _ => bad(),
         },
+        // Performance limiter (perf.js): sleep_min, ram_mb, cpu, fps, eco
+        "perf" => match v.as_object() {
+            Some(m)
+                if m.iter().all(|(k, x)| match k.as_str() {
+                    "sleep_min" => x.as_u64().is_some_and(|n| n <= 240),
+                    "ram_mb" => x.as_u64().is_some_and(|n| n <= 262_144),
+                    "cpu" => x.as_u64().is_some_and(|n| n <= 100),
+                    "fps" => x.as_u64().is_some_and(|n| n <= 240),
+                    "eco" | "island_perf" => x.is_boolean(),
+                    _ => false,
+                }) =>
+            {
+                Ok(v.clone())
+            }
+            _ => bad(),
+        },
         _ => Err(format!("Unbekannte Einstellung: {key}")),
     }
 }
@@ -262,23 +278,30 @@ pub async fn browsing_clear(
     Ok(())
 }
 
+/// A webview on the normal (encrypted) profile: any open normal tab, else a
+/// hidden helper tab ("tab-0", closed by the caller when `true` is returned).
+#[cfg(windows)]
+async fn profile_webview(app: &AppHandle) -> Result<(Webview, bool), String> {
+    let ctx = crate::winctx::WinCtx::main();
+    if let Some(w) = app.webviews().into_iter().find(|(l, _)| ctx.tab_id(l).is_some_and(|id| id > 0)).map(|(_, w)| w) {
+        return Ok((w, false));
+    }
+    let _one = crate::create_lock(app).await;
+    if let Some(w) = app.get_webview(&ctx.tab_label(0)) {
+        return Ok((w, false)); // another helper is still running
+    }
+    let url = tauri::Url::parse("about:blank").unwrap();
+    let w = crate::create_tab_webview(app, &ctx, 0, url)?;
+    let _ = w.hide();
+    Ok((w, true))
+}
+
 /// Cookies / site data / cache live in the WebView2 profile: cleared through
-/// any webview on it. With no tab open, a hidden helper tab is created.
+/// any webview on it.
 async fn clear_profile_data(app: &AppHandle, cookies: bool, cache: bool, since: u64) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let ctx = crate::winctx::WinCtx::main();
-        let existing = app.webviews().into_iter().find(|(l, _)| ctx.tab_id(l).is_some()).map(|(_, w)| w);
-        let (wv, helper) = match existing {
-            Some(w) => (w, false),
-            None => {
-                let _one = crate::create_lock(app).await;
-                let url = tauri::Url::parse("about:blank").unwrap();
-                let w = crate::create_tab_webview(app, &ctx, 0, url)?;
-                let _ = w.hide();
-                (w, true)
-            }
-        };
+        let (wv, helper) = profile_webview(app).await?;
         let res = win::clear(&wv, cookies, cache, since as f64).await;
         if helper {
             let _ = wv.close();
@@ -289,6 +312,35 @@ async fn clear_profile_data(app: &AppHandle, cookies: bool, cache: bool, since: 
     {
         let _ = (app, cookies, cache, since);
         Ok(())
+    }
+}
+
+/// Imported cookies into the normal profile (encrypted with it at lock).
+pub(crate) async fn put_profile_cookies(app: &AppHandle, cookies: Vec<crate::private_rules::CookieData>) -> Result<usize, String> {
+    vault::require_unlocked(app)?;
+    #[cfg(windows)]
+    {
+        let (wv, helper) = profile_webview(app).await?;
+        let mut n = 0;
+        let mut res = Ok(());
+        for chunk in cookies.chunks(400) {
+            match crate::private::win::put_cookies(&wv, chunk.to_vec()).await {
+                Ok(k) => n += k,
+                Err(e) => {
+                    res = Err(e);
+                    break;
+                }
+            }
+        }
+        if helper {
+            let _ = wv.close();
+        }
+        res.map(|_| n)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cookies;
+        Err("nur unter Windows".into())
     }
 }
 
