@@ -39,6 +39,7 @@ registerStrings('hi', {
   'menu.bookmarks': 'बुकमार्क',
   'menu.noBookmarks': 'अभी कोई बुकमार्क नहीं। पता बार में बुकमार्क आइकन पर टैप करें।',
   'menu.lock': 'अभी लॉक करें',
+  'menu.logs': 'लॉग फ़ोल्डर खोलें',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'पासवर्ड बदलें',
   'menu.lockFailed': 'लॉक नहीं हो सका: {err}',

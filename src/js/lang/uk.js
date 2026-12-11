@@ -39,6 +39,7 @@ registerStrings('uk', {
   'menu.bookmarks': 'Закладки',
   'menu.noBookmarks': 'Закладок поки немає. Натисніть значок закладки в адресному рядку.',
   'menu.lock': 'Заблокувати',
+  'menu.logs': 'Відкрити теку журналу',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Змінити пароль',
   'menu.lockFailed': 'Не вдалося заблокувати: {err}',

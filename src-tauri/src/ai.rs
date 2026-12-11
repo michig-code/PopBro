@@ -124,7 +124,7 @@ fn last4(key: &str) -> String {
 /* ------------------------------------------------------------ commands */
 
 #[tauri::command]
-pub fn ai_get_config(app: AppHandle) -> Result<Value, String> {
+pub async fn ai_get_config(app: AppHandle) -> Result<Value, String> {
     vault::require_unlocked(&app)?;
     let c = load_config(&app);
     let mut models = serde_json::Map::new();
@@ -157,7 +157,7 @@ pub fn ai_get_config(app: AppHandle) -> Result<Value, String> {
 /// Partial update: any of provider, models{p:m}, base_urls{p:u}, base_url
 /// (for `provider`/the current one), include_page.
 #[tauri::command]
-pub fn ai_set_config(app: AppHandle, patch: Value) -> Result<(), String> {
+pub async fn ai_set_config(app: AppHandle, patch: Value) -> Result<(), String> {
     vault::require_unlocked(&app)?;
     let mut c = load_config(&app);
     if let Some(p) = patch["provider"].as_str() {
@@ -205,7 +205,7 @@ pub fn ai_set_config(app: AppHandle, patch: Value) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn ai_set_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
+pub async fn ai_set_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
     vault::require_unlocked(&app)?;
     check_provider(&provider)?;
     let key = key.trim();
@@ -216,7 +216,7 @@ pub fn ai_set_key(app: AppHandle, provider: String, key: String) -> Result<(), S
 }
 
 #[tauri::command]
-pub fn ai_clear_key(app: AppHandle, provider: String) -> Result<(), String> {
+pub async fn ai_clear_key(app: AppHandle, provider: String) -> Result<(), String> {
     vault::require_unlocked(&app)?;
     check_provider(&provider)?;
     vault::set_setting_json(&app, &key_name(&provider), Value::Null)
@@ -415,7 +415,7 @@ pub(crate) async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<Page
             }
         };
         if let Err(e) = run() {
-            eprintln!("ai: page script failed: {e}");
+            crate::diag::log(format!("ai: page script failed: {e}"));
         }
     })
     .ok()?;

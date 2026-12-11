@@ -39,6 +39,7 @@ registerStrings('pt', {
   'menu.bookmarks': 'Favoritos',
   'menu.noBookmarks': 'Ainda não há favoritos. Toque no ícone de favorito na barra de endereços.',
   'menu.lock': 'Bloquear agora',
+  'menu.logs': 'Abrir pasta de registos',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Alterar senha',
   'menu.lockFailed': 'Falha ao bloquear: {err}',

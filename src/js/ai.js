@@ -435,13 +435,13 @@ function aiRenderSettings() {
   const p = aiCfg.provider;
   const meta = AI_PROVIDERS[p];
   document.getElementById('ai-provider').value = p;
-  document.getElementById('ai-model').value = aiCfg.models[p] || '';
-  document.getElementById('ai-model').placeholder = (aiCfg.defaults[p] || {}).model || '';
+  document.getElementById('ai-model').value = (aiCfg.models || {})[p] || '';
+  document.getElementById('ai-model').placeholder = ((aiCfg.defaults || {})[p] || {}).model || '';
   const urlField = document.getElementById('ai-url-field');
   urlField.hidden = !meta.url;
-  document.getElementById('ai-baseurl').value = aiCfg.base_urls[p] || '';
+  document.getElementById('ai-baseurl').value = (aiCfg.base_urls || {})[p] || '';
   document.getElementById('ai-key-field').hidden = meta.key === false;
-  const k = aiCfg.keys[p] || {};
+  const k = (aiCfg.keys || {})[p] || {};
   const st = document.getElementById('ai-key-status');
   st.className = 'ai-key-status' + (k.set ? ' set' : '');
   st.textContent = k.set ? `${t('ai.keySet')}  ••••${k.last4 ? ' ' + k.last4 : ''}` : (meta.key === 'optional' ? t('ai.keyOptional') : t('ai.keyNone'));

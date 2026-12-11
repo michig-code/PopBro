@@ -133,6 +133,7 @@ registerStrings('de', {
   'menu.bookmarks': 'Lesezeichen',
   'menu.noBookmarks': 'Noch keine Lesezeichen. Tippe auf das Lesezeichen-Symbol in der Adressleiste.',
   'menu.lock': 'Jetzt sperren',
+  'menu.logs': 'Protokoll-Ordner öffnen',
   'menu.lockKbd': 'Strg+Shift+L',
   'menu.changePw': 'Passwort ändern',
   'menu.lockFailed': 'Sperren fehlgeschlagen: {err}',

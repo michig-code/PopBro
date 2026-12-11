@@ -39,6 +39,7 @@ registerStrings('ar', {
   'menu.bookmarks': 'الإشارات المرجعية',
   'menu.noBookmarks': 'لا توجد إشارات مرجعية بعد. اضغط على رمز الإشارة في شريط العنوان.',
   'menu.lock': 'اقفل الآن',
+  'menu.logs': 'افتح مجلد السجل',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'تغيير كلمة المرور',
   'menu.lockFailed': 'تعذّر القفل: {err}',

@@ -16,6 +16,8 @@
 //! environment, so `window.opener` keeps working. Popups to any other host
 //! are turned into a normal tab.
 
+use std::sync::Mutex;
+
 use serde::Serialize;
 use tauri::webview::{NewWindowResponse, WebviewBuilder};
 use tauri::{AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
@@ -156,15 +158,33 @@ fn hide_all(app: &AppHandle) {
     }
 }
 
+/// What the UI asked for last: (visible service, its rect). Creation is
+/// async, so a hide / move may arrive while a panel is still being created.
+static WANTED: Mutex<Option<(&'static str, Rect)>> = Mutex::new(None);
+
 /// Show one panel at the given rect (logical px, relative to the window) and
-/// hide the others. Creates it on first use.
+/// hide the others. Creates it on first use — async, because creating a
+/// webview from a sync command deadlocks WebView2 (wry#583).
 #[tauri::command]
-pub fn aiweb_show(app: AppHandle, service: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+pub async fn aiweb_show(app: AppHandle, service: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     vault::require_unlocked(&app)?;
     let s = lookup(&service)?;
     let r = Rect { x, y, w: width, h: height };
-    if app.get_webview(&label(s.id)).is_none() {
-        create(&app, s, r)?;
+    *WANTED.lock().unwrap() = Some((s.id, r));
+    {
+        let _one = crate::create_lock(&app).await;
+        if app.get_webview(&label(s.id)).is_none() {
+            if let Err(e) = create(&app, s, r) {
+                crate::diag::log(format!("AI panel {} FAILED: {e}", s.id));
+                return Err(e);
+            }
+            crate::diag::log(format!("AI panel {} created", s.id));
+        }
+    }
+    // Still wanted (no hide / other service meanwhile)? Use the latest rect.
+    let Some((id, r)) = *WANTED.lock().unwrap() else { return Ok(()) };
+    if id != s.id {
+        return Ok(());
     }
     place(&app, s.id, r);
     for (l, wv) in app.webviews() {
@@ -181,12 +201,19 @@ pub fn aiweb_show(app: AppHandle, service: String, x: f64, y: f64, width: f64, h
 #[tauri::command]
 pub fn aiweb_set_bounds(app: AppHandle, service: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     let s = lookup(&service)?;
-    place(&app, s.id, Rect { x, y, w: width, h: height });
+    let r = Rect { x, y, w: width, h: height };
+    if let Some((id, rect)) = WANTED.lock().unwrap().as_mut() {
+        if *id == s.id {
+            *rect = r;
+        }
+    }
+    place(&app, s.id, r);
     Ok(())
 }
 
 #[tauri::command]
 pub fn aiweb_hide_all(app: AppHandle) {
+    *WANTED.lock().unwrap() = None;
     hide_all(&app);
 }
 

@@ -66,16 +66,24 @@ fn emit(app: &AppHandle, tab: &TabRef, count: u32, last_host: String, recent: Ve
     );
 }
 
-/// Load the persisted flag once (needs the unlocked vault).
+/// Load the persisted flag once (needs the unlocked vault). Never called on
+/// the per-request hot path: that only reads the cached atomic.
 fn ensure_loaded(app: &AppHandle) {
     let st = app.state::<BlockerState>();
-    if st.loaded.load(Ordering::Relaxed) {
+    if st.loaded.load(Ordering::Relaxed) || !crate::vault::is_unlocked(app) {
         return;
     }
     if let Some(v) = crate::vault::setting_bool(app, SETTING_KEY) {
         st.enabled.store(v, Ordering::Relaxed);
-        st.loaded.store(true, Ordering::Relaxed);
     }
+    // unset = default (on); either way: loaded, no more store lookups
+    st.loaded.store(true, Ordering::Relaxed);
+}
+
+/// Vault unlocked: cache the persisted flag.
+pub fn on_unlock(app: &AppHandle) {
+    app.state::<BlockerState>().loaded.store(false, Ordering::Relaxed);
+    ensure_loaded(app);
 }
 
 /// Main-frame navigation started: reset this tab's counter.
@@ -98,6 +106,7 @@ pub fn forget_window(app: &AppHandle, ctx: &crate::winctx::WinCtx) {
 fn record(app: &AppHandle, tab: &TabRef, host: String) {
     let st = app.state::<BlockerState>();
     st.total.fetch_add(1, Ordering::Relaxed);
+    let mut flush = false;
     let payload = {
         let mut tabs = st.tabs.lock().unwrap();
         let t = tabs.entry(tab.label.clone()).or_default();
@@ -112,13 +121,16 @@ fn record(app: &AppHandle, tab: &TabRef, host: String) {
             t.dirty = false;
             Some((t.count, t.recent.iter().cloned().collect::<Vec<_>>()))
         } else {
+            // one pending flush per tab is enough
+            flush = !t.dirty;
             t.dirty = true;
             None
         }
     };
     match payload {
         Some((count, recent)) => emit(app, tab, count, host, recent),
-        None => schedule_flush(app, tab),
+        None if flush => schedule_flush(app, tab),
+        None => {}
     }
 }
 
@@ -126,8 +138,8 @@ fn record(app: &AppHandle, tab: &TabRef, host: String) {
 fn schedule_flush(app: &AppHandle, tab: &TabRef) {
     let app = app.clone();
     let tab = tab.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(EMIT_INTERVAL);
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(EMIT_INTERVAL).await;
         let st = app.state::<BlockerState>();
         let payload = {
             let mut tabs = st.tabs.lock().unwrap();
@@ -149,7 +161,7 @@ fn schedule_flush(app: &AppHandle, tab: &TabRef) {
 }
 
 #[tauri::command]
-pub fn blocker_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+pub async fn blocker_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
     let st = app.state::<BlockerState>();
     st.enabled.store(enabled, Ordering::Relaxed);
     st.loaded.store(true, Ordering::Relaxed);
@@ -175,16 +187,16 @@ pub fn install(app: &AppHandle, tab: &TabRef, webview: &Webview) {
         let tab = tab.clone();
         let res = webview.with_webview(move |w| {
             if let Err(e) = win::hook(&app, &tab, &w) {
-                eprintln!("blocker: hook failed for {}: {e}", tab.label);
+                crate::diag::log(format!("blocker: hook failed for {}: {e}", tab.label));
             }
             if tab.private.is_some() {
                 if let Err(e) = crate::private::win::hook_navigation(&app, &tab, &w) {
-                    eprintln!("private: navigation hook failed for {}: {e}", tab.label);
+                    crate::diag::log(format!("private: navigation hook failed for {}: {e}", tab.label));
                 }
             }
         });
         if let Err(e) = res {
-            eprintln!("blocker: with_webview failed: {e}");
+            crate::diag::log(format!("blocker: with_webview failed: {e}"));
         }
     }
     #[cfg(not(windows))]
@@ -222,6 +234,7 @@ mod win {
             let app = app.clone();
             let tab = tab.clone();
             let handler = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
+                crate::diag::main_op("WebResourceRequested");
                 let (Some(args), Some(sender)) = (args, sender) else { return Ok(()) };
                 let req = args.Request()?;
                 let uri = read(|p| req.Uri(p));
@@ -276,7 +289,10 @@ mod win {
                 }
                 // Scripts that are not trackers go through the script guard.
                 if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT {
-                    crate::scriptguard::win::intercept(&app, &tab, &env, &args, &req, &uri, &page)?;
+                    // Fail open: an intercept error must never break the page.
+                    if let Err(e) = crate::scriptguard::win::intercept(&app, &tab, &env, &args, &req, &uri, &page) {
+                        crate::diag::log(format!("script guard: intercept error ({}): {e}", crate::diag::url_kind(&uri)));
+                    }
                 }
                 Ok(())
             }));

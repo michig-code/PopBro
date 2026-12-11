@@ -39,6 +39,7 @@ registerStrings('ja', {
   'menu.bookmarks': 'ブックマーク',
   'menu.noBookmarks': 'ブックマークはまだありません。アドレスバーのブックマークアイコンをタップしてください。',
   'menu.lock': '今すぐロック',
+  'menu.logs': 'ログフォルダーを開く',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'パスワードを変更',
   'menu.lockFailed': 'ロックに失敗しました：{err}',

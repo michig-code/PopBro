@@ -39,6 +39,7 @@ registerStrings('pl', {
   'menu.bookmarks': 'Zakładki',
   'menu.noBookmarks': 'Brak zakładek. Kliknij ikonę zakładki na pasku adresu.',
   'menu.lock': 'Zablokuj teraz',
+  'menu.logs': 'Otwórz folder dziennika',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Zmień hasło',
   'menu.lockFailed': 'Nie udało się zablokować: {err}',

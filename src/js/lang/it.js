@@ -39,6 +39,7 @@ registerStrings('it', {
   'menu.bookmarks': 'Segnalibri',
   'menu.noBookmarks': 'Ancora nessun segnalibro. Tocca l’icona del segnalibro nella barra degli indirizzi.',
   'menu.lock': 'Blocca ora',
+  'menu.logs': 'Apri cartella dei log',
   'menu.lockKbd': 'Ctrl+Maiusc+L',
   'menu.changePw': 'Cambia password',
   'menu.lockFailed': 'Blocco non riuscito: {err}',

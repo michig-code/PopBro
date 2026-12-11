@@ -39,6 +39,7 @@ registerStrings('nl', {
   'menu.bookmarks': 'Bladwijzers',
   'menu.noBookmarks': 'Nog geen bladwijzers. Tik op het bladwijzerpictogram in de adresbalk.',
   'menu.lock': 'Nu vergrendelen',
+  'menu.logs': 'Logmap openen',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Wachtwoord wijzigen',
   'menu.lockFailed': 'Vergrendelen mislukt: {err}',

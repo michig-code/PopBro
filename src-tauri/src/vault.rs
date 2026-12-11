@@ -68,6 +68,8 @@ pub struct VaultState {
     inner: Mutex<Inner>,
     /// serialises unlock / lock / setup / change-password
     op: Mutex<()>,
+    /// serialises store.enc writes (encryption + disk I/O happen outside `inner`)
+    save: Mutex<()>,
     exit_started: AtomicBool,
     exit_done: AtomicBool,
 }
@@ -121,7 +123,11 @@ fn write_json_atomic<T: Serialize>(path: &Path, v: &T) -> Result<(), String> {
 
 fn save_store(path: &Path, key: &Key, store: &Store) -> Result<(), String> {
     let plain = Zeroizing::new(serde_json::to_vec(store).map_err(|e| e.to_string())?);
-    let ct = vc::encrypt_bytes(key, &plain).map_err(|e| e.to_string())?;
+    save_plain(path, key, &plain)
+}
+
+fn save_plain(path: &Path, key: &Key, plain: &[u8]) -> Result<(), String> {
+    let ct = vc::encrypt_bytes(key, plain).map_err(|e| e.to_string())?;
     vc::atomic_write(path, |f| std::io::Write::write_all(f, &ct)).map_err(|e| e.to_string())
 }
 
@@ -309,7 +315,7 @@ pub fn begin_exit(app: &AppHandle) -> bool {
     let app = app.clone();
     std::thread::spawn(move || {
         if let Err(e) = lock_now(&app) {
-            eprintln!("PopBro: lock on exit failed: {e}");
+            crate::diag::log(format!("lock on exit failed: {e}"));
         }
         state(&app).exit_done.store(true, Ordering::SeqCst);
         app.exit(0);
@@ -320,7 +326,7 @@ pub fn begin_exit(app: &AppHandle) -> bool {
 /* ------------------------------------------------------------- commands */
 
 #[tauri::command]
-pub fn vault_status(app: AppHandle) -> VaultStatus {
+pub async fn vault_status(app: AppHandle) -> VaultStatus {
     VaultStatus {
         initialized: Files::new(&app).vault().exists(),
         unlocked: is_unlocked(&app),
@@ -331,7 +337,8 @@ pub fn vault_status(app: AppHandle) -> VaultStatus {
 pub async fn vault_setup(app: AppHandle, password: String) -> Result<(), String> {
     let password = Zeroizing::new(password);
     check_new_password(&password)?;
-    blocking(move || {
+    let app2 = app.clone();
+    let res = blocking(move || {
         let st = state(&app);
         let _op = st.op.lock().unwrap();
         let f = Files::new(&app);
@@ -356,13 +363,16 @@ pub async fn vault_setup(app: AppHandle, password: String) -> Result<(), String>
         g.store = store;
         Ok(())
     })
-    .await
+    .await;
+    after_unlock(&app2, &res, "setup");
+    res
 }
 
 #[tauri::command]
 pub async fn vault_unlock(app: AppHandle, password: String) -> Result<(), String> {
     let password = Zeroizing::new(password);
-    blocking(move || {
+    let app2 = app.clone();
+    let res = blocking(move || {
         let st = state(&app);
         let _op = st.op.lock().unwrap();
         let f = Files::new(&app);
@@ -393,12 +403,32 @@ pub async fn vault_unlock(app: AppHandle, password: String) -> Result<(), String
         g.store = store;
         Ok(())
     })
-    .await
+    .await;
+    after_unlock(&app2, &res, "unlock");
+    res
+}
+
+/// Cache hot-path flags once the store is readable; log the outcome.
+fn after_unlock(app: &AppHandle, res: &Result<(), String>, what: &str) {
+    match res {
+        Ok(()) => {
+            crate::diag::log(format!("vault {what}: ok"));
+            crate::blocker::on_unlock(app);
+            crate::scriptguard::on_unlock(app);
+        }
+        Err(e) if e == WRONG_PASSWORD => crate::diag::log(format!("vault {what}: wrong password")),
+        Err(e) => crate::diag::log(format!("vault {what} failed: {e}")),
+    }
 }
 
 #[tauri::command]
 pub async fn vault_lock(app: AppHandle) -> Result<(), String> {
-    blocking(move || lock_now(&app)).await
+    crate::diag::log("vault lock requested");
+    let res = blocking(move || lock_now(&app)).await;
+    if let Err(e) = &res {
+        crate::diag::log(format!("vault lock failed: {e}"));
+    }
+    res
 }
 
 #[tauri::command]
@@ -452,21 +482,33 @@ pub async fn vault_change_password(
 
 /* ------------------------------------------------------------ bookmarks */
 
+/// Read or change the in-memory store. The `inner` lock is only held for the
+/// closure and serialisation; encryption + disk write happen outside it
+/// (writers are serialised by `save`, so the newest snapshot lands last).
 fn with_store<T>(
     app: &AppHandle,
     persist: bool,
     f: impl FnOnce(&mut Store) -> T,
 ) -> Result<T, String> {
     let st = state(app);
-    let mut guard = st.inner.lock().unwrap();
-    let g = &mut *guard;
-    if g.locking {
-        return Err("Tresor ist gesperrt".into());
-    }
-    let key = g.key.as_ref().ok_or("Tresor ist gesperrt")?.clone();
-    let out = f(&mut g.store);
-    if persist {
-        save_store(&Files::new(app).store(), &key, &g.store)?;
+    let _writer = persist.then(|| st.save.lock().unwrap());
+    let (out, snapshot) = {
+        let mut guard = st.inner.lock().unwrap();
+        let g = &mut *guard;
+        if g.locking {
+            return Err("Tresor ist gesperrt".into());
+        }
+        let key = g.key.as_ref().ok_or("Tresor ist gesperrt")?.clone();
+        let out = f(&mut g.store);
+        let snapshot = if persist {
+            Some((key, Zeroizing::new(serde_json::to_vec(&g.store).map_err(|e| e.to_string())?)))
+        } else {
+            None
+        };
+        (out, snapshot)
+    };
+    if let Some((key, plain)) = snapshot {
+        save_plain(&Files::new(app).store(), &key, &plain)?;
     }
     Ok(out)
 }
@@ -480,12 +522,12 @@ fn normalize_url(url: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn bookmarks_list(app: AppHandle) -> Result<Vec<Bookmark>, String> {
+pub async fn bookmarks_list(app: AppHandle) -> Result<Vec<Bookmark>, String> {
     with_store(&app, false, |s| s.bookmarks.clone())
 }
 
 #[tauri::command]
-pub fn bookmark_add(app: AppHandle, title: String, url: String) -> Result<(), String> {
+pub async fn bookmark_add(app: AppHandle, title: String, url: String) -> Result<(), String> {
     let url = normalize_url(&url)?;
     let title: String = title.trim().chars().take(300).collect();
     with_store(&app, true, |s| {
@@ -500,13 +542,13 @@ pub fn bookmark_add(app: AppHandle, title: String, url: String) -> Result<(), St
 }
 
 #[tauri::command]
-pub fn bookmark_remove(app: AppHandle, url: String) -> Result<(), String> {
+pub async fn bookmark_remove(app: AppHandle, url: String) -> Result<(), String> {
     let url = normalize_url(&url).unwrap_or(url);
     with_store(&app, true, |s| s.bookmarks.retain(|b| b.url != url))
 }
 
 #[tauri::command]
-pub fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
+pub async fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
     let Ok(url) = normalize_url(&url) else { return Ok(false) };
     with_store(&app, false, |s| s.bookmarks.iter().any(|b| b.url == url))
 }

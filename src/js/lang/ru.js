@@ -39,6 +39,7 @@ registerStrings('ru', {
   'menu.bookmarks': 'Закладки',
   'menu.noBookmarks': 'Закладок пока нет. Нажмите на значок закладки в адресной строке.',
   'menu.lock': 'Заблокировать',
+  'menu.logs': 'Открыть папку журнала',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Сменить пароль',
   'menu.lockFailed': 'Не удалось заблокировать: {err}',

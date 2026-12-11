@@ -31,7 +31,17 @@ const FINDINGS_KEEP: usize = 8;
 const CACHE_CAP: usize = 1024;
 /// Whole fetch + scan budget per script; afterwards: fail open.
 #[cfg_attr(not(windows), allow(dead_code))]
-const FETCH_TIMEOUT: Duration = Duration::from_secs(4);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(3);
+/// At most this many scripts are held back at once; further ones load
+/// unchecked (no deferral), so a slow network can never stall a page.
+#[cfg_attr(not(windows), allow(dead_code))]
+const MAX_INFLIGHT: usize = 12;
+/// Kill switch: after this many unchecked results in a row (network broken,
+/// TLS interception, proxy …) interception pauses for `SUSPEND_FOR`.
+#[cfg_attr(not(windows), allow(dead_code))]
+const TRIP_AFTER: u32 = 10;
+#[cfg_attr(not(windows), allow(dead_code))]
+const SUSPEND_FOR: Duration = Duration::from_secs(120);
 /// Bigger scripts are passed through unscanned.
 #[cfg_attr(not(windows), allow(dead_code))]
 const MAX_SCRIPT_BYTES: usize = 6 * 1024 * 1024;
@@ -109,6 +119,13 @@ pub struct GuardState {
     /// Client of private windows: goes through their proxy (DoH), keyed by proxy URL.
     #[cfg_attr(not(windows), allow(dead_code))]
     private_client: Mutex<Option<(String, reqwest::Client)>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    inflight: std::sync::Arc<tokio::sync::Semaphore>,
+    /// consecutive unchecked results (kill switch)
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fails: std::sync::atomic::AtomicU32,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    suspended_until: Mutex<Option<Instant>>,
 }
 
 impl Default for GuardState {
@@ -123,6 +140,9 @@ impl Default for GuardState {
             allow: Mutex::new(HashSet::new()),
             client: Mutex::new(None),
             private_client: Mutex::new(None),
+            inflight: std::sync::Arc::new(tokio::sync::Semaphore::new(MAX_INFLIGHT)),
+            fails: std::sync::atomic::AtomicU32::new(0),
+            suspended_until: Mutex::new(None),
         }
     }
 }
@@ -196,41 +216,53 @@ pub struct GuardStatus {
 
 fn ensure_loaded(app: &AppHandle) {
     let st = app.state::<GuardState>();
-    if st.loaded.load(Ordering::Relaxed) {
+    if st.loaded.load(Ordering::Relaxed) || !crate::vault::is_unlocked(app) {
         return;
     }
     if let Some(v) = crate::vault::setting_bool(app, SETTING_KEY) {
         st.enabled.store(v, Ordering::Relaxed);
-        st.loaded.store(true, Ordering::Relaxed);
     }
+    st.loaded.store(true, Ordering::Relaxed);
 }
 
-fn enabled(app: &AppHandle) -> bool {
+/// Vault unlocked: cache the persisted flag and build the HTTP client now
+/// (off the main thread) instead of inside the first request handler.
+pub fn on_unlock(app: &AppHandle) {
+    let st = app.state::<GuardState>();
+    st.loaded.store(false, Ordering::Relaxed);
     ensure_loaded(app);
+    let _ = st.client();
+}
+
+/// Hot path (main thread, per request / navigation): atomics only.
+fn enabled(app: &AppHandle) -> bool {
     app.state::<GuardState>().enabled.load(Ordering::Relaxed)
 }
 
-fn emit_stats(app: &AppHandle, tab: &TabRef, t: &TabGuard) {
-    let _ = app.emit_to(
-        EventTarget::webview(&tab.ui),
-        "guard-stats",
-        GuardStats {
-            id: tab.id,
-            scanned: t.scanned,
-            blocked: t.blocked,
-            unchecked: t.unchecked,
-            findings: t.findings.iter().cloned().collect(),
-        },
-    );
+fn snapshot(tab: &TabRef, t: &TabGuard) -> GuardStats {
+    GuardStats {
+        id: tab.id,
+        scanned: t.scanned,
+        blocked: t.blocked,
+        unchecked: t.unchecked,
+        findings: t.findings.iter().cloned().collect(),
+    }
+}
+
+fn emit_raw(app: &AppHandle, tab: &TabRef, stats: GuardStats) {
+    let _ = app.emit_to(EventTarget::webview(&tab.ui), "guard-stats", stats);
 }
 
 /// Main-frame navigation started: reset this tab's counters.
 pub fn reset_tab(app: &AppHandle, tab: &TabRef) {
     let st = app.state::<GuardState>();
-    let mut tabs = st.tabs.lock().unwrap();
-    let t = tabs.entry(tab.label.clone()).or_default();
-    *t = TabGuard::default();
-    emit_stats(app, tab, t);
+    let stats = {
+        let mut tabs = st.tabs.lock().unwrap();
+        let t = tabs.entry(tab.label.clone()).or_default();
+        *t = TabGuard::default();
+        snapshot(tab, t)
+    };
+    emit_raw(app, tab, stats);
 }
 
 pub fn forget_tab(app: &AppHandle, tab: &TabRef) {
@@ -260,7 +292,7 @@ fn record(app: &AppHandle, tab: &TabRef, outcome: &Outcome) {
     if matches!(outcome, Outcome::Blocked(..)) {
         st.blocked_total.fetch_add(1, Ordering::Relaxed);
     }
-    let send_now = {
+    let (send_now, flush) = {
         let mut tabs = st.tabs.lock().unwrap();
         let t = tabs.entry(tab.label.clone()).or_default();
         let finding = |host: &str, v: &CachedVerdict, level| FindingOut {
@@ -287,15 +319,35 @@ fn record(app: &AppHandle, tab: &TabRef, outcome: &Outcome) {
         if t.last_emit.is_none_or(|l| l.elapsed() >= EMIT_INTERVAL) {
             t.last_emit = Some(Instant::now());
             t.dirty = false;
-            emit_stats(app, tab, t);
-            true
+            (Some(snapshot(tab, t)), false)
         } else {
+            let first = !t.dirty;
             t.dirty = true;
-            false
+            (None, first)
         }
     };
-    if !send_now {
+    if let Some(stats) = send_now {
+        emit_raw(app, tab, stats);
+    } else if flush {
         schedule_flush(app, tab);
+    }
+}
+
+/// Kill switch bookkeeping (see TRIP_AFTER).
+#[cfg(windows)]
+fn note_result(app: &AppHandle, unchecked: bool) {
+    let st = app.state::<GuardState>();
+    if !unchecked {
+        st.fails.store(0, Ordering::Relaxed);
+        return;
+    }
+    if st.fails.fetch_add(1, Ordering::Relaxed) + 1 == TRIP_AFTER {
+        *st.suspended_until.lock().unwrap() = Some(Instant::now() + SUSPEND_FOR);
+        st.fails.store(0, Ordering::Relaxed);
+        crate::diag::log(format!(
+            "script guard: {TRIP_AFTER} scripts in a row could not be checked; interception paused for {}s (fail open)",
+            SUSPEND_FOR.as_secs()
+        ));
     }
 }
 
@@ -306,13 +358,19 @@ fn schedule_flush(app: &AppHandle, tab: &TabRef) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(EMIT_INTERVAL).await;
         let st = app.state::<GuardState>();
-        let mut tabs = st.tabs.lock().unwrap();
-        if let Some(t) = tabs.get_mut(&tab.label) {
-            if t.dirty {
-                t.dirty = false;
-                t.last_emit = Some(Instant::now());
-                emit_stats(&app, &tab, t);
+        let stats = {
+            let mut tabs = st.tabs.lock().unwrap();
+            match tabs.get_mut(&tab.label) {
+                Some(t) if t.dirty => {
+                    t.dirty = false;
+                    t.last_emit = Some(Instant::now());
+                    Some(snapshot(&tab, t))
+                }
+                _ => None,
             }
+        };
+        if let Some(stats) = stats {
+            emit_raw(&app, &tab, stats);
         }
     });
 }
@@ -361,7 +419,7 @@ pub fn check_navigation(app: &AppHandle, tab: &TabRef, url: &Url) -> bool {
 /* ------------------------------------------------------------- commands */
 
 #[tauri::command]
-pub fn guard_status(app: AppHandle) -> GuardStatus {
+pub async fn guard_status(app: AppHandle) -> GuardStatus {
     ensure_loaded(&app);
     let st = app.state::<GuardState>();
     GuardStatus {
@@ -372,16 +430,17 @@ pub fn guard_status(app: AppHandle) -> GuardStatus {
 }
 
 #[tauri::command]
-pub fn guard_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+pub async fn guard_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
     let st = app.state::<GuardState>();
     st.enabled.store(enabled, Ordering::Relaxed);
     st.loaded.store(true, Ordering::Relaxed);
+    *st.suspended_until.lock().unwrap() = None;
     crate::vault::set_setting_bool(&app, SETTING_KEY, enabled)
 }
 
 /// "Trotzdem öffnen": allow the host for this session and load the page.
 #[tauri::command]
-pub fn guard_proceed(app: AppHandle, webview: tauri::Webview, id: u32, url: String) -> Result<(), String> {
+pub async fn guard_proceed(app: AppHandle, webview: tauri::Webview, id: u32, url: String) -> Result<(), String> {
     crate::vault::require_unlocked(&app)?;
     let u = Url::parse(&url).map_err(|e| e.to_string())?;
     if !matches!(u.scheme(), "http" | "https") {
@@ -391,7 +450,7 @@ pub fn guard_proceed(app: AppHandle, webview: tauri::Webview, id: u32, url: Stri
     let ctx = WinCtx::from_ui(webview.label()).ok_or("not allowed")?;
     if ctx.private.is_some() {
         // HTTPS-only + cookie question still apply
-        return crate::private::navigate_tab(&app, &ctx, id, u);
+        return crate::private::navigate_tab(&app, &ctx, id, u).await;
     }
     let wv = app.get_webview(&ctx.tab_label(id)).ok_or("tab missing")?;
     wv.navigate(u).map_err(|e| e.to_string())
@@ -512,8 +571,40 @@ pub mod win {
         !a.is_empty() && rules::registrable_domain(&a) == rules::registrable_domain(&b)
     }
 
+    /// Owns a deferred request until it is answered. If the task ends in any
+    /// other way (panic, abort, early return), Drop still completes the
+    /// deferral on the main thread with no response, i.e. WebView2 loads the
+    /// script itself. The main thread never waits for the task.
+    struct DeferGuard {
+        app: AppHandle,
+        p: Option<Pending>,
+    }
+
+    impl DeferGuard {
+        fn answer(mut self, answer: Answer) {
+            if let Some(p) = self.p.take() {
+                post_finish(&self.app, p, answer);
+            }
+        }
+    }
+
+    impl Drop for DeferGuard {
+        fn drop(&mut self) {
+            if let Some(p) = self.p.take() {
+                post_finish(&self.app, p, Answer::PassThrough);
+            }
+        }
+    }
+
+    fn post_finish(app: &AppHandle, p: Pending, answer: Answer) {
+        if let Err(e) = app.run_on_main_thread(move || finish(p, answer)) {
+            crate::diag::log(format!("script guard: could not complete deferral: {e}"));
+        }
+    }
+
     /// Called on the UI thread from the blocker's WebResourceRequested
     /// handler for every SCRIPT request that was not blocked as a tracker.
+    /// Must return fast: no locks held long, no waiting, no network here.
     pub fn intercept(
         app: &AppHandle,
         tab: &TabRef,
@@ -526,12 +617,25 @@ pub mod win {
         if !enabled(app) || !(uri.starts_with("https://") || uri.starts_with("http://")) {
             return Ok(());
         }
+        let st = app.state::<GuardState>();
+        {
+            let mut s = st.suspended_until.lock().unwrap();
+            match *s {
+                Some(until) if Instant::now() < until => return Ok(()), // kill switch: fail open
+                Some(_) => *s = None,
+                None => {}
+            }
+        }
         unsafe {
             let method = read(|p| req.Method(p));
             if !method.eq_ignore_ascii_case("GET") {
                 return Ok(());
             }
-            let st = app.state::<GuardState>();
+            // Too many scripts in flight: let this one load unchecked.
+            let Ok(permit) = st.inflight.clone().try_acquire_owned() else {
+                record(app, tab, &Outcome::Unchecked);
+                return Ok(());
+            };
             let client = match tab.private {
                 Some(_) => st.private_client(crate::private_net::reqwest_proxy(app)),
                 None => st.client(),
@@ -539,10 +643,14 @@ pub mod win {
             let Some(client) = client else { return Ok(()) };
             let headers = request_headers(req);
             let deferral = args.GetDeferral()?;
-            let pending = Pending { env: env.clone(), args: args.clone(), deferral };
+            let guard = DeferGuard {
+                app: app.clone(),
+                p: Some(Pending { env: env.clone(), args: args.clone(), deferral }),
+            };
             let (app, tab, uri, page) = (app.clone(), tab.clone(), uri.to_string(), page.to_string());
 
             tauri::async_runtime::spawn(async move {
+                let _permit = permit;
                 let answer = match tokio::time::timeout(
                     FETCH_TIMEOUT,
                     fetch_and_scan(&app, &client, &uri, &page, headers),
@@ -550,18 +658,30 @@ pub mod win {
                 .await
                 {
                     Ok((answer, outcome)) => {
+                        note_result(&app, matches!(outcome, Outcome::Unchecked));
                         record(&app, &tab, &outcome);
                         answer
                     }
                     Err(_) => {
+                        log_fail(&uri, "timeout");
+                        note_result(&app, true);
                         record(&app, &tab, &Outcome::Unchecked);
                         Answer::PassThrough
                     }
                 };
-                let _ = app.clone().run_on_main_thread(move || finish(pending, answer));
+                guard.answer(answer);
             });
         }
         Ok(())
+    }
+
+    /// First few fetch failures of a session go to the log (host only).
+    fn log_fail(uri: &str, why: &str) {
+        use std::sync::atomic::AtomicU32;
+        static N: AtomicU32 = AtomicU32::new(0);
+        if N.fetch_add(1, Ordering::Relaxed) < 20 {
+            crate::diag::log(format!("script guard: {} not checked ({why})", crate::diag::url_kind(uri)));
+        }
     }
 
     async fn fetch_and_scan(
@@ -581,7 +701,13 @@ pub mod win {
             }
             rb = rb.header(n, v);
         }
-        let Ok(resp) = rb.send().await else { return (Answer::PassThrough, Outcome::Unchecked) };
+        let resp = match rb.send().await {
+            Ok(r) => r,
+            Err(e) => {
+                log_fail(uri, &format!("{}", e.without_url()));
+                return (Answer::PassThrough, Outcome::Unchecked);
+            }
+        };
         let status = resp.status();
         if status.as_u16() != 200 {
             // Errors, 204, 206 …: let WebView2 handle them as usual.

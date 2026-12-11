@@ -4,6 +4,7 @@ mod aiweb;
 mod blocker;
 mod blocker_rules;
 mod crx;
+mod diag;
 mod ext;
 mod extmanifest;
 mod netchain;
@@ -57,12 +58,39 @@ struct Viewport {
     h: f64,
 }
 
-/// Viewport per window label ("main", "private-1", …).
+/// What the UI last asked to be visible in a window. Tab webviews are created
+/// asynchronously (off the main thread), so a `tab_show` / `set_layout` can
+/// arrive before the webview exists; the new webview then applies this.
+#[derive(Clone)]
+enum Desired {
+    Only(Option<u32>),
+    Panes(Vec<PaneRect>),
+}
+
 #[derive(Default)]
-struct ViewportState(Mutex<HashMap<String, Viewport>>);
+struct WinView {
+    viewport: Viewport,
+    desired: Option<Desired>,
+}
+
+/// Viewport + desired visibility per window label ("main", "private-1", …).
+#[derive(Default)]
+struct ViewportState(Mutex<HashMap<String, WinView>>);
 
 fn viewport_of(app: &AppHandle, window: &str) -> Viewport {
-    app.state::<ViewportState>().0.lock().unwrap().get(window).copied().unwrap_or_default()
+    app.state::<ViewportState>().0.lock().unwrap().get(window).map(|w| w.viewport).unwrap_or_default()
+}
+
+fn set_desired(app: &AppHandle, window: &str, d: Desired) {
+    app.state::<ViewportState>().0.lock().unwrap().entry(window.to_string()).or_default().desired = Some(d);
+}
+
+/// Serialises tab webview creation (check-then-create must not race).
+#[derive(Default)]
+struct CreateLock(tokio::sync::Mutex<()>);
+
+pub(crate) async fn create_lock(app: &AppHandle) -> tokio::sync::MutexGuard<'_, ()> {
+    app.state::<CreateLock>().inner().0.lock().await
 }
 
 /// WebView2 args of every tab webview. All webviews sharing one data dir
@@ -79,11 +107,20 @@ pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOU
 /// private-window cookie importer) MUST be built through this, because
 /// webviews sharing a data dir need identical environment options.
 pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
-    builder
+    let builder = builder
         .data_directory(paths::profile_dir(app))
         .additional_browser_args(TAB_BROWSER_ARGS)
-        .browser_extensions_enabled(true)
-        .extensions_path(paths::extensions_dir(app))
+        .browser_extensions_enabled(true);
+    // wry loads every entry of extensions_path after creating the webview and
+    // FAILS the whole creation on any error there (missing dir, stray file,
+    // WebView2 runtime without ICoreWebView2Profile7). Only pass it when there
+    // is something to load. (Not an environment option, so this may differ
+    // between webviews sharing the profile.)
+    if ext::has_extensions(app) {
+        builder.extensions_path(paths::extensions_dir(app))
+    } else {
+        builder
+    }
 }
 
 /// Event to one window's UI webview ("ui" / "pui-{n}").
@@ -107,7 +144,25 @@ fn parse_web_url(url: &str) -> Result<Url, String> {
     }
 }
 
+/// Creates a tab webview. Must NOT run on the main thread (WebView2 creation
+/// from a sync command / event handler deadlocks, see wry#583): call it from
+/// async commands or tasks only.
 pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) -> Result<Webview, String> {
+    let started = std::time::Instant::now();
+    let kind = diag::url_kind(url.as_str());
+    let res = create_tab_webview_inner(app, ctx, id, url);
+    match &res {
+        Ok(_) => diag::log(format!(
+            "tab webview {} created ({kind}) in {} ms",
+            ctx.tab_label(id),
+            started.elapsed().as_millis()
+        )),
+        Err(e) => diag::log(format!("tab webview {} FAILED ({kind}): {e}", ctx.tab_label(id))),
+    }
+    res
+}
+
+fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) -> Result<Webview, String> {
     vault::require_unlocked(app)?;
     let window = app.get_window(&ctx.window).ok_or("window missing")?;
     let vp = viewport_of(app, &ctx.window);
@@ -132,6 +187,7 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
     };
     let builder = builder
         .on_page_load(move |_wv, payload| {
+            diag::main_op("on_page_load");
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             if loading {
                 blocker::reset_tab(&a_load, &t_load);
@@ -151,12 +207,15 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
             );
         })
         .on_navigation(move |u| {
+            diag::main_op("on_navigation");
+            diag::log(format!("navigate {} -> {}", t_nav.label, diag::url_kind(u.as_str())));
             // Private windows: HTTPS-only upgrade + cookie question first.
             if t_nav.private.is_some() && !private::on_navigation(&a_nav, &t_nav, u) {
                 return false;
             }
             // Script guard: risky URLs are stopped before the page loads.
             if !scriptguard::check_navigation(&a_nav, &t_nav, u) {
+                diag::log(format!("navigation blocked by script guard: {}", diag::url_kind(u.as_str())));
                 return false;
             }
             // Keep the address bar in sync for in-page / SPA navigations too.
@@ -170,6 +229,7 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
                 || (u.scheme() == "chrome-extension" && t_nav.private.is_none())
         })
         .on_document_title_changed(move |_wv, title| {
+            diag::main_op("on_document_title_changed");
             emit_ui(
                 &a_title,
                 &t_title.ui,
@@ -178,6 +238,7 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
             );
         })
         .on_new_window(move |u, _features| {
+            diag::main_op("on_new_window");
             emit_ui(
                 &a_new,
                 &t_new.ui,
@@ -216,36 +277,72 @@ pub(crate) fn show_only(app: &AppHandle, ctx: &WinCtx, keep: Option<u32>) {
     }
 }
 
+/// Apply the panes of a split layout to the window's tab webviews.
+fn apply_panes(app: &AppHandle, ctx: &WinCtx, panes: &[PaneRect]) {
+    for (label, wv) in app.webviews() {
+        let Some(id) = ctx.tab_id(&label) else { continue };
+        match panes.iter().find(|p| p.id == id) {
+            Some(p) => {
+                let _ = wv.set_position(LogicalPosition::new(p.x, p.y));
+                let _ = wv.set_size(LogicalSize::new(p.width.max(1.0), p.height.max(1.0)));
+                let _ = wv.show();
+            }
+            None => {
+                let _ = wv.hide();
+            }
+        }
+    }
+}
+
+/// A tab webview was just created: show/hide according to what the UI
+/// asked for last (it may have asked before the webview existed).
+fn apply_desired(app: &AppHandle, ctx: &WinCtx, fallback: u32) {
+    let d = app.state::<ViewportState>().0.lock().unwrap().get(&ctx.window).and_then(|w| w.desired.clone());
+    match d {
+        Some(Desired::Panes(p)) => apply_panes(app, ctx, &p),
+        Some(Desired::Only(keep)) => show_only(app, ctx, keep),
+        None => show_only(app, ctx, Some(fallback)),
+    }
+}
+
+/// Load `u` in a normal-window tab, creating its webview if needed.
+/// Runs on a tokio worker (async command), never on the main thread.
+async fn open_in_tab(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
+    let _one = create_lock(app).await;
+    match app.get_webview(&ctx.tab_label(id)) {
+        Some(wv) => wv.navigate(u).map_err(|e| e.to_string()),
+        None => {
+            create_tab_webview(app, ctx, id, u)?;
+            apply_desired(app, ctx, id);
+            Ok(())
+        }
+    }
+}
+
+// Commands that create webviews MUST be async: Tauri runs sync commands on the
+// main thread inside a WebView2 callback, and creating a WebView2 controller
+// there deadlocks the whole app (wry#583) — the "everything hangs" bug.
 #[tauri::command]
-fn tab_create(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
+async fn tab_create(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
     if url.is_empty() || url == "popbro://newtab" {
         return Ok(()); // start page is rendered by the UI itself
     }
     let u = parse_web_url(&url)?;
     if ctx.private.is_some() {
-        return private::navigate_tab(&app, &ctx, id, u);
+        return private::navigate_tab(&app, &ctx, id, u).await;
     }
-    create_tab_webview(&app, &ctx, id, u)?;
-    show_only(&app, &ctx, Some(id));
-    Ok(())
+    open_in_tab(&app, &ctx, id, u).await
 }
 
 #[tauri::command]
-fn tab_navigate(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
+async fn tab_navigate(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
     let u = parse_web_url(&url)?;
     if ctx.private.is_some() {
-        return private::navigate_tab(&app, &ctx, id, u);
+        return private::navigate_tab(&app, &ctx, id, u).await;
     }
-    match app.get_webview(&ctx.tab_label(id)) {
-        Some(wv) => wv.navigate(u).map_err(|e| e.to_string())?,
-        None => {
-            create_tab_webview(&app, &ctx, id, u)?;
-        }
-    }
-    show_only(&app, &ctx, Some(id));
-    Ok(())
+    open_in_tab(&app, &ctx, id, u).await
 }
 
 fn with_tab<F: FnOnce(&Webview) -> tauri::Result<()>>(
@@ -278,13 +375,17 @@ fn tab_reload(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
 
 #[tauri::command]
 fn tab_show(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
-    show_only(&app, &ctx_of(&webview)?, Some(id));
+    let ctx = ctx_of(&webview)?;
+    set_desired(&app, &ctx.window, Desired::Only(Some(id)));
+    show_only(&app, &ctx, Some(id));
     Ok(())
 }
 
 #[tauri::command]
 fn tab_hide_all(app: AppHandle, webview: Webview) -> Result<(), String> {
-    show_only(&app, &ctx_of(&webview)?, None);
+    let ctx = ctx_of(&webview)?;
+    set_desired(&app, &ctx.window, Desired::Only(None));
+    show_only(&app, &ctx, None);
     Ok(())
 }
 
@@ -301,10 +402,8 @@ fn tab_close(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
 #[tauri::command]
 fn set_viewport(app: AppHandle, webview: Webview, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
-    app.state::<ViewportState>().0.lock().unwrap().insert(
-        ctx.window.clone(),
-        Viewport { x, y, w: width, h: height },
-    );
+    app.state::<ViewportState>().0.lock().unwrap().entry(ctx.window.clone()).or_default().viewport =
+        Viewport { x, y, w: width, h: height };
     for (label, wv) in app.webviews() {
         if ctx.tab_id(&label).is_some() {
             let _ = wv.set_position(LogicalPosition::new(x, y));
@@ -315,7 +414,7 @@ fn set_viewport(app: AppHandle, webview: Webview, x: f64, y: f64, width: f64, he
 }
 
 /// One tab webview rect (logical px) of a split layout.
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, Clone)]
 struct PaneRect {
     id: u32,
     x: f64,
@@ -329,19 +428,8 @@ struct PaneRect {
 #[tauri::command]
 fn set_layout(app: AppHandle, webview: Webview, panes: Vec<PaneRect>) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
-    for (label, wv) in app.webviews() {
-        let Some(id) = ctx.tab_id(&label) else { continue };
-        match panes.iter().find(|p| p.id == id) {
-            Some(p) => {
-                let _ = wv.set_position(LogicalPosition::new(p.x, p.y));
-                let _ = wv.set_size(LogicalSize::new(p.width.max(1.0), p.height.max(1.0)));
-                let _ = wv.show();
-            }
-            None => {
-                let _ = wv.hide();
-            }
-        }
-    }
+    apply_panes(&app, &ctx, &panes);
+    set_desired(&app, &ctx.window, Desired::Panes(panes));
     Ok(())
 }
 
@@ -382,11 +470,84 @@ fn ui_devtools(webview: Webview) {
     if webview.is_devtools_open() { webview.close_devtools() } else { webview.open_devtools() }
 }
 
+fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        app_info,
+        win_minimize,
+        win_toggle_maximize,
+        win_is_maximized,
+        win_close,
+        win_start_drag,
+        ui_devtools,
+        tab_create,
+        tab_navigate,
+        tab_back,
+        tab_forward,
+        tab_reload,
+        tab_show,
+        tab_hide_all,
+        tab_close,
+        set_viewport,
+        set_layout,
+        private::private_open,
+        private::private_status,
+        private::private_set_doh,
+        private::private_set_mode,
+        private::private_set_proxy,
+        private::private_net_test,
+        private::private_tor_download,
+        private::private_tor_start,
+        private::private_tor_new_identity,
+        private::private_cookie_decide,
+        private::private_cookie_cancel,
+        private::private_https_allow,
+        private::private_https_back,
+        ext::ext_list,
+        ext::ext_pick,
+        ext::ext_install_folder,
+        ext::ext_install_crx,
+        ext::ext_install_store,
+        ext::ext_install_commit,
+        ext::ext_install_cancel,
+        ext::ext_set_enabled,
+        ext::ext_remove,
+        ai::ai_get_config,
+        ai::ai_set_config,
+        ai::ai_set_key,
+        ai::ai_clear_key,
+        ai::ai_chat,
+        ai::ai_cancel,
+        aiweb::aiweb_show,
+        aiweb::aiweb_set_bounds,
+        aiweb::aiweb_hide_all,
+        aiweb::aiweb_reload,
+        aiweb::aiweb_page_text,
+        blocker::blocker_set_enabled,
+        blocker::blocker_status,
+        scriptguard::guard_status,
+        scriptguard::guard_set_enabled,
+        scriptguard::guard_proceed,
+        scriptguard::guard_back,
+        vault::vault_status,
+        vault::vault_setup,
+        vault::vault_unlock,
+        vault::vault_lock,
+        vault::vault_change_password,
+        vault::bookmarks_list,
+        vault::bookmark_add,
+        vault::bookmark_remove,
+        vault::bookmark_is,
+        diag::open_log_folder
+    ]
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let handler = commands();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(ViewportState::default())
+        .manage(CreateLock::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
         .manage(scriptguard::GuardState::default())
@@ -394,73 +555,19 @@ pub fn run() {
         .manage(private::PrivateState::default())
         .manage(private_net::NetState::default())
         .manage(tor::TorState::default())
-        .invoke_handler(tauri::generate_handler![
-            app_info,
-            win_minimize,
-            win_toggle_maximize,
-            win_is_maximized,
-            win_close,
-            win_start_drag,
-            ui_devtools,
-            tab_create,
-            tab_navigate,
-            tab_back,
-            tab_forward,
-            tab_reload,
-            tab_show,
-            tab_hide_all,
-            tab_close,
-            set_viewport,
-            set_layout,
-            private::private_open,
-            private::private_status,
-            private::private_set_doh,
-            private::private_set_mode,
-            private::private_set_proxy,
-            private::private_net_test,
-            private::private_tor_download,
-            private::private_tor_start,
-            private::private_tor_new_identity,
-            private::private_cookie_decide,
-            private::private_cookie_cancel,
-            private::private_https_allow,
-            private::private_https_back,
-            ext::ext_list,
-            ext::ext_pick,
-            ext::ext_install_folder,
-            ext::ext_install_crx,
-            ext::ext_install_store,
-            ext::ext_install_commit,
-            ext::ext_install_cancel,
-            ext::ext_set_enabled,
-            ext::ext_remove,
-            ai::ai_get_config,
-            ai::ai_set_config,
-            ai::ai_set_key,
-            ai::ai_clear_key,
-            ai::ai_chat,
-            ai::ai_cancel,
-            aiweb::aiweb_show,
-            aiweb::aiweb_set_bounds,
-            aiweb::aiweb_hide_all,
-            aiweb::aiweb_reload,
-            aiweb::aiweb_page_text,
-            blocker::blocker_set_enabled,
-            blocker::blocker_status,
-            scriptguard::guard_status,
-            scriptguard::guard_set_enabled,
-            scriptguard::guard_proceed,
-            scriptguard::guard_back,
-            vault::vault_status,
-            vault::vault_setup,
-            vault::vault_unlock,
-            vault::vault_lock,
-            vault::vault_change_password,
-            vault::bookmarks_list,
-            vault::bookmark_add,
-            vault::bookmark_remove,
-            vault::bookmark_is
-        ])
+        .invoke_handler(move |invoke| {
+            // Sync commands run right here on the main thread; async ones are
+            // only spawned here. Slow ones are logged (diagnostics).
+            let cmd = invoke.message.command().to_string();
+            diag::main_op(&cmd);
+            let t = std::time::Instant::now();
+            let r = handler(invoke);
+            let ms = t.elapsed().as_millis();
+            if ms > diag::SLOW_MS {
+                diag::log(format!("command {cmd} blocked the main thread for {ms} ms"));
+            }
+            r
+        })
         .on_window_event(|window, event| match event {
             // Encrypt the profile before the main window goes away.
             WindowEvent::CloseRequested { api, .. } => {
@@ -473,6 +580,14 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
+            diag::init(app.handle());
+            diag::log(format!(
+                "PopBro {} start; data root {}; WebView2 {}",
+                app.package_info().version,
+                paths::data_root(app.handle()).display(),
+                tauri::webview_version().unwrap_or_else(|e| format!("unknown ({e})"))
+            ));
+            diag::start_watchdog(app.handle());
             vault::init(app.handle());
             private::wipe_leftovers(app.handle());
             ext::init(app.handle());

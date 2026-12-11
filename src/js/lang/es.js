@@ -39,6 +39,7 @@ registerStrings('es', {
   'menu.bookmarks': 'Marcadores',
   'menu.noBookmarks': 'Aún no hay marcadores. Toca el icono de marcador en la barra de direcciones.',
   'menu.lock': 'Bloquear ahora',
+  'menu.logs': 'Abrir carpeta de registros',
   'menu.lockKbd': 'Ctrl+Mayús+L',
   'menu.changePw': 'Cambiar contraseña',
   'menu.lockFailed': 'No se pudo bloquear: {err}',

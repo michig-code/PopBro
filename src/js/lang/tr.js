@@ -39,6 +39,7 @@ registerStrings('tr', {
   'menu.bookmarks': 'Yer işaretleri',
   'menu.noBookmarks': 'Henüz yer işareti yok. Adres çubuğundaki yer işareti simgesine dokun.',
   'menu.lock': 'Şimdi kilitle',
+  'menu.logs': 'Günlük klasörünü aç',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Parolayı değiştir',
   'menu.lockFailed': 'Kilitleme başarısız: {err}',

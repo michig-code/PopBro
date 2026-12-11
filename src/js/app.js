@@ -639,6 +639,7 @@ function setupMenu() {
   });
   $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
   $('#menu-private').onclick = () => { closeMenu(); openPrivateWindow(); };
+  $('#menu-logs').onclick = () => { closeMenu(); invoke('open_log_folder'); };
   $('#menu-pw').onclick = () => togglePwForm();
   $('#pw-cancel').onclick = () => togglePwForm(false);
   $('#pw-form').addEventListener('submit', changePassword);

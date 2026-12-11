@@ -230,10 +230,25 @@ fn stage(app: &AppHandle, f: impl FnOnce(&Path) -> Result<Option<String>, String
     r
 }
 
-/// Remove pending installs left over from an earlier run.
+/// Remove pending installs left over from an earlier run; keep the active
+/// extensions folder clean (wry fails webview creation on stray files).
 pub fn init(app: &AppHandle) {
     let _ = std::fs::remove_dir_all(paths::extensions_staging_dir(app));
-    let _ = paths::extensions_dir(app); // wry's extensions_path must exist
+    let dir = paths::extensions_dir(app); // wry's extensions_path must exist
+    let Ok(rd) = std::fs::read_dir(&dir) else { return };
+    for e in rd.filter_map(Result::ok) {
+        if !e.path().is_dir() {
+            crate::diag::log(format!("extensions: removing stray file {:?}", e.file_name()));
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Is there at least one (enabled) extension folder to load?
+pub fn has_extensions(app: &AppHandle) -> bool {
+    std::fs::read_dir(paths::extensions_dir(app))
+        .map(|rd| rd.filter_map(Result::ok).any(|e| e.path().is_dir()))
+        .unwrap_or(false)
 }
 
 /* ---------- commands ---------- */

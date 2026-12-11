@@ -133,6 +133,7 @@ registerStrings('en', {
   'menu.bookmarks': 'Bookmarks',
   'menu.noBookmarks': 'No bookmarks yet. Tap the bookmark icon in the address bar.',
   'menu.lock': 'Lock now',
+  'menu.logs': 'Open log folder',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Change password',
   'menu.lockFailed': 'Locking failed: {err}',

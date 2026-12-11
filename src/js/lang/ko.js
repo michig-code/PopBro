@@ -39,6 +39,7 @@ registerStrings('ko', {
   'menu.bookmarks': '북마크',
   'menu.noBookmarks': '아직 북마크가 없습니다. 주소창의 북마크 아이콘을 눌러 보세요.',
   'menu.lock': '지금 잠그기',
+  'menu.logs': '로그 폴더 열기',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': '비밀번호 변경',
   'menu.lockFailed': '잠그지 못했습니다: {err}',

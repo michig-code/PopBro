@@ -202,7 +202,7 @@ pub fn on_window_destroyed(app: &AppHandle, label: &str) {
                 return;
             }
         }
-        eprintln!("private: could not wipe {} now; removed on next start", w.dir.display());
+        crate::diag::log(format!("private: could not wipe {} now; removed on next start", w.dir.display()));
     });
 }
 
@@ -321,12 +321,16 @@ fn emit_https_failed(app: &AppHandle, tab: &TabRef, http_url: &str) {
 
 /// Load `u` in the tab (creating its webview if needed). Newly created
 /// webviews start hidden; the UI shows the right one on "private-tab-ready".
-fn go(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
-    match app.get_webview(&ctx.tab_label(id)) {
-        Some(wv) => wv.navigate(u).map_err(|e| e.to_string())?,
-        None => {
-            let wv = crate::create_tab_webview(app, ctx, id, u)?;
-            let _ = wv.hide();
+/// Async only: webview creation must never happen on the main thread.
+async fn go(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
+    {
+        let _one = crate::create_lock(app).await;
+        match app.get_webview(&ctx.tab_label(id)) {
+            Some(wv) => wv.navigate(u).map_err(|e| e.to_string())?,
+            None => {
+                let wv = crate::create_tab_webview(app, ctx, id, u)?;
+                let _ = wv.hide();
+            }
         }
     }
     emit_ui(app, &ctx.ui, "private-tab-ready", serde_json::json!({ "id": id }));
@@ -334,11 +338,12 @@ fn go(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
 }
 
 /// tab_create / tab_navigate / guard_proceed of a private window.
-pub fn navigate_tab(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
+pub async fn navigate_tab(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(), String> {
     let n = ctx.private.ok_or("not private")?;
     let tab = ctx.tab(id);
-    match gate(app, n, id, &u) {
-        Gate::Go(u) => go(app, ctx, id, u),
+    let g = gate(app, n, id, &u);
+    match g {
+        Gate::Go(u) => go(app, ctx, id, u).await,
         Gate::Ask { url, site } => {
             emit_ask(app, &tab, &url, &site);
             Ok(())
@@ -357,6 +362,7 @@ pub fn navigate_tab(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<()
 /// on_navigation of a private tab (main thread, inside NavigationStarting).
 /// false = cancel (we re-navigate ourselves or wait for the user).
 pub fn on_navigation(app: &AppHandle, tab: &TabRef, url: &Url) -> bool {
+    // Never create webviews or wait for anything here (main thread).
     let Some(n) = tab.private else { return true };
     match gate(app, n, tab.id, url) {
         Gate::Go(u) if u == *url => true,
@@ -430,8 +436,8 @@ fn spawn_import_then_go(app: &AppHandle, ctx: WinCtx, id: u32, url: String) {
         let res = import_cookies(&app, &ctx, id, &url).await;
         emit_import_result(&app, &ctx, id, &res);
         if let Ok(u) = Url::parse(&url) {
-            if let Err(e) = go(&app, &ctx, id, u) {
-                eprintln!("private: navigation failed: {e}");
+            if let Err(e) = go(&app, &ctx, id, u).await {
+                crate::diag::log(format!("private: navigation failed: {e}"));
             }
         }
     });
@@ -451,9 +457,12 @@ async fn import_cookies(app: &AppHandle, ctx: &WinCtx, id: u32, url: &str) -> Re
     vault::require_unlocked(app)?;
     let site = pr::site_of(url).ok_or("no site")?;
     let label = ctx.tab_label(id);
-    if app.get_webview(&label).is_none() {
-        let wv = crate::create_tab_webview(app, ctx, id, Url::parse("about:blank").unwrap())?;
-        let _ = wv.hide();
+    {
+        let _one = crate::create_lock(app).await;
+        if app.get_webview(&label).is_none() {
+            let wv = crate::create_tab_webview(app, ctx, id, Url::parse("about:blank").unwrap())?;
+            let _ = wv.hide();
+        }
     }
     #[cfg(windows)]
     {
@@ -503,13 +512,13 @@ pub async fn private_cookie_decide(
             Err(e) => out.error = Some(e),
         }
     }
-    go(&app, &ctx, id, Url::parse(&url).map_err(|e| e.to_string())?)?;
+    go(&app, &ctx, id, Url::parse(&url).map_err(|e| e.to_string())?).await?;
     Ok(out)
 }
 
 /// Popup dismissed: drop the held navigation; report where the tab is.
 #[tauri::command]
-pub fn private_cookie_cancel(app: AppHandle, webview: Webview, id: u32) -> Result<Option<String>, String> {
+pub async fn private_cookie_cancel(app: AppHandle, webview: Webview, id: u32) -> Result<Option<String>, String> {
     let ctx = private_ctx(&webview)?;
     if let Some(w) = state(&app).wins.lock().unwrap().get_mut(&ctx.private.unwrap()) {
         w.pending.remove(&id);
@@ -527,7 +536,7 @@ fn current_url(app: &AppHandle, ctx: &WinCtx, id: u32) -> Option<String> {
 
 /// "Unverschlüsselt öffnen": allow plain http for this host in this window.
 #[tauri::command]
-pub fn private_https_allow(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+pub async fn private_https_allow(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
     let ctx = private_ctx(&webview)?;
     let url = {
         let mut g = state(&app).wins.lock().unwrap();
@@ -536,13 +545,13 @@ pub fn private_https_allow(app: AppHandle, webview: Webview, id: u32) -> Result<
         w.allow_http.insert(host_of(&url).unwrap_or_default());
         url
     };
-    navigate_tab(&app, &ctx, id, Url::parse(&url).map_err(|e| e.to_string())?)
+    navigate_tab(&app, &ctx, id, Url::parse(&url).map_err(|e| e.to_string())?).await
 }
 
 /// "Zurück": forget the failed upgrade; returns the tab's last real page
 /// (None -> the UI shows its start page).
 #[tauri::command]
-pub fn private_https_back(app: AppHandle, webview: Webview, id: u32) -> Result<Option<String>, String> {
+pub async fn private_https_back(app: AppHandle, webview: Webview, id: u32) -> Result<Option<String>, String> {
     let ctx = private_ctx(&webview)?;
     let failed = {
         let mut g = state(&app).wins.lock().unwrap();
@@ -586,7 +595,7 @@ pub struct PrivateStatus {
 }
 
 #[tauri::command]
-pub fn private_status(app: AppHandle, webview: Webview) -> Result<PrivateStatus, String> {
+pub async fn private_status(app: AppHandle, webview: Webview) -> Result<PrivateStatus, String> {
     let ctx = private_ctx(&webview)?;
     let net = network(&app);
     let p = net.provider();
@@ -620,7 +629,7 @@ fn save_network(app: &AppHandle, net: PrivateNetwork) -> Result<(), String> {
 
 /// Choose the DoH provider (takes effect immediately for all private windows).
 #[tauri::command]
-pub fn private_set_doh(app: AppHandle, webview: Webview, provider: String) -> Result<(), String> {
+pub async fn private_set_doh(app: AppHandle, webview: Webview, provider: String) -> Result<(), String> {
     private_ctx(&webview)?;
     pr::DohProvider::from_code(&provider).ok_or("unknown provider")?;
     let mut net = network(&app);
@@ -678,7 +687,7 @@ fn proxy_from_input(app: &AppHandle, i: ProxyInput) -> Result<crate::private_net
 
 /// Save the own proxy (credentials go into the encrypted store) and use it.
 #[tauri::command]
-pub fn private_set_proxy(app: AppHandle, webview: Webview, proxy: ProxyInput) -> Result<(), String> {
+pub async fn private_set_proxy(app: AppHandle, webview: Webview, proxy: ProxyInput) -> Result<(), String> {
     private_ctx(&webview)?;
     vault::require_unlocked(&app)?;
     let c = proxy_from_input(&app, proxy)?;
