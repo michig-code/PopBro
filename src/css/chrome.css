@@ -61,6 +61,12 @@
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 0 10px var(--accent-glow);
 }
+.brand-logo {
+  width: 18px;
+  height: 18px;
+  display: block;
+  filter: drop-shadow(0 0 6px var(--accent-glow));
+}
 .topbar-right { padding-right: 4px; }
 /* Window buttons: their own glass bubble, top right */
 .win-bubble {

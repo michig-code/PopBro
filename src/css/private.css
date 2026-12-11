@@ -63,6 +63,7 @@ html.private[data-theme] {
   --priv-grad: linear-gradient(135deg, #8b6cff, #d65fb0);
   color-scheme: dark;
 }
+html.private .brand-logo { filter: drop-shadow(0 0 8px rgba(200, 110, 255, 0.8)); }
 html.private .brand-dot { background: var(--priv-grad); box-shadow: 0 0 12px rgba(200, 110, 255, 0.7); }
 html.private .viewport {
   background:
