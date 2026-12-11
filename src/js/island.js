@@ -74,8 +74,9 @@ $ia.querySelector('.ia-action').addEventListener('click', (e) => {
   islandActivityEnd();
   if (run) run();
 });
-// hovering the island while a notice shows keeps it, leaving lets it fade
-$island.addEventListener('mouseenter', () => { if ($island.classList.contains('activity')) islandActivityEnd(); });
+// hovering a notice keeps it open; leaving lets it fade shortly after
+$island.addEventListener('mouseenter', () => { if ($island.classList.contains('activity')) clearTimeout(iaTimer); });
+$island.addEventListener('mouseleave', () => { if ($island.classList.contains('activity')) iaTimer = setTimeout(islandActivityEnd, 1500); });
 
 /* ---------- Loading bar + media (called on every renderTabs via syncIsland) ---------- */
 function syncIsland() {

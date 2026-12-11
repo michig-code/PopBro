@@ -116,8 +116,12 @@
   transition: opacity 0.2s, transform 0.3s;
   pointer-events: none;
 }
-.dynamic-island.activity:not(:hover):not(:focus-visible) { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
-.dynamic-island.activity:not(:hover):not(:focus-visible) .island-activity { opacity: 1; transform: none; transition-delay: 0.1s; pointer-events: auto; }
+/* a notice wins over hover: the island stays small so its button can be reached */
+.dynamic-island.activity,
+.dynamic-island.activity:hover,
+.dynamic-island.activity:focus-visible { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
+.dynamic-island.activity .island-activity { opacity: 1; transform: none; transition-delay: 0.1s; pointer-events: auto; }
+.dynamic-island.activity .island-expanded { opacity: 0 !important; pointer-events: none !important; }
 .dynamic-island.activity .island-compact { opacity: 0.55; }
 .ia-icon {
   display: grid;
