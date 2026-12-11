@@ -21,13 +21,14 @@ zeroize = "1"
 base64 = "0.22"
 tar = "0.4"
 rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "http2", "gzip", "brotli", "deflate"] }
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["sync", "time", "net", "io-util"] }
 sha2 = "0.11"
 zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 tauri-plugin-dialog = "2"
 flate2 = "1"
+memchr = "2"
 pgp = { version = "0.22", default-features = false }
 
 [target.'cfg(windows)'.dependencies]

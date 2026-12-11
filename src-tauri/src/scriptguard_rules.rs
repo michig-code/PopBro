@@ -95,6 +95,14 @@ fn compact(src: &str) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
+/// Byte offsets of all non-overlapping occurrences of `pat` (SIMD search via
+/// memchr; `str::match_indices` uses the much slower Two-Way searcher, which
+/// made scanning big bundles cost ~40 ms/MB). Patterns are ASCII, so every
+/// offset is a char boundary.
+fn find_iter<'a>(c: &'a str, pat: &'a str) -> impl Iterator<Item = usize> + 'a {
+    memchr::memmem::find_iter(c.as_bytes(), pat.as_bytes())
+}
+
 fn has(c: &str, pats: &[&str]) -> bool {
     pats.iter().any(|p| c.contains(p))
 }
@@ -104,13 +112,13 @@ fn count_any(c: &str, pats: &[&str]) -> usize {
 }
 
 fn find_bytes(hay: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty() && hay.windows(needle.len()).any(|w| w == needle)
+    !needle.is_empty() && memchr::memmem::find(hay, needle).is_some()
 }
 
 /// Some occurrence of `a` is followed by any of `bs` within `win` bytes.
 fn near(c: &str, a: &str, bs: &[&str], win: usize) -> bool {
     let bytes = c.as_bytes();
-    for (n, (i, _)) in c.match_indices(a).enumerate() {
+    for (n, i) in find_iter(c, a).enumerate() {
         if n > 4000 {
             break;
         }
@@ -174,7 +182,7 @@ const TRUSTED_RECEIVERS: &[&str] = &[
 fn foreign_hosts(c: &str, own: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for scheme in ["https://", "http://", "wss://", "ws://"] {
-        for (n, (i, _)) in c.match_indices(scheme).enumerate() {
+        for (n, i) in find_iter(c, scheme).enumerate() {
             if n > 2000 {
                 break;
             }
@@ -225,7 +233,7 @@ fn longest_bare_base64(src: &str) -> usize {
 
 /// `fromCharCode(` followed by a long list of numeric arguments.
 fn long_charcode_chain(c: &str) -> bool {
-    for (i, _) in c.match_indices("fromcharcode(").take(2000) {
+    for i in find_iter(c, "fromcharcode(").take(2000) {
         let rest = &c[i + 13..];
         let args = rest.split(')').next().unwrap_or("");
         let nums = args.split(',').filter(|a| !a.is_empty() && a.bytes().all(|x| x.is_ascii_digit())).count();
@@ -240,7 +248,7 @@ fn hex_escape_density(c: &str) -> f64 {
     if c.len() < 400 {
         return 0.0;
     }
-    (c.matches("\\x").count() * 4) as f64 / c.len() as f64
+    (find_iter(c, "\\x").count() * 4) as f64 / c.len() as f64
 }
 
 /// Literal Ethereum / bech32 Bitcoin addresses or address-matching regexes.
@@ -249,7 +257,7 @@ fn crypto_address_markers(c: &str) -> bool {
         return true;
     }
     let b = c.as_bytes();
-    for (i, _) in c.match_indices("0x").take(5000) {
+    for i in find_iter(c, "0x").take(5000) {
         let tail = &b[i + 2..];
         if tail.len() >= 40 && tail[..40].iter().all(|x| x.is_ascii_hexdigit()) && tail.get(40).is_none_or(|x| !x.is_ascii_hexdigit()) {
             return true;
@@ -272,8 +280,8 @@ fn appends_key(win: &str) -> bool {
             rest.strip_prefix(k).is_some_and(|t| !t.starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_'))
         })
     };
-    win.match_indices("+=").any(|(i, _)| ident_then_key(&win[i + 2..]))
-        || win.match_indices(".push(").any(|(i, _)| ident_then_key(&win[i + 6..]))
+    find_iter(win, "+=").any(|i| ident_then_key(&win[i + 2..]))
+        || find_iter(win, ".push(").any(|i| ident_then_key(&win[i + 6..]))
 }
 
 /* ------------------------------------------------------------ scanner */
@@ -326,7 +334,7 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
     if hex_escape_density(&c) > 0.25 {
         a.add(Category::Obfuscation, "hex_escapes", 20);
     }
-    if c.matches("_0x").count() > 60 && dyn_exec {
+    if dyn_exec && find_iter(&c, "_0x").nth(60).is_some() {
         a.add(Category::Obfuscation, "obfuscator_ids", 15);
     }
 
@@ -349,7 +357,7 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
     // Card fields whose input value is read right there (`[name="cc_number"]').value`).
     let card_fields = ["cc_number", "ccnumber", "cardnumber", "card_number", "card-number", "cc-number", "cc_cid", "cvv", "cvc", "cc_exp", "exp_month", "expirydate", "expiry_date", "cardholder", "cc-exp", "card[number]", "billing[cc"]
         .iter()
-        .filter(|k| near(&c, &format!("{k}\""), &[".value"], 12) || near(&c, &format!("{k}'"), &[".value"], 12))
+        .filter(|k| c.contains(*k) && (near(&c, &format!("{k}\""), &[".value"], 12) || near(&c, &format!("{k}'"), &[".value"], 12)))
         .count();
     // First-party checkouts posting to their own backend are normal, so card
     // fields only count with a foreign receiver or obfuscated code.
@@ -379,7 +387,7 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
         "window.addeventlistener(\"keypress\"", "window.addeventlistener('keypress'",
         "document.onkeypress=", "document.onkeydown=", "document.onkeyup=",
     ];
-    let key_accum = key_listener.iter().any(|l| c.match_indices(l).take(200).any(|(i, _)| {
+    let key_accum = key_listener.iter().any(|l| find_iter(&c, l).take(200).any(|i| {
         let end = (i + l.len() + 160).min(c.len());
         let win = c.get(i..end).unwrap_or("");
         appends_key(win)
@@ -438,7 +446,7 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
         let to_ip = ["location=\"", "location='", "location.href=\"", "location.href='", "location.replace(\"", "location.replace('", "location.assign(\""]
             .iter()
             .any(|p| {
-                c.match_indices(p).take(500).any(|(i, _)| {
+                find_iter(&c, p).take(500).any(|i| {
                     let rest = &c[i + p.len()..];
                     let Some(rest) = rest.strip_prefix("http://").or_else(|| rest.strip_prefix("https://")) else { return false };
                     let end = rest.find(['/', '"', '\'', ':', '?']).unwrap_or(rest.len());

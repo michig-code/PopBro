@@ -230,6 +230,10 @@ mod win {
             let core = w.controller().CoreWebView2()?;
             let env = core.cast::<ICoreWebView2_2>()?.Environment()?;
             core.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+            // Script guard post-load scans (WebResourceResponseReceived).
+            if let Err(e) = crate::scriptguard::win::hook_responses(app, tab, &core) {
+                crate::diag::log(format!("script guard: response hook failed for {}: {e}", tab.label));
+            }
 
             let app = app.clone();
             let tab = tab.clone();
