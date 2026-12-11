@@ -40,6 +40,8 @@ registerStrings('ar', {
   'menu.noBookmarks': 'لا توجد إشارات مرجعية بعد. اضغط على رمز الإشارة في شريط العنوان.',
   'menu.lock': 'اقفل الآن',
   'menu.logs': 'افتح مجلد السجل',
+  'menu.fullscreen': 'ملء الشاشة',
+  'fs.hint': 'اضغط F11 أو Esc للخروج',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'تغيير كلمة المرور',
   'menu.lockFailed': 'تعذّر القفل: {err}',

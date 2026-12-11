@@ -40,6 +40,8 @@ registerStrings('tr', {
   'menu.noBookmarks': 'Henüz yer işareti yok. Adres çubuğundaki yer işareti simgesine dokun.',
   'menu.lock': 'Şimdi kilitle',
   'menu.logs': 'Günlük klasörünü aç',
+  'menu.fullscreen': 'Tam ekran',
+  'fs.hint': 'Çıkmak için F11 veya Esc tuşuna basın',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Parolayı değiştir',
   'menu.lockFailed': 'Kilitleme başarısız: {err}',

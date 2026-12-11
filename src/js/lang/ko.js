@@ -40,6 +40,8 @@ registerStrings('ko', {
   'menu.noBookmarks': '아직 북마크가 없습니다. 주소창의 북마크 아이콘을 눌러 보세요.',
   'menu.lock': '지금 잠그기',
   'menu.logs': '로그 폴더 열기',
+  'menu.fullscreen': '전체 화면',
+  'fs.hint': '종료하려면 F11 또는 Esc를 누르세요',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': '비밀번호 변경',
   'menu.lockFailed': '잠그지 못했습니다: {err}',
