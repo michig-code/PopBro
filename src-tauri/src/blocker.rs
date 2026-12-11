@@ -186,7 +186,7 @@ mod win {
     use tauri::webview::PlatformWebview;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_2, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
     };
     use webview2_com::{take_pwstr, WebResourceRequestedEventHandler};
     use windows::core::{w, Interface, PWSTR};
@@ -219,20 +219,24 @@ mod win {
                 }
 
                 let st = app.state::<BlockerState>();
-                if !st.enabled.load(Ordering::Relaxed) {
-                    return Ok(());
-                }
-                // Top-level / frame documents are navigations, not trackers.
                 let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
                 let _ = args.ResourceContext(&mut ctx);
+                // Top-level / frame documents are navigations, not trackers.
                 if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
                     return Ok(());
                 }
                 let page = read(|p| sender.Source(p));
-                if let Some(host) = st.rules.should_block(&page, &uri) {
-                    let resp = env.CreateWebResourceResponse(None, 403, w!("Blocked"), w!(""))?;
-                    args.SetResponse(&resp)?;
-                    record(&app, id, host);
+                if st.enabled.load(Ordering::Relaxed) {
+                    if let Some(host) = st.rules.should_block(&page, &uri) {
+                        let resp = env.CreateWebResourceResponse(None, 403, w!("Blocked"), w!(""))?;
+                        args.SetResponse(&resp)?;
+                        record(&app, id, host);
+                        return Ok(());
+                    }
+                }
+                // Scripts that are not trackers go through the script guard.
+                if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT {
+                    crate::scriptguard::win::intercept(&app, id, &env, &args, &req, &uri, &page)?;
                 }
                 Ok(())
             }));

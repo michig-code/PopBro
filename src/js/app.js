@@ -115,7 +115,8 @@ function syncChrome() {
 
 function showActiveNative() {
   const t = getTab(activeId);
-  if (!t || !t.url || pickerOpen) invoke('tab_hide_all');
+  const held = typeof guardHoldsTab === 'function' && guardHoldsTab(activeId); // script-guard interstitial
+  if (!t || !t.url || pickerOpen || held) invoke('tab_hide_all');
   else invoke('tab_show', { id: t.id });
 }
 

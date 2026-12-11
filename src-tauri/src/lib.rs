@@ -3,6 +3,8 @@ mod ai_stream;
 mod blocker;
 mod blocker_rules;
 mod paths;
+mod scriptguard;
+mod scriptguard_rules;
 mod vault;
 mod vault_crypto;
 
@@ -91,6 +93,7 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             if loading {
                 blocker::reset_tab(&a_load, id);
+                scriptguard::reset_tab(&a_load, id);
             }
             emit_ui(
                 &a_load,
@@ -104,6 +107,10 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
             );
         })
         .on_navigation(move |u| {
+            // Script guard: risky URLs are stopped before the page loads.
+            if !scriptguard::check_navigation(&a_nav, id, u) {
+                return false;
+            }
             // Keep the address bar in sync for in-page / SPA navigations too.
             emit_ui(
                 &a_nav,
@@ -215,6 +222,7 @@ fn tab_hide_all(app: AppHandle) {
 #[tauri::command]
 fn tab_close(app: AppHandle, id: u32) -> Result<(), String> {
     blocker::forget_tab(&app, id);
+    scriptguard::forget_tab(&app, id);
     with_tab(&app, id, |wv| wv.close())
 }
 
@@ -240,6 +248,7 @@ pub fn run() {
         .manage(ViewportState::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
+        .manage(scriptguard::GuardState::default())
         .manage(ai::AiState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -260,6 +269,10 @@ pub fn run() {
             ai::ai_cancel,
             blocker::blocker_set_enabled,
             blocker::blocker_status,
+            scriptguard::guard_status,
+            scriptguard::guard_set_enabled,
+            scriptguard::guard_proceed,
+            scriptguard::guard_back,
             vault::vault_status,
             vault::vault_setup,
             vault::vault_unlock,

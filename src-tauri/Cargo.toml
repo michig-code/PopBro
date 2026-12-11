@@ -24,7 +24,8 @@ rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["sync", "time"] }
+sha2 = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com"] }
