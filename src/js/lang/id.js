@@ -539,3 +539,21 @@ registerStrings("id", {
   "set.aboutSub": "Peramban privat bergaya Pop!_OS: semua data terenkripsi.",
   "set.open": "Buka",
 });
+
+// Settings page + data import
+registerStrings("id", {
+  "set.sec.bookmarks": "Bookmark",
+  "set.secSub.bookmarks": "Bintang ☆ di bilah alamat menyimpan halaman yang sedang dibuka. Kelola semuanya di sini.",
+  "set.bmFind": "Cari bookmark",
+  "set.bmTitle": "Nama",
+  "set.bmEmpty": "Belum ada bookmark. Klik bintang di bilah alamat atau impor dari browser lain.",
+  "set.bmHint": "Bookmark juga ada di menu ☰. Disimpan terenkripsi di brankas.",
+  "set.bmAll": "Kelola semua bookmark",
+  "set.impChoose": "Pilih apa yang ingin diambil dari setiap browser.",
+  "set.impChooseBtn": "Pilih",
+  "set.impNothing": "Pilih minimal satu jenis data",
+  "set.imp.cookies": "Cookie (login)",
+  "set.imp.viaCsv": "melalui CSV",
+  "set.res.cookies": "{n} cookie",
+  "set.res.cookiesSkipped": "{n} cookie tidak dapat diambil (enkripsi Chrome yang lebih baru atau tidak valid).",
+});

@@ -539,3 +539,21 @@ registerStrings("nl", {
   "set.aboutSub": "Privébrowser in Pop!_OS-stijl: alle gegevens versleuteld.",
   "set.open": "Openen",
 });
+
+// Settings page + data import
+registerStrings("nl", {
+  "set.sec.bookmarks": "Bladwijzers",
+  "set.secSub.bookmarks": "De ster ☆ in de adresbalk slaat de geopende pagina op. Beheer ze allemaal hier.",
+  "set.bmFind": "Bladwijzers doorzoeken",
+  "set.bmTitle": "Naam",
+  "set.bmEmpty": "Nog geen bladwijzers. Klik op de ster in de adresbalk of importeer ze uit een andere browser.",
+  "set.bmHint": "Bladwijzers vind je ook in het ☰-menu. Ze worden versleuteld opgeslagen in de kluis.",
+  "set.bmAll": "Alle bladwijzers beheren",
+  "set.impChoose": "Kies per browser wat je wilt overnemen.",
+  "set.impChooseBtn": "Kiezen",
+  "set.impNothing": "Selecteer ten minste één gegevenstype",
+  "set.imp.cookies": "Cookies (inloggegevens)",
+  "set.imp.viaCsv": "via CSV",
+  "set.res.cookies": "{n} cookies",
+  "set.res.cookiesSkipped": "{n} cookies konden niet worden overgenomen (nieuwere Chrome-versleuteling of ongeldig).",
+});

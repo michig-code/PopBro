@@ -112,6 +112,7 @@ const SET_SECTIONS = [
   { id: 'perms', icon: 'lock' },
   { id: 'downloads', icon: 'folder' },
   { id: 'look', icon: 'palette' },
+  { id: 'bookmarks', icon: 'bookmark' },
   { id: 'history', icon: 'tabs' },
   { id: 'passwords', icon: 'key' },
   { id: 'import', icon: 'vault' },
@@ -255,6 +256,17 @@ function sectionHtml(id) {
       </div><div class="set-card">
         ${row('menu.language', '', `<select class="set-select" id="set-lang">${POPBRO_LANGS.map((l) => `<option value="${l.code}" ${l.code === currentLang() ? 'selected' : ''}>${sEsc(l.name)}</option>`).join('')}</select>`)}
       </div>`;
+    case 'bookmarks':
+      return head(id) + `<div class="set-toolbar">
+        <label class="set-find wide"><span data-icon="search"></span><input id="bm-q" type="text" spellcheck="false" data-i18n-placeholder="set.bmFind"/></label>
+        <button class="set-btn" id="bm-add"><span data-icon="plus"></span><span data-i18n="set.pwAdd"></span></button>
+      </div>
+      <form class="set-card set-pwform bm" id="bm-addform" hidden autocomplete="off">
+        <input class="set-input" id="ba-title" type="text" spellcheck="false" data-i18n-placeholder="set.bmTitle"/>
+        <input class="set-input" id="ba-url" type="text" spellcheck="false" placeholder="https://…"/>
+        <button class="set-btn" type="submit" data-i18n="set.pwSave"></button>
+      </form>
+      <div class="set-list" id="bm-list"></div><p class="set-hint" data-i18n="set.bmHint"></p>`;
     case 'history':
       return head(id) + `<div class="set-toolbar">
         <label class="set-find wide"><span data-icon="search"></span><input id="hist-q" type="text" spellcheck="false" data-i18n-placeholder="set.histFind"/></label>
@@ -275,11 +287,7 @@ function sectionHtml(id) {
     case 'import':
       return head(id) + `<div class="set-card">
         <div class="set-card-title"><span data-icon="globe"></span><b data-i18n="set.impFound"></b></div>
-        <div class="set-checks">
-          <label><input type="checkbox" id="imp-bm" checked/><span data-i18n="set.imp.bookmarks"></span></label>
-          <label><input type="checkbox" id="imp-hist" checked/><span data-i18n="set.imp.history"></span></label>
-          <label><input type="checkbox" id="imp-pw" checked/><span data-i18n="set.imp.passwords"></span></label>
-        </div>
+        <p class="set-hint flush" data-i18n="set.impChoose"></p>
         <div class="imp-sources" id="imp-sources"><div class="set-empty" data-i18n="set.impSearching"></div></div>
       </div><div class="set-card">
         <div class="set-card-title"><span data-icon="doc"></span><b data-i18n="set.impFile"></b></div>
@@ -395,6 +403,45 @@ const SECTION_LOADERS = {
     main.querySelector('#dl-open').onclick = () => invoke('download_show');
   },
 
+  async bookmarks(main) {
+    const list = main.querySelector('#bm-list');
+    const q = main.querySelector('#bm-q');
+    const form = main.querySelector('#bm-addform');
+    const load = async () => {
+      let items = [];
+      try { items = await call('bookmarks_list'); } catch (err) { list.innerHTML = `<div class="set-empty">${sEsc(localizeError(err))}</div>`; return; }
+      const f = q.value.trim().toLowerCase();
+      items = items.filter((b) => !f || (b.title + ' ' + b.url).toLowerCase().includes(f)).reverse();
+      list.innerHTML = items.length ? '' : `<div class="set-empty">${sEsc(tr(f ? 'set.noMatch' : 'set.bmEmpty'))}</div>`;
+      items.forEach((b) => {
+        const el = document.createElement('div');
+        el.className = 'set-item';
+        el.innerHTML = `<img alt="" src="${sEsc(favicon(b.url))}"/><a class="si-main"><b></b><small></small></a>
+          <button class="set-icon" data-i18n-title="set.remove"><span data-icon="trash"></span></button>`;
+        el.querySelector('b').textContent = b.title || b.url;
+        el.querySelector('small').textContent = b.url;
+        el.querySelector('img').onerror = function () { this.style.visibility = 'hidden'; };
+        el.querySelector('.si-main').onclick = () => newTab(b.url);
+        el.querySelector('.set-icon').onclick = async () => { await call('bookmark_remove', { url: b.url }).catch(() => {}); el.remove(); syncBookmarkStar(); };
+        list.append(el);
+      });
+      hydrateIcons(list);
+      applyI18n(list);
+    };
+    q.addEventListener('input', load);
+    main.querySelector('#bm-add').onclick = () => { form.hidden = !form.hidden; if (!form.hidden) form.querySelector('input').focus(); };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      let url = form.querySelector('#ba-url').value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+      try {
+        await call('bookmark_add', { title: form.querySelector('#ba-title').value, url });
+        form.reset(); form.hidden = true; setToast(tr('set.saved')); load(); syncBookmarkStar();
+      } catch (err) { setToast(localizeError(err), true); }
+    };
+    load();
+  },
+
   async history(main) {
     const list = main.querySelector('#hist-list');
     const more = main.querySelector('#hist-more');
@@ -503,27 +550,42 @@ const SECTION_LOADERS = {
     try { sources = await call('import_detect'); } catch (err) { box.innerHTML = `<div class="set-empty">${sEsc(localizeError(err))}</div>`; return; }
     if (!sources.length) { box.innerHTML = `<div class="set-empty">${sEsc(tr('set.impNone'))}</div>`; }
     else box.innerHTML = '';
+    const KINDS = [
+      ['bookmarks', 'set.imp.bookmarks', 'bookmark'],
+      ['history', 'set.imp.history', 'tabs'],
+      ['passwords', 'set.imp.passwords', 'key'],
+      ['cookies', 'set.imp.cookies', 'cookie'],
+    ];
     sources.forEach((s) => {
       const el = document.createElement('div');
       el.className = 'imp-source';
-      el.innerHTML = `<span class="imp-logo" data-b="${sEsc(s.browser)}">${sEsc(s.name.replace(/^(Google|Microsoft) /, '')[0] || '?')}</span>
+      el.innerHTML = `<div class="imp-row"><span class="imp-logo" data-b="${sEsc(s.browser)}">${sEsc(s.name.replace(/^(Google|Microsoft|Mozilla) /, '')[0] || '?')}</span>
         <div class="imp-text"><b></b><small></small></div>
-        <button class="set-btn"><span class="btn-text" data-i18n="set.impGo"></span><span class="spinner"></span></button>`;
+        <button class="set-btn ghost imp-open"><span data-i18n="set.impChooseBtn"></span><span class="lang-chev" data-icon="forward"></span></button></div>
+        <div class="imp-pick" hidden>
+          <div class="imp-chips">${KINDS.filter(([k]) => s[k]).map(([k, label, icon]) => `<button class="imp-chip on" data-k="${k}"><span data-icon="${icon}"></span><span data-i18n="${label}"></span>${k === 'passwords' && !s.passwords_direct ? '<small data-i18n="set.imp.viaCsv"></small>' : ''}</button>`).join('')}</div>
+          <button class="set-btn imp-go"><span class="btn-text" data-i18n="set.impGo"></span><span class="spinner"></span></button>
+        </div>`;
       el.querySelector('b').textContent = s.name;
-      const has = [s.bookmarks && tr('set.imp.bookmarks'), s.history && tr('set.imp.history'), s.passwords && (s.passwords_direct ? tr('set.imp.passwords') : tr('set.imp.passwordsCsv'))].filter(Boolean).join(' · ');
-      el.querySelector('small').textContent = `${s.profile_name} — ${has}`;
-      const btn = el.querySelector('button');
+      el.querySelector('small').textContent = s.profile_name;
+      const pick = el.querySelector('.imp-pick');
+      el.querySelector('.imp-open').onclick = () => { pick.hidden = !pick.hidden; el.classList.toggle('open', !pick.hidden); };
+      pick.querySelectorAll('.imp-chip').forEach((c) => { c.onclick = () => c.classList.toggle('on'); });
+      const btn = el.querySelector('.imp-go');
       btn.onclick = async () => {
         if (btn.disabled) return;
+        const want = (k) => !!pick.querySelector(`.imp-chip.on[data-k="${k}"]`);
+        if (!KINDS.some(([k]) => want(k))) { setToast(tr('set.impNothing'), true); return; }
         btn.disabled = true; btn.classList.add('busy');
         try {
-          const r = await call('import_run', { browser: s.browser, path: s.path, bookmarks: main.querySelector('#imp-bm').checked, history: main.querySelector('#imp-hist').checked, passwords: main.querySelector('#imp-pw').checked });
-          showImportResult(main, s.name, r, s);
+          const r = await call('import_run', { browser: s.browser, path: s.path, bookmarks: want('bookmarks'), history: want('history'), passwords: want('passwords'), cookies: want('cookies') });
+          showImportResult(main, `${s.name} (${s.profile_name})`, r, s);
         } catch (err) { showImportResult(main, s.name, { errors: [localizeError(err)] }, s); }
         btn.disabled = false; btn.classList.remove('busy');
       };
       box.append(el);
     });
+    hydrateIcons(box);
     applyI18n(box);
     main.querySelector('#imp-csv').onclick = async () => {
       const path = await call('import_pick_file', { kind: 'csv' }).catch(() => null);
@@ -552,7 +614,9 @@ function showImportResult(main, name, r, src) {
     tr('set.res.history', { n: n('history') }),
     tr('set.res.passwords', { n: n('passwords') }),
   ];
+  if (n('cookies') || n('cookies_skipped')) parts.push(tr('set.res.cookies', { n: n('cookies') }));
   let html = `<div class="set-card-title"><span data-icon="check"></span><b>${sEsc(tr('set.resTitle', { name }))}</b></div><p>${sEsc(parts.join(' · '))}</p>`;
+  if (n('cookies_skipped')) html += `<p class="warn">${sEsc(tr('set.res.cookiesSkipped', { n: n('cookies_skipped') }))}</p>`;
   if (n('passwords_skipped')) html += `<p class="warn">${sEsc(tr('set.res.skipped', { n: n('passwords_skipped') }))}</p>`;
   (r.errors || []).forEach((e) => { html += `<p class="warn">${sEsc(e)}</p>`; });
   if (src && (n('passwords_skipped') || (src.passwords && !src.passwords_direct))) html += `<p class="set-hint">${sEsc(tr('set.res.csvHow'))}</p>`;

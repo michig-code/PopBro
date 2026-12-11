@@ -539,3 +539,21 @@ registerStrings("zh", {
   "set.aboutSub": "Pop!_OS 风格的隐私浏览器：所有数据均已加密。",
   "set.open": "打开",
 });
+
+// Settings page + data import
+registerStrings("zh", {
+  "set.sec.bookmarks": "书签",
+  "set.secSub.bookmarks": "地址栏中的星形 ☆ 可保存当前打开的页面。在此统一管理所有书签。",
+  "set.bmFind": "搜索书签",
+  "set.bmTitle": "名称",
+  "set.bmEmpty": "暂无书签。点击地址栏中的星形，或从其他浏览器导入。",
+  "set.bmHint": "书签也可在 ☰ 菜单中找到。书签以加密方式存储在保险库中。",
+  "set.bmAll": "管理所有书签",
+  "set.impChoose": "选择要从每个浏览器导入的内容。",
+  "set.impChooseBtn": "选择",
+  "set.impNothing": "请至少选择一种数据类型",
+  "set.imp.cookies": "Cookie（登录信息）",
+  "set.imp.viaCsv": "通过 CSV",
+  "set.res.cookies": "{n} 个 Cookie",
+  "set.res.cookiesSkipped": "无法导入 {n} 个 Cookie（较新的 Chrome 加密方式或无效数据）。",
+});

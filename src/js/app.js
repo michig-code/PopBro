@@ -363,9 +363,10 @@ const DEMO_LOGINS = [
   { origin: 'https://accounts.google.com', username: 'michi@example.com', password: 'demo-passwort-3', added: DEMO_NOW, source: 'csv' },
 ];
 const DEMO_SOURCES = [
-  { browser: 'chrome', name: 'Google Chrome', profile: 'Default', profile_name: 'Michi', path: 'x', bookmarks: true, history: true, passwords: true, passwords_direct: true },
-  { browser: 'edge', name: 'Microsoft Edge', profile: 'Default', profile_name: 'Profil 1', path: 'y', bookmarks: true, history: true, passwords: true, passwords_direct: true },
-  { browser: 'firefox', name: 'Mozilla Firefox', profile: 'abc.default-release', profile_name: 'default-release', path: 'z', bookmarks: true, history: true, passwords: true, passwords_direct: false },
+  { browser: 'chrome', name: 'Google Chrome', profile: 'Default', profile_name: 'Michi', path: 'x', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
+  { browser: 'edge', name: 'Microsoft Edge', profile: 'Default', profile_name: 'Profil 1', path: 'y', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
+  { browser: 'firefox', name: 'Mozilla Firefox', profile: 'abc.default-release', profile_name: 'default-release', path: 'z', bookmarks: true, history: true, passwords: true, passwords_direct: false, cookies: true },
+  { browser: 'operagx', name: 'Opera GX', profile: 'Opera GX Stable', profile_name: 'Opera GX', path: 'g', bookmarks: true, history: true, passwords: true, passwords_direct: true, cookies: true },
 ];
 function demoBackend(cmd, a) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -375,7 +376,6 @@ function demoBackend(cmd, a) {
     case 'vault_unlock': return wait(900).then(() => { demo.initialized = demo.unlocked = true; });
     case 'vault_lock': return wait(700).then(() => { demo.unlocked = false; });
     case 'vault_change_password': return wait(900);
-    case 'bookmarks_list': return Promise.resolve(demo.bookmarks.slice());
     case 'bookmark_add':
       if (!demo.bookmarks.some((b) => b.url === a.url)) demo.bookmarks.push({ title: a.title, url: a.url, added: Date.now() / 1000 | 0 });
       return Promise.resolve();
@@ -389,9 +389,14 @@ function demoBackend(cmd, a) {
       const items = DEMO_HISTORY.filter((h) => !q || (h.url + h.title).toLowerCase().includes(q));
       return Promise.resolve({ items: items.slice(a.offset, a.offset + a.limit), total: items.length });
     }
+    case 'bookmarks_list': return Promise.resolve(demo.bookmarks.length ? demo.bookmarks.slice() : [
+      { title: 'PopBro auf GitHub', url: 'https://github.com/michig-code/popbro', added: DEMO_NOW },
+      { title: 'Pop!_OS', url: 'https://pop.system76.com/', added: DEMO_NOW },
+      { title: 'YouTube', url: 'https://www.youtube.com/', added: DEMO_NOW },
+    ]);
     case 'logins_list': return Promise.resolve(DEMO_LOGINS.filter((l) => !a.query || l.origin.includes(a.query)));
     case 'import_detect': return wait(300).then(() => DEMO_SOURCES);
-    case 'import_run': return wait(1200).then(() => ({ bookmarks: 48, history: 2311, passwords: 37, passwords_skipped: 0, errors: [] }));
+    case 'import_run': return wait(1200).then(() => ({ bookmarks: a.bookmarks ? 48 : 0, history: a.history ? 2311 : 0, passwords: a.passwords ? 37 : 0, passwords_skipped: 0, cookies: a.cookies ? 1834 : 0, cookies_skipped: a.cookies ? 12 : 0, errors: [] }));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
     default: return Promise.resolve();
@@ -729,7 +734,8 @@ function setupMenu() {
   $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
   $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
   $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
-  if (IS_PRIVATE) ['#menu-settings', '#menu-history', '#menu-import'].forEach((s) => { $(s).hidden = true; });
+  $('#menu-bm-all').onclick = () => { closeMenu(); openSettings('bookmarks'); };
+  if (IS_PRIVATE) ['#menu-settings', '#menu-history', '#menu-import', '#menu-bm-all'].forEach((s) => { $(s).hidden = true; });
   $('#menu-pw').onclick = () => togglePwForm();
   $('#pw-cancel').onclick = () => togglePwForm(false);
   $('#pw-form').addEventListener('submit', changePassword);
@@ -911,6 +917,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); openPrivateWindow(); }
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && (k === ',' || (k === 'h' && !e.shiftKey)) && !IS_PRIVATE) { e.preventDefault(); openSettings(k === 'h' ? 'history' : 'general'); }
+  else if (e.ctrlKey && e.shiftKey && k === 'o' && !IS_PRIVATE) { e.preventDefault(); openSettings('bookmarks'); }
   else if (e.ctrlKey && k === 'j' && !IS_PRIVATE) { e.preventDefault(); invoke('download_show'); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }

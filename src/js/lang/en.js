@@ -491,3 +491,21 @@ registerStrings("en", {
   "set.aboutSub": "Private browser in Pop!_OS style – all data encrypted.",
   "set.open": "Open",
 });
+
+// Settings page + data import
+registerStrings("en", {
+  "set.sec.bookmarks": "Bookmarks",
+  "set.secSub.bookmarks": "The star ☆ in the address bar saves the open page. Manage all of them here.",
+  "set.bmFind": "Search bookmarks",
+  "set.bmTitle": "Name",
+  "set.bmEmpty": "No bookmarks yet. Click the star in the address bar or import them from another browser.",
+  "set.bmHint": "Bookmarks are also in the ☰ menu. They are stored encrypted in the vault.",
+  "set.bmAll": "Manage all bookmarks",
+  "set.impChoose": "Choose what to bring over from each browser.",
+  "set.impChooseBtn": "Choose",
+  "set.impNothing": "Please select at least one type of data",
+  "set.imp.cookies": "Cookies (logins)",
+  "set.imp.viaCsv": "via CSV",
+  "set.res.cookies": "{n} cookies",
+  "set.res.cookiesSkipped": "{n} cookies could not be taken over (newer Chrome encryption or invalid).",
+});

@@ -539,3 +539,21 @@ registerStrings("fr", {
   "set.aboutSub": "Navigateur privé au style Pop!_OS : toutes les données sont chiffrées.",
   "set.open": "Ouvrir",
 });
+
+// Settings page + data import
+registerStrings("fr", {
+  "set.sec.bookmarks": "Favoris",
+  "set.secSub.bookmarks": "L'étoile ☆ dans la barre d'adresse enregistre la page ouverte. Gérez-les tous ici.",
+  "set.bmFind": "Rechercher dans les favoris",
+  "set.bmTitle": "Nom",
+  "set.bmEmpty": "Aucun favori pour l'instant. Cliquez sur l'étoile dans la barre d'adresse ou importez-les depuis un autre navigateur.",
+  "set.bmHint": "Les favoris se trouvent aussi dans le menu ☰. Ils sont stockés chiffrés dans le coffre.",
+  "set.bmAll": "Gérer tous les favoris",
+  "set.impChoose": "Choisissez ce que vous voulez importer de chaque navigateur.",
+  "set.impChooseBtn": "Choisir",
+  "set.impNothing": "Veuillez sélectionner au moins un type de données",
+  "set.imp.cookies": "Cookies (connexions)",
+  "set.imp.viaCsv": "via CSV",
+  "set.res.cookies": "{n} cookies",
+  "set.res.cookiesSkipped": "{n} cookies n'ont pas pu être importés (chiffrement plus récent de Chrome ou cookies non valides).",
+});

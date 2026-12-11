@@ -491,3 +491,21 @@ registerStrings("de", {
   "set.aboutSub": "Privater Browser im Pop!_OS-Stil – alle Daten verschlüsselt.",
   "set.open": "Öffnen",
 });
+
+// Settings page + data import
+registerStrings("de", {
+  "set.sec.bookmarks": "Lesezeichen",
+  "set.secSub.bookmarks": "Mit dem Stern ☆ in der Adressleiste speicherst du die offene Seite. Hier verwaltest du alle.",
+  "set.bmFind": "Lesezeichen durchsuchen",
+  "set.bmTitle": "Name",
+  "set.bmEmpty": "Noch keine Lesezeichen. Klick auf den Stern in der Adressleiste oder importiere sie aus einem anderen Browser.",
+  "set.bmHint": "Lesezeichen findest du auch im ☰-Menü. Sie liegen verschlüsselt im Tresor.",
+  "set.bmAll": "Alle Lesezeichen verwalten",
+  "set.impChoose": "Wähle bei einem Browser aus, was du übernehmen willst.",
+  "set.impChooseBtn": "Auswählen",
+  "set.impNothing": "Bitte mindestens eine Datenart auswählen",
+  "set.imp.cookies": "Cookies (Logins)",
+  "set.imp.viaCsv": "per CSV",
+  "set.res.cookies": "{n} Cookies",
+  "set.res.cookiesSkipped": "{n} Cookies konnten nicht übernommen werden (neuere Chrome-Verschlüsselung oder ungültig).",
+});

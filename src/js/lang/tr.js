@@ -539,3 +539,21 @@ registerStrings("tr", {
   "set.aboutSub": "Pop!_OS tarzında gizli tarayıcı: tüm veriler şifreli.",
   "set.open": "Aç",
 });
+
+// Settings page + data import
+registerStrings("tr", {
+  "set.sec.bookmarks": "Yer imleri",
+  "set.secSub.bookmarks": "Adres çubuğundaki ☆ yıldızı açık sayfayı kaydeder. Tümünü buradan yönetin.",
+  "set.bmFind": "Yer imlerinde ara",
+  "set.bmTitle": "Ad",
+  "set.bmEmpty": "Henüz yer imi yok. Adres çubuğundaki yıldıza tıklayın ya da başka bir tarayıcıdan içe aktarın.",
+  "set.bmHint": "Yer imleri ☰ menüsünde de bulunur. Kasada şifreli olarak saklanır.",
+  "set.bmAll": "Tüm yer imlerini yönet",
+  "set.impChoose": "Her tarayıcıdan neyi aktaracağınızı seçin.",
+  "set.impChooseBtn": "Seç",
+  "set.impNothing": "Lütfen en az bir veri türü seçin",
+  "set.imp.cookies": "Çerezler (oturum açmalar)",
+  "set.imp.viaCsv": "CSV ile",
+  "set.res.cookies": "{n} çerez",
+  "set.res.cookiesSkipped": "{n} çerez aktarılamadı (daha yeni Chrome şifrelemesi veya geçersiz).",
+});

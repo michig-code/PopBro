@@ -539,3 +539,21 @@ registerStrings("it", {
   "set.aboutSub": "Browser privato in stile Pop!_OS: tutti i dati sono crittografati.",
   "set.open": "Apri",
 });
+
+// Settings page + data import
+registerStrings("it", {
+  "set.sec.bookmarks": "Segnalibri",
+  "set.secSub.bookmarks": "La stella ☆ nella barra degli indirizzi salva la pagina aperta. Gestiscili tutti qui.",
+  "set.bmFind": "Cerca segnalibri",
+  "set.bmTitle": "Nome",
+  "set.bmEmpty": "Nessun segnalibro per ora. Fai clic sulla stella nella barra degli indirizzi o importali da un altro browser.",
+  "set.bmHint": "I segnalibri si trovano anche nel menu ☰. Sono archiviati crittografati nel vault.",
+  "set.bmAll": "Gestisci tutti i segnalibri",
+  "set.impChoose": "Scegli cosa importare da ogni browser.",
+  "set.impChooseBtn": "Scegli",
+  "set.impNothing": "Seleziona almeno un tipo di dati",
+  "set.imp.cookies": "Cookie (accessi)",
+  "set.imp.viaCsv": "tramite CSV",
+  "set.res.cookies": "{n} cookie",
+  "set.res.cookiesSkipped": "Impossibile importare {n} cookie (crittografia più recente di Chrome o non validi).",
+});

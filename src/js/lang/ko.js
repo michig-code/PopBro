@@ -539,3 +539,21 @@ registerStrings("ko", {
   "set.aboutSub": "Pop!_OS 스타일의 비공개 브라우저. 모든 데이터 암호화.",
   "set.open": "열기",
 });
+
+// Settings page + data import
+registerStrings("ko", {
+  "set.sec.bookmarks": "북마크",
+  "set.secSub.bookmarks": "주소 표시줄의 ☆ 별을 누르면 열린 페이지가 저장됩니다. 모든 북마크는 여기에서 관리하세요.",
+  "set.bmFind": "북마크 검색",
+  "set.bmTitle": "이름",
+  "set.bmEmpty": "아직 북마크가 없습니다. 주소 표시줄의 별을 클릭하거나 다른 브라우저에서 가져오세요.",
+  "set.bmHint": "북마크는 ☰ 메뉴에도 있습니다. 금고에 암호화되어 저장됩니다.",
+  "set.bmAll": "모든 북마크 관리",
+  "set.impChoose": "각 브라우저에서 가져올 항목을 선택하세요.",
+  "set.impChooseBtn": "선택",
+  "set.impNothing": "데이터 종류를 하나 이상 선택하세요",
+  "set.imp.cookies": "쿠키(로그인)",
+  "set.imp.viaCsv": "CSV로",
+  "set.res.cookies": "쿠키 {n}개",
+  "set.res.cookiesSkipped": "쿠키 {n}개를 가져올 수 없습니다(최신 Chrome 암호화 방식이거나 잘못된 쿠키).",
+});

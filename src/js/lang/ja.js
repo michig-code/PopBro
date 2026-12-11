@@ -539,3 +539,21 @@ registerStrings("ja", {
   "set.aboutSub": "Pop!_OS 風のプライベートブラウザ。すべてのデータを暗号化。",
   "set.open": "開く",
 });
+
+// Settings page + data import
+registerStrings("ja", {
+  "set.sec.bookmarks": "ブックマーク",
+  "set.secSub.bookmarks": "アドレスバーの ☆ で開いているページを保存します。すべてのブックマークはここで管理できます。",
+  "set.bmFind": "ブックマークを検索",
+  "set.bmTitle": "名前",
+  "set.bmEmpty": "ブックマークはまだありません。アドレスバーの ☆ をクリックするか、他のブラウザからインポートしてください。",
+  "set.bmHint": "ブックマークは ☰ メニューにもあります。保管庫に暗号化して保存されます。",
+  "set.bmAll": "すべてのブックマークを管理",
+  "set.impChoose": "各ブラウザから取り込む項目を選択してください。",
+  "set.impChooseBtn": "選択",
+  "set.impNothing": "データの種類を 1 つ以上選択してください",
+  "set.imp.cookies": "Cookie（ログイン情報）",
+  "set.imp.viaCsv": "CSV 経由",
+  "set.res.cookies": "Cookie {n} 件",
+  "set.res.cookiesSkipped": "{n} 件の Cookie を取り込めませんでした（新しい Chrome の暗号化方式、または無効なデータ）。",
+});

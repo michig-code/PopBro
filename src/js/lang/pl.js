@@ -539,3 +539,21 @@ registerStrings("pl", {
   "set.aboutSub": "Prywatna przeglądarka w stylu Pop!_OS: wszystkie dane zaszyfrowane.",
   "set.open": "Otwórz",
 });
+
+// Settings page + data import
+registerStrings("pl", {
+  "set.sec.bookmarks": "Zakładki",
+  "set.secSub.bookmarks": "Gwiazdka ☆ na pasku adresu zapisuje otwartą stronę. Zarządzaj wszystkimi tutaj.",
+  "set.bmFind": "Szukaj zakładek",
+  "set.bmTitle": "Nazwa",
+  "set.bmEmpty": "Brak zakładek. Kliknij gwiazdkę na pasku adresu lub zaimportuj je z innej przeglądarki.",
+  "set.bmHint": "Zakładki są też w menu ☰. Są przechowywane zaszyfrowane w sejfie.",
+  "set.bmAll": "Zarządzaj wszystkimi zakładkami",
+  "set.impChoose": "Wybierz, co chcesz przenieść z każdej przeglądarki.",
+  "set.impChooseBtn": "Wybierz",
+  "set.impNothing": "Wybierz co najmniej jeden typ danych",
+  "set.imp.cookies": "Pliki cookie (logowania)",
+  "set.imp.viaCsv": "przez CSV",
+  "set.res.cookies": "{n} ciasteczek",
+  "set.res.cookiesSkipped": "Nie udało się przenieść {n} ciasteczek (nowsze szyfrowanie Chrome lub nieprawidłowe).",
+});

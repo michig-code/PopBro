@@ -539,3 +539,21 @@ registerStrings("pt", {
   "set.aboutSub": "Navegador privado no estilo Pop!_OS: todos os dados criptografados.",
   "set.open": "Abrir",
 });
+
+// Settings page + data import
+registerStrings("pt", {
+  "set.sec.bookmarks": "Favoritos",
+  "set.secSub.bookmarks": "A estrela ☆ na barra de endereços salva a página aberta. Gerencie todos aqui.",
+  "set.bmFind": "Pesquisar favoritos",
+  "set.bmTitle": "Nome",
+  "set.bmEmpty": "Nenhum favorito ainda. Clique na estrela na barra de endereços ou importe-os de outro navegador.",
+  "set.bmHint": "Os favoritos também estão no menu ☰. Eles são armazenados criptografados no cofre.",
+  "set.bmAll": "Gerenciar todos os favoritos",
+  "set.impChoose": "Escolha o que trazer de cada navegador.",
+  "set.impChooseBtn": "Escolher",
+  "set.impNothing": "Selecione pelo menos um tipo de dado",
+  "set.imp.cookies": "Cookies (logins)",
+  "set.imp.viaCsv": "via CSV",
+  "set.res.cookies": "{n} cookies",
+  "set.res.cookiesSkipped": "{n} cookies não puderam ser importados (criptografia mais recente do Chrome ou inválidos).",
+});
