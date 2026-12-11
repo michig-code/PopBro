@@ -54,6 +54,8 @@ struct AiConfig {
     models: HashMap<String, String>,
     base_urls: HashMap<String, String>,
     include_page: bool,
+    /// "api" or a web service id (see aiweb.rs) shown when the sidebar opens.
+    default_mode: String,
 }
 
 impl Default for AiConfig {
@@ -63,6 +65,7 @@ impl Default for AiConfig {
             models: HashMap::new(),
             base_urls: HashMap::new(),
             include_page: true,
+            default_mode: "api".into(),
         }
     }
 }
@@ -144,6 +147,7 @@ pub fn ai_get_config(app: AppHandle) -> Result<Value, String> {
         "base_url": c.base_url(&c.provider),
         "base_urls": base_urls,
         "include_page": c.include_page,
+        "default_mode": c.default_mode,
         "keys": keys,
         "defaults": defaults,
         "model_suggestions": {"anthropic": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]},
@@ -190,6 +194,12 @@ pub fn ai_set_config(app: AppHandle, patch: Value) -> Result<(), String> {
     }
     if let Some(b) = patch["include_page"].as_bool() {
         c.include_page = b;
+    }
+    if let Some(m) = patch["default_mode"].as_str() {
+        if m != "api" && !crate::aiweb::is_service(m) {
+            return Err("Unbekannter Modus".into());
+        }
+        c.default_mode = m.to_string();
     }
     save_config(&app, &c)
 }
@@ -384,7 +394,7 @@ async fn stream_chat(
 /* ------------------------------------------------------- page capture */
 
 #[cfg(windows)]
-async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<PageText> {
+pub(crate) async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<PageText> {
     use webview2_com::ExecuteScriptCompletedHandler;
     use windows::core::HSTRING;
 
@@ -414,6 +424,6 @@ async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<PageText> {
 }
 
 #[cfg(not(windows))]
-async fn fetch_page_text(_app: &AppHandle, _tab_id: u32) -> Option<PageText> {
+pub(crate) async fn fetch_page_text(_app: &AppHandle, _tab_id: u32) -> Option<PageText> {
     None
 }

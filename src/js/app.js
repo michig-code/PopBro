@@ -116,6 +116,7 @@ function syncChrome() {
 }
 
 function showActiveNative() {
+  if (typeof aiwebSync === 'function') aiwebSync(); // AI web panels hide while popovers/animations are up
   if (typeof splitApplyNative === 'function' && splitApplyNative()) return;
   const t = getTab(activeId);
   const held = typeof guardHoldsTab === 'function' && guardHoldsTab(activeId); // script-guard interstitial

@@ -120,6 +120,32 @@
           <button class="ico small" id="ai-close" type="button" data-i18n-title="ai.close"><span data-icon="close"></span></button>
         </header>
 
+        <nav class="ai-modes" id="ai-modes" role="tablist" data-i18n-aria="ai.modesLabel" aria-label="Modus">
+          <i class="ai-modes-glow" aria-hidden="true"></i>
+          <button type="button" role="tab" data-mode="api" class="on" data-i18n="ai.modeApi">API</button>
+          <button type="button" role="tab" data-mode="claude">Claude</button>
+          <button type="button" role="tab" data-mode="chatgpt">ChatGPT</button>
+          <button type="button" role="tab" data-mode="gemini">Gemini</button>
+          <button type="button" role="tab" data-mode="perplexity">Perplexity</button>
+        </nav>
+
+        <section class="ai-view ai-web" id="ai-web-view" hidden>
+          <div class="ai-web-bar">
+            <span class="ai-web-name" id="ai-web-name"></span>
+            <button class="ai-pill" id="ai-web-copy" type="button"><span data-icon="copy"></span><span data-i18n="ai.webCopyPage"></span></button>
+            <button class="ico small" id="ai-web-reload" type="button" data-i18n-title="ai.webReload"><span data-icon="reload"></span></button>
+          </div>
+          <div class="ai-web-body" id="ai-web-body">
+            <div class="ai-web-card">
+              <div class="ai-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="ai-hero-orb" aria-hidden="true"></div>
+              <h3 id="ai-web-title"></h3>
+              <p id="ai-web-sub"></p>
+              <small class="ai-hint"><span data-icon="lock"></span><span data-i18n="ai.webHint"></span></small>
+            </div>
+          </div>
+        </section>
+
         <section class="ai-view ai-chat" id="ai-chat-view">
           <div class="ai-scroll" id="ai-scroll">
             <div class="ai-empty" id="ai-empty">
@@ -180,6 +206,18 @@
               </div>
               <small class="ai-hint"><span data-icon="lock"></span><span data-i18n="ai.keyHint"></span></small>
             </div>
+
+            <label class="ai-field">
+              <span class="ai-label" data-i18n="ai.defaultMode"></span>
+              <span class="ai-select"><select id="ai-default-mode">
+                <option value="api" data-i18n="ai.modeApiFull">API</option>
+                <option value="claude">Claude (claude.ai)</option>
+                <option value="chatgpt">ChatGPT (chatgpt.com)</option>
+                <option value="gemini">Gemini (gemini.google.com)</option>
+                <option value="perplexity">Perplexity</option>
+              </select></span>
+              <small class="ai-hint"><span data-icon="spark"></span><span data-i18n="ai.modesExplain"></span></small>
+            </label>
 
             <label class="ai-toggle">
               <span class="ai-toggle-text"><b data-i18n="ai.includePage"></b><small data-i18n="ai.includePageSub"></small></span>
@@ -415,6 +453,7 @@
   <script src="js/themes.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ai.js"></script>
+  <script src="js/aiweb.js"></script>
   <script src="js/guard.js"></script>
   <script src="js/split.js"></script>
   <script src="js/onboarding.js"></script>

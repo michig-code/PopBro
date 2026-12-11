@@ -1,5 +1,6 @@
 mod ai;
 mod ai_stream;
+mod aiweb;
 mod blocker;
 mod blocker_rules;
 mod paths;
@@ -52,7 +53,7 @@ struct ViewportState(Mutex<Viewport>);
 /// thus its own WebView2 environment, which is also what lets the UI stay
 /// alive while the tab profile is locked and its files are encrypted.
 /// Setting args replaces wry's defaults, so they are repeated here.
-const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --disk-cache-size=1 --media-cache-size=1";
 
 fn tab_label(id: u32) -> String {
@@ -299,6 +300,11 @@ pub fn run() {
             ai::ai_clear_key,
             ai::ai_chat,
             ai::ai_cancel,
+            aiweb::aiweb_show,
+            aiweb::aiweb_set_bounds,
+            aiweb::aiweb_hide_all,
+            aiweb::aiweb_reload,
+            aiweb::aiweb_page_text,
             blocker::blocker_set_enabled,
             blocker::blocker_status,
             scriptguard::guard_status,

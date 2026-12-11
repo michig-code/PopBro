@@ -224,14 +224,14 @@ fn with_retries<F: FnMut(bool) -> std::io::Result<()>>(mut f: F) -> std::io::Res
 
 fn close_tab_webviews(app: &AppHandle) {
     for (label, wv) in app.webviews() {
-        if label.starts_with("tab-") {
+        if label.starts_with("tab-") || label.starts_with("aiweb-") {
             let _ = wv.close();
         }
     }
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         let open = app.webviews();
-        if !open.keys().any(|l| l.starts_with("tab-")) {
+        if !open.keys().any(|l| l.starts_with("tab-") || l.starts_with("aiweb-")) {
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
