@@ -138,7 +138,7 @@ setInterval(sync,800);document.addEventListener('DOMContentLoaded',sync);})();"#
 
 pub fn store_download_url(id: &str) -> String {
     format!(
-        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=120.0&acceptformat=crx3&x=id%3D{id}%26installsource%3Dondemand%26uc"
+        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=143.0.0.0&acceptformat=crx2,crx3&x=id%3D{id}%26installsource%3Dondemand%26uc"
     )
 }
 

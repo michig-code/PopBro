@@ -350,6 +350,7 @@ pub async fn ext_install_store(app: AppHandle, webview: Webview, id_or_url: Stri
     let id = crx::parse_store_id(&id_or_url).map_err(|c| err(&c))?;
     let resp = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(90))
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")
         .build()
         .map_err(e2s)?
         .get(crx::store_download_url(&id))
@@ -365,6 +366,11 @@ pub async fn ext_install_store(app: AppHandle, webview: Webview, id_or_url: Stri
     let data = resp.bytes().await.map_err(|_| err("download"))?;
     if data.len() > 200 * 1024 * 1024 {
         return Err(err("zip_too_big"));
+    }
+    // No compatible package (e.g. Chrome version too old for it): Google answers
+    // 204 / an empty or non-CRX body instead of an error status.
+    if !(data.starts_with(b"Cr24") || data.starts_with(b"PK")) {
+        return Err(err("store_missing"));
     }
     stage_package(&app, &data, Some(&id))
 }
