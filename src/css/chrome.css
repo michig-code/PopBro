@@ -68,11 +68,11 @@
   font-weight: 700;
 }
 .brand-logo {
-  height: 0.78em;
+  height: 1.08em;
   width: auto;
-  margin-right: 0.02em;
+  margin-right: 0.03em;
   align-self: baseline;
-  transform: translateY(0.03em);
+  transform: translateY(0.06em);
   display: block;
   filter: drop-shadow(0 0 6px var(--accent-glow));
 }
