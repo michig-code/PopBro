@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the PopBro UI webviews only (\"ui\" = normal window, \"pui-<n>\" = private windows). Tab webviews (tab-*, ptab-*: untrusted sites) get none.",
+  "description": "Permissions for the PopBro UI webviews only (\"ui\" = normal window, \"pui-<n>\" = private windows; \"ctxm-<window>\" = right-click menu overlay). Tab webviews (tab-*, ptab-*: untrusted sites) get none.",
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
@@ -15,6 +15,7 @@
   ],
   "webviews": [
     "ui",
-    "pui-*"
+    "pui-*",
+    "ctxm-*"
   ]
 }

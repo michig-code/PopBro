@@ -62,11 +62,7 @@ function reportError(what, err) {
 }
 window.addEventListener('error', (e) => reportError('JS', e.message));
 window.addEventListener('unhandledrejection', (e) => reportError('JS', e.reason));
-document.addEventListener('keydown', (e) => {
-  if (TAURI && (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')))) {
-    e.preventDefault(); TAURI.core.invoke('ui_devtools');
-  }
-});
+/* F12 / Ctrl+Shift+I: PopBro DevTools (js/devtools.js); Ctrl+Shift+Alt+I: the UI's own WebView2 tools. */
 
 /* ---------- Native bridge (no-op in browser preview) ---------- */
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => { console.warn(cmd, e); if (/^(tab_|set_layout|aiweb_|ext_|private_|guard_proceed)/.test(cmd)) reportError(cmd, e); }) : Promise.resolve());
