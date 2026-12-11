@@ -97,7 +97,8 @@
     $cm.replaceChildren();
     build(model.items || [], $cm);
     open = true;
-    await new Promise((r) => requestAnimationFrame(r));
+    // not requestAnimationFrame: the overlay is hidden here and a hidden WebView2 never paints
+    await new Promise((r) => setTimeout(r, 0));
     if (my !== seq) return;
     await place();
     $cm.classList.add('in');
