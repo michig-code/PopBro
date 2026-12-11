@@ -1,0 +1,181 @@
+/* Script guard: shield-popover section + pre-navigation warning interstitial */
+
+:root { --guard-danger: var(--danger, #e5484d); --guard-warn: #f5a524; }
+
+/* ---------- shield popover section ---------- */
+.guard-section { display: grid; gap: 2px; }
+.guard-stats {
+  margin: 2px 4px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--island-text);
+  background: var(--island-tile);
+}
+.guard-stats.has-blocked {
+  background: color-mix(in srgb, var(--guard-danger) 16%, var(--island-tile));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--guard-danger) 35%, transparent);
+}
+.guard-unchecked { padding: 3px 14px 0; font-size: 11px; color: var(--island-text-dim); }
+.guard-findings { display: grid; gap: 1px; padding: 2px 4px 0; }
+.guard-findings .menu-empty { padding: 4px 6px; }
+.guard-finding {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--island-text);
+  animation: tab-in 0.25s ease;
+}
+.guard-finding i { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--guard-warn); }
+.guard-finding.blocked i { background: var(--guard-danger); box-shadow: 0 0 6px var(--guard-danger); }
+.gf-host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gf-cat {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--guard-warn);
+  background: color-mix(in srgb, var(--guard-warn) 16%, transparent);
+}
+.guard-finding.blocked .gf-cat { color: var(--guard-danger); background: color-mix(in srgb, var(--guard-danger) 16%, transparent); }
+
+/* ---------- warning interstitial (covers the viewport) ---------- */
+.guard-warning {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--guard-danger) 26%, transparent) 0, transparent 46%),
+    radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--accent-2) 18%, transparent) 0, transparent 55%),
+    var(--page-bg);
+  animation: guard-fade 0.3s ease;
+}
+.guard-warning[hidden] { display: none; }
+/* the start page must not shine through the glass card */
+.viewport:has(> .guard-warning:not([hidden])) > .startpage { visibility: hidden; }
+@keyframes guard-fade { from { opacity: 0; } }
+
+.guard-card {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 34px 32px 22px;
+  border-radius: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--text);
+  background: var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--guard-danger) 30%, var(--glass-border));
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-lowlight),
+    0 40px 90px -30px var(--glass-shadow),
+    0 0 60px -20px color-mix(in srgb, var(--guard-danger) 60%, transparent);
+  backdrop-filter: blur(calc(var(--glass-blur) * 1.4)) saturate(190%);
+  animation: card-in 0.55s cubic-bezier(0.32, 1.3, 0.4, 1);
+}
+.guard-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--sheen) 0%, transparent 45%);
+  pointer-events: none;
+}
+
+.guard-orb {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--guard-danger), color-mix(in srgb, var(--guard-danger) 55%, var(--guard-warn)));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.2),
+    0 0 0 8px color-mix(in srgb, var(--guard-danger) 22%, transparent),
+    0 0 44px 6px color-mix(in srgb, var(--guard-danger) 40%, transparent);
+}
+.guard-orb::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--guard-danger) 55%, transparent);
+  animation: logo-ring 2.4s ease-out infinite;
+}
+.guard-orb span { display: grid; }
+
+.guard-card h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.2px; }
+.guard-sub { margin: 8px 0 16px; max-width: 360px; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+
+.guard-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-size: 13px;
+  background: var(--field-bg);
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.guard-url span[data-icon] { display: grid; flex-shrink: 0; color: var(--guard-danger); font-size: 14px; }
+.guard-url b { font-weight: 650; color: var(--text); }
+.guard-url-rest { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+
+.guard-why {
+  align-self: stretch;
+  margin: 18px 4px 6px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.guard-reasons { align-self: stretch; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.guard-reasons li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--guard-danger) 10%, var(--field-bg));
+  border: 1px solid color-mix(in srgb, var(--guard-danger) 22%, transparent);
+  animation: tab-in 0.35s ease both;
+}
+.guard-reasons li:nth-child(2) { animation-delay: 0.06s; }
+.guard-reasons li:nth-child(3) { animation-delay: 0.12s; }
+.guard-reasons li span[data-icon] { display: grid; flex-shrink: 0; padding-top: 1px; font-size: 15px; color: var(--guard-danger); }
+
+.guard-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.guard-actions .guard-back { min-width: 150px; height: 40px; border-radius: 13px; font-size: 14px; }
+.guard-proceed {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 13px;
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: color 0.15s, background 0.15s;
+}
+.guard-proceed:hover { color: var(--guard-danger); background: color-mix(in srgb, var(--guard-danger) 12%, transparent); }
+.guard-note { margin-top: 14px; font-size: 11px; color: var(--text-dim); opacity: 0.8; }
