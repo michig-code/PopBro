@@ -8,7 +8,7 @@
   --sab: 16px;          /* gesture / nav bar */
   --ime: 0px;           /* keyboard */
   --bar-h: 122px;       /* bottom glass island incl. padding */
-  --top-h: 46px;        /* Dynamic Island row */
+  --top-h: 42px;        /* Dynamic Island row */
   --r-lg: 26px;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.34, 1.4, .5, 1);
@@ -69,14 +69,15 @@ svg { display: block; }
   z-index: 20;
 }
 
+/* the page uses the full width; only the start page gets the glass frame */
 #viewport {
   position: relative;
   flex: 1;
-  margin: 0 8px;
-  border-radius: var(--viewport-radius);
+  margin: 0;
   overflow: hidden;
   background: var(--page-bg);
-  border: 1px solid var(--glass-border);
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
 }
 body.ime #viewport { margin-bottom: var(--ime); }
 body.ime #bar { display: none; }
@@ -115,7 +116,7 @@ body.editing #snapshot.on { transform: scale(.96); filter: blur(2px) brightness(
 
 /* ------------------------------------------------------------ Dynamic Island */
 .island {
-  margin-top: 4px;
+  margin-top: 2px;
   min-width: 132px;
   max-width: calc(100vw - 40px);
   height: 36px;
@@ -199,14 +200,19 @@ body.editing #snapshot.on { transform: scale(.96); filter: blur(2px) brightness(
 
 /* ------------------------------------------------------------ bottom island */
 #bar {
-  margin: 8px 10px calc(var(--sab) + 8px);
+  margin: 6px 8px calc(var(--sab) + 6px);
   border-radius: var(--r-lg);
-  padding: 8px 8px 4px;
-  display: flex; flex-direction: column; gap: 4px;
-  transition: transform .3s var(--ease);
+  padding: 6px 6px 2px;
+  display: flex; flex-direction: column; gap: 2px;
 }
+/* scrolling down folds the tool row away: more room for the page */
+.tools { overflow: hidden; transition: height .25s var(--ease), opacity .2s; }
+body.compact .tools { height: 0; opacity: 0; }
+body.compact #bar { padding-bottom: 6px; }
+body.compact .address { height: 40px; }
 .address {
   height: 46px;
+  transition: height .25s var(--ease);
   border-radius: 23px;
   background: var(--field-bg);
   display: flex; align-items: center; gap: 10px;
@@ -531,7 +537,7 @@ body.private .addr-icon { color: #c4a7ff; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ------------------------------------------------------------ design preview (no Tauri) */
-#mock-page { position: fixed; z-index: 10; overflow: hidden; background: #fff; color: #222; border-radius: var(--viewport-radius); font-family: system-ui, sans-serif; display: none; }
+#mock-page { position: fixed; z-index: 10; overflow: hidden; background: #fff; color: #222; font-family: system-ui, sans-serif; display: none; }
 #mock-page .mp-hero { background: linear-gradient(135deg, #1b2a35, #2b5f6a); color: #fff; padding: 14px 20px 26px; }
 #mock-page .mp-nav { display: flex; justify-content: space-between; margin-bottom: 26px; font-size: 14px; }
 #mock-page h1 { margin: 0 0 8px; font-size: 28px; }

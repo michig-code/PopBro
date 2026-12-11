@@ -85,6 +85,7 @@ window.addEventListener('resize', syncViewport);
 /* Which tab should be visible natively right now. */
 async function showActive() {
   const t = activeTab();
+  if (!t || !t.url) setCompact(false);
   const blocked = S.sheet || S.overlay || !S.unlocked || document.body.classList.contains('island-open');
   const live = t && t.native && t.url;
   $('#start').hidden = !!live;
@@ -469,6 +470,7 @@ onNative('back', async () => {
 /* ------------------------------------------------------------ sheets */
 async function openSheet(name) {
   if (S.sheet === name) return;
+  setCompact(false);
   if (S.sheet) await closeSheet(true);
   closeIsland(true);
   S.sheet = name;
@@ -795,6 +797,17 @@ onNative('loading', (d) => {
   }
   if (t.id === S.active) renderChrome();
 });
+/* fold the tool row away while reading, bring it back on scroll up */
+function setCompact(on) {
+  if (document.body.classList.contains('compact') === on) return;
+  document.body.classList.toggle('compact', on);
+  setTimeout(syncViewport, 270);
+}
+onNative('scroll', (d) => {
+  if (d.id !== S.active || S.sheet || S.overlay) return;
+  setCompact(d.dir > 0 && d.y > 60);
+});
+
 onNative('progress', (d) => {
   const t = getTab(d.id);
   if (!t) return;

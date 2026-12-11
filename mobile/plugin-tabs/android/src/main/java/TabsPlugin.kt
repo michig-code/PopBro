@@ -20,6 +20,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -122,6 +123,8 @@ class Tab(val id: Int, val web: WebView, val incognito: Boolean) {
     @Volatile var blocked: Int = 0
     @Volatile var scriptsBlocked: Int = 0
     @Volatile var desktop: Boolean = false
+    /** last reported scroll direction: 1 down, -1 up */
+    var scrollDir: Int = 0
     /** Hosts the user chose to open despite a script-guard warning. */
     val allowedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 }
@@ -165,6 +168,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         ui = webView
         density = activity.resources.displayMetrics.density
+        // No screenshots / screen recording, and a blank card in the app switcher.
+        activity.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         try {
             HttpResponseCache.install(File(activity.cacheDir, "guard-http"), 32L * 1024 * 1024)
         } catch (_: Exception) {}
@@ -628,6 +633,15 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         web.setBackgroundColor(Color.WHITE)
+        // Tell the UI which way the page scrolls (it folds the toolbar away).
+        web.setOnScrollChangeListener { _, _, y, _, oldY ->
+            val dy = y - oldY
+            val dir = if (dy > 6) 1 else if (dy < -6) -1 else 0
+            if (dir != 0 && (dir != t.scrollDir || y < 40)) {
+                t.scrollDir = dir
+                emit("scroll", JSObject().put("id", t.id).put("dir", dir).put("y", y / density.toDouble()))
+            }
+        }
 
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
