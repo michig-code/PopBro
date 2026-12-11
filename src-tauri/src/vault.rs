@@ -48,12 +48,41 @@ pub struct Bookmark {
     pub added: u64,
 }
 
+/// One visited page (normal windows only; private windows never record).
+#[derive(Serialize, Deserialize, Clone)]
+pub struct HistoryEntry {
+    pub url: String,
+    pub title: String,
+    /// last visit, unix seconds
+    pub last: u64,
+    #[serde(default)]
+    pub visits: u32,
+}
+
+/// A saved login (password manager / imported from another browser).
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Login {
+    /// scheme://host[:port] of the site
+    pub origin: String,
+    pub username: String,
+    pub password: String,
+    /// unix seconds
+    pub added: u64,
+    /// where it came from ("chrome", "csv", "manual", …)
+    #[serde(default)]
+    pub source: String,
+}
+
 #[derive(Serialize, Deserialize, Default)]
-struct Store {
+pub(crate) struct Store {
     #[serde(default)]
-    bookmarks: Vec<Bookmark>,
+    pub(crate) bookmarks: Vec<Bookmark>,
     #[serde(default)]
-    settings: serde_json::Map<String, serde_json::Value>,
+    pub(crate) settings: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
+    pub(crate) history: Vec<HistoryEntry>,
+    #[serde(default)]
+    pub(crate) logins: Vec<Login>,
 }
 
 #[derive(Default)]
@@ -72,6 +101,10 @@ pub struct VaultState {
     save: Mutex<()>,
     exit_started: AtomicBool,
     exit_done: AtomicBool,
+    /// in-memory store has changes not yet written (deferred saves, e.g. history)
+    dirty: AtomicBool,
+    /// a deferred save is scheduled
+    flush_pending: AtomicBool,
 }
 
 #[derive(Serialize)]
@@ -144,7 +177,7 @@ fn emit_ui(app: &AppHandle, event: &str) {
     let _ = app.emit_to(EventTarget::webview("ui"), event, ());
 }
 
-fn now_secs() -> u64 {
+pub(crate) fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -259,6 +292,10 @@ fn close_tab_webviews(app: &AppHandle) {
 pub fn lock_now(app: &AppHandle) -> Result<(), String> {
     let st = state(app);
     let _op = st.op.lock().unwrap();
+    // write deferred changes (history) while the store is still writable
+    if let Err(e) = flush_store(app) {
+        crate::diag::log(format!("store flush before lock failed: {e}"));
+    }
     let key = {
         let mut g = st.inner.lock().unwrap();
         let Some(k) = g.key.as_ref() else { return Ok(()) };
@@ -314,6 +351,7 @@ pub fn begin_exit(app: &AppHandle) -> bool {
     }
     let app = app.clone();
     std::thread::spawn(move || {
+        crate::browsing::on_exit(&app);
         if let Err(e) = lock_now(&app) {
             crate::diag::log(format!("lock on exit failed: {e}"));
         }
@@ -449,6 +487,7 @@ pub async fn vault_change_password(
             std::thread::sleep(Duration::from_millis(800));
             return Err(WRONG_PASSWORD.into());
         };
+        flush_store(&app)?;
         let (new_vf, new_key) = VaultFile::create(&new)?;
         let new_path = |name: &str| f.root.join(format!("{name}.new"));
 
@@ -485,13 +524,16 @@ pub async fn vault_change_password(
 /// Read or change the in-memory store. The `inner` lock is only held for the
 /// closure and serialisation; encryption + disk write happen outside it
 /// (writers are serialised by `save`, so the newest snapshot lands last).
-fn with_store<T>(
+pub(crate) fn with_store<T>(
     app: &AppHandle,
     persist: bool,
     f: impl FnOnce(&mut Store) -> T,
 ) -> Result<T, String> {
     let st = state(app);
     let _writer = persist.then(|| st.save.lock().unwrap());
+    if persist {
+        st.dirty.store(false, Ordering::SeqCst); // this save includes earlier deferred changes
+    }
     let (out, snapshot) = {
         let mut guard = st.inner.lock().unwrap();
         let g = &mut *guard;
@@ -513,7 +555,39 @@ fn with_store<T>(
     Ok(out)
 }
 
-fn normalize_url(url: &str) -> Result<String, String> {
+/// Change the store and write it a few seconds later (batched). For frequent,
+/// low-value changes such as history entries. Lock / exit / password change
+/// flush first, so nothing is lost there.
+pub(crate) fn with_store_deferred<T>(app: &AppHandle, f: impl FnOnce(&mut Store) -> T) -> Result<T, String> {
+    let out = with_store(app, false, f)?;
+    let st = state(app);
+    st.dirty.store(true, Ordering::SeqCst);
+    if !st.flush_pending.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            state(&app).flush_pending.store(false, Ordering::SeqCst);
+            if let Err(e) = flush_store(&app) {
+                crate::diag::log(format!("deferred store save failed: {e}"));
+            }
+        });
+    }
+    Ok(out)
+}
+
+/// Write the store now if deferred changes are pending.
+pub(crate) fn flush_store(app: &AppHandle) -> Result<(), String> {
+    let st = state(app);
+    if !st.dirty.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    match with_store(app, true, |_| ()) {
+        Err(e) if e == "Tresor ist gesperrt" => Ok(()),
+        r => r,
+    }
+}
+
+pub(crate) fn normalize_url(url: &str) -> Result<String, String> {
     let u = tauri::Url::parse(url).map_err(|e| e.to_string())?;
     match u.scheme() {
         "http" | "https" => Ok(u.to_string()),

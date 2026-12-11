@@ -90,9 +90,10 @@ function normalizeInput(raw) {
   const s = raw.trim();
   if (!s) return '';
   if (/^https?:\/\//i.test(s)) return s;
+  if (!IS_PRIVATE && /^popbro:\/\/settings\b/i.test(s)) return SETTINGS_URL;
   if (!/\s/.test(s) && /\./.test(s)) return 'https://' + s;
   if (!/\s/.test(s) && /^localhost(:\d+)?(\/|$)/i.test(s)) return 'http://' + s;
-  return 'https://duckduckgo.com/?q=' + encodeURIComponent(s);
+  return typeof searchUrlFor === 'function' ? searchUrlFor(s) : 'https://duckduckgo.com/?q=' + encodeURIComponent(s);
 }
 
 function getTab(id) { return tabs.find((t) => t.id === id); }
@@ -101,9 +102,13 @@ function setFavicon(el, t) {
   const fav = el.querySelector('.favicon');
   // private windows never fetch favicons: the UI webview is not behind the
   // private proxy, the lookup would reveal the visited host
+  if (isInternalUrl(t.url)) {
+    if (fav.dataset.icon !== 'gear') { fav.dataset.host = ''; fav.dataset.icon = 'gear'; fav.innerHTML = popbroIcon('gear'); }
+    return;
+  }
   const host = IS_PRIVATE ? '' : hostOf(t.url);
   if (!host) {
-    if (fav.dataset.host) { fav.dataset.host = ''; fav.dataset.icon = 'globe'; fav.innerHTML = ''; hydrateIcons(el); }
+    if (fav.dataset.host || fav.dataset.icon === 'gear') { fav.dataset.host = ''; fav.dataset.icon = 'globe'; fav.innerHTML = ''; hydrateIcons(el); }
     return;
   }
   if (fav.dataset.host === host) return;
@@ -149,6 +154,7 @@ function renderTabs() {
   document.getElementById('tile-tabs').textContent = tabs.length;
   if (typeof splitDecorate === 'function') splitDecorate();
   if (typeof aiSyncContext === 'function') aiSyncContext();
+  if (typeof rememberSession === 'function' && tabs.length) rememberSession();
 }
 
 function syncChrome() {
@@ -156,9 +162,14 @@ function syncChrome() {
   if (!t) return;
   syncBookmarkStar();
   if (document.activeElement !== $url) $url.value = t.url;
-  document.getElementById('island-host').textContent = hostOf(t.url) || tr('tab.new');
+  const internal = isInternalUrl(t.url);
+  document.getElementById('island-host').textContent = internal ? tr('set.title') : hostOf(t.url) || tr('tab.new');
   document.getElementById('btn-reload').classList.toggle('loading', !!t.loading);
-  $viewport.classList.toggle('has-page', !!t.url);
+  $viewport.classList.toggle('has-page', !!t.url && !internal);
+  if (internal !== $viewport.classList.contains('internal')) {
+    $viewport.classList.toggle('internal', internal);
+    if (internal) renderSettings();
+  }
   syncShield();
   if (typeof aiSyncContext === 'function') aiSyncContext();
 }
@@ -170,7 +181,7 @@ function showActiveNative() {
   if (typeof splitApplyNative === 'function' && splitApplyNative()) return;
   const t = getTab(activeId);
   const held = typeof guardHoldsTab === 'function' && guardHoldsTab(activeId); // script-guard interstitial
-  if (!t || !t.url || pickerOpen || held) invoke('tab_hide_all');
+  if (!t || !t.url || isInternalUrl(t.url) || pickerOpen || held) invoke('tab_hide_all');
   else invoke('tab_show', { id: t.id });
 }
 
@@ -178,8 +189,9 @@ function newTab(url = '') {
   const tab = { id: nextId++, url: '', title: '', loading: false };
   tabs.push(tab);
   activeId = tab.id;
-  if (url) { tab.url = url; tab.title = hostOf(url) || url; tab.loading = true; }
-  invoke('tab_create', { id: tab.id, url });
+  if (isInternalUrl(url)) { tab.url = url; tab.title = tr('set.title'); tab.titled = true; }
+  else if (url) { tab.url = url; tab.title = hostOf(url) || url; tab.loading = true; }
+  if (!isInternalUrl(url)) invoke('tab_create', { id: tab.id, url });
   activateTab(tab.id);
 }
 
@@ -207,9 +219,8 @@ function navigate(raw) {
   const t = getTab(activeId);
   if (!url || !t) return;
   t.url = url;
-  t.title = hostOf(url) || url;
-  t.loading = true;
-  invoke('tab_navigate', { id: t.id, url });
+  if (isInternalUrl(url)) { t.title = tr('set.title'); t.titled = true; t.loading = false; }
+  else { t.title = hostOf(url) || url; t.titled = false; t.loading = true; invoke('tab_navigate', { id: t.id, url }); }
   syncChrome();
   renderTabs();
   showActiveNative();
@@ -240,11 +251,14 @@ function listenNative() {
     t.title = title;
     t.titled = true;
     renderTabs();
+    if (!t.loading && typeof recordHistory === 'function') recordHistory(t);
   });
   listen('tab-loading', ({ payload: { id, loading } }) => {
     const t = getTab(id);
     if (!t) return;
+    const finished = t.loading && !loading;
     t.loading = loading;
+    if (finished && typeof recordHistory === 'function') recordHistory(t);
     if (id === activeId) syncChrome();
     renderTabs();
   });
@@ -335,7 +349,24 @@ function tick() {
 
 /* ---------- Demo backend (browser preview only, no real crypto) ---------- */
 const params = new URLSearchParams(location.search);
-const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true };
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true, prefs: {} };
+const DEMO_NOW = Math.floor(Date.now() / 1000);
+const DEMO_HISTORY = [
+  ['https://github.com/michig-code/popbro', 'PopBro · GitHub', 300], ['https://www.youtube.com/', 'YouTube', 1800],
+  ['https://de.wikipedia.org/wiki/Pop!_OS', 'Pop!_OS – Wikipedia', 4000], ['https://system76.com/cosmic', 'COSMIC Desktop', 7200],
+  ['https://tauri.app/start/', 'What is Tauri? | Tauri', 90000], ['https://developer.mozilla.org/de/', 'MDN Web Docs', 95000],
+  ['https://www.reddit.com/r/pop_os/', 'r/pop_os', 180000],
+].map(([url, title, ago]) => ({ url, title, last: DEMO_NOW - ago, visits: 3 }));
+const DEMO_LOGINS = [
+  { origin: 'https://github.com', username: 'michig-code', password: 'demo-passwort-1', added: DEMO_NOW, source: 'chrome' },
+  { origin: 'https://www.reddit.com', username: 'michi', password: 'demo-passwort-2', added: DEMO_NOW, source: 'edge' },
+  { origin: 'https://accounts.google.com', username: 'michi@example.com', password: 'demo-passwort-3', added: DEMO_NOW, source: 'csv' },
+];
+const DEMO_SOURCES = [
+  { browser: 'chrome', name: 'Google Chrome', profile: 'Default', profile_name: 'Michi', path: 'x', bookmarks: true, history: true, passwords: true, passwords_direct: true },
+  { browser: 'edge', name: 'Microsoft Edge', profile: 'Default', profile_name: 'Profil 1', path: 'y', bookmarks: true, history: true, passwords: true, passwords_direct: true },
+  { browser: 'firefox', name: 'Mozilla Firefox', profile: 'abc.default-release', profile_name: 'default-release', path: 'z', bookmarks: true, history: true, passwords: true, passwords_direct: false },
+];
 function demoBackend(cmd, a) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   switch (cmd) {
@@ -350,6 +381,17 @@ function demoBackend(cmd, a) {
       return Promise.resolve();
     case 'bookmark_remove': demo.bookmarks = demo.bookmarks.filter((b) => b.url !== a.url); return Promise.resolve();
     case 'bookmark_is': return Promise.resolve(demo.bookmarks.some((b) => b.url === a.url));
+    case 'settings_get': return Promise.resolve({ ...demo.prefs });
+    case 'settings_set': Object.entries(a.patch).forEach(([k, v]) => { if (v === '' || v == null) delete demo.prefs[k]; else demo.prefs[k] = v; }); return wait(80).then(() => ({ ...demo.prefs }));
+    case 'settings_default_download_dir': return Promise.resolve('C:\\Users\\Michi\\Downloads');
+    case 'history_list': {
+      const q = (a.query || '').toLowerCase();
+      const items = DEMO_HISTORY.filter((h) => !q || (h.url + h.title).toLowerCase().includes(q));
+      return Promise.resolve({ items: items.slice(a.offset, a.offset + a.limit), total: items.length });
+    }
+    case 'logins_list': return Promise.resolve(DEMO_LOGINS.filter((l) => !a.query || l.origin.includes(a.query)));
+    case 'import_detect': return wait(300).then(() => DEMO_SOURCES);
+    case 'import_run': return wait(1200).then(() => ({ bookmarks: 48, history: 2311, passwords: 37, passwords_skipped: 0, errors: [] }));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
     default: return Promise.resolve();
@@ -496,6 +538,16 @@ function resetTabs() {
 function startBrowsing() {
   resetTabs();
   newTab();
+  // preferences (search engine, start-up tabs) come from the unlocked vault
+  if (typeof loadPrefs !== 'function') return;
+  loadPrefs().then(() => {
+    const urls = startupTabs();
+    if (!urls.length || tabs.length !== 1 || tabs[0].url) return;
+    const first = tabs[0].id;
+    navigate(urls[0]);
+    urls.slice(1).forEach((u) => newTab(u));
+    activateTab(first);
+  });
 }
 
 async function lockNow() {
@@ -674,6 +726,10 @@ function setupMenu() {
   $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
   $('#menu-private').onclick = () => { closeMenu(); openPrivateWindow(); };
   $('#menu-logs').onclick = () => { closeMenu(); invoke('open_log_folder'); };
+  $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
+  $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
+  $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
+  if (IS_PRIVATE) ['#menu-settings', '#menu-history', '#menu-import'].forEach((s) => { $(s).hidden = true; });
   $('#menu-pw').onclick = () => togglePwForm();
   $('#pw-cancel').onclick = () => togglePwForm(false);
   $('#pw-form').addEventListener('submit', changePassword);
@@ -854,6 +910,8 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && k === 'l') { e.preventDefault(); lockNow(); }
   else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); openPrivateWindow(); }
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
+  else if (e.ctrlKey && (k === ',' || (k === 'h' && !e.shiftKey)) && !IS_PRIVATE) { e.preventDefault(); openSettings(k === 'h' ? 'history' : 'general'); }
+  else if (e.ctrlKey && k === 'j' && !IS_PRIVATE) { e.preventDefault(); invoke('download_show'); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); invoke('tab_back', { id: activeId }); }
