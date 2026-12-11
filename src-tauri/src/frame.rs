@@ -119,6 +119,36 @@ pub fn place(app: &AppHandle, wv: &Webview, x: f64, y: f64, w: f64, h: f64, r: f
     apply_radius(app, wv, r);
 }
 
+/// Popover cut-outs (logical px, window relative, with corner radius) for a
+/// page view: the UI shows through them, the page keeps running elsewhere.
+pub fn set_holes(wv: &Webview, cut: &[[f64; 5]]) {
+    #[cfg(windows)]
+    {
+        let Ok(scale) = wv.window().scale_factor() else { return };
+        let Ok(pos) = wv.position() else { return };
+        let local: Vec<[i32; 5]> = cut
+            .iter()
+            .map(|[x, y, w, h, r]| {
+                [
+                    (x * scale).round() as i32 - pos.x,
+                    (y * scale).round() as i32 - pos.y,
+                    (w * scale).round() as i32,
+                    (h * scale).round() as i32,
+                    (r * scale).round() as i32,
+                ]
+            })
+            .collect();
+        let label = wv.label().to_string();
+        let _ = wv.with_webview(move |w| {
+            if let Err(e) = win::set_holes(&w, local) {
+                crate::diag::log(format!("page holes failed for {label}: {e}"));
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (wv, cut);
+}
+
 /// A page view is gone: forget its state (and end its element fullscreen).
 pub fn forget(app: &AppHandle, label: &str) {
     st(app).wanted.lock().unwrap().remove(label);
@@ -312,7 +342,7 @@ mod win {
     use webview2_com::{AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler};
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+    use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, WM_NCDESTROY, WM_SIZE};
@@ -321,9 +351,18 @@ mod win {
     const VK_ESCAPE: u32 = 0x1B;
     const VK_F11: u32 = 0x7A;
 
+    /// Cut-outs per container HWND: [x, y, w, h, radius] in physical px,
+    /// view relative. Popovers of the UI show through them while the page
+    /// itself keeps running (videos play on) instead of being hidden.
+    fn holes() -> &'static Mutex<HashMap<isize, Vec<[i32; 5]>>> {
+        static H: std::sync::OnceLock<Mutex<HashMap<isize, Vec<[i32; 5]>>>> = std::sync::OnceLock::new();
+        H.get_or_init(Default::default)
+    }
+
     /// Region on the container HWND; `r100` = logical radius × 100.
     unsafe fn set_region(hwnd: HWND, w: i32, h: i32, r100: usize) {
-        if r100 == 0 || w <= 0 || h <= 0 {
+        let cut = holes().lock().unwrap().get(&(hwnd.0 as isize)).cloned().unwrap_or_default();
+        if (r100 == 0 && cut.is_empty()) || w <= 0 || h <= 0 {
             let _ = SetWindowRgn(hwnd, None, true);
             return;
         }
@@ -335,9 +374,45 @@ mod win {
         // +1: the right / bottom edges of a region are exclusive.
         let rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
         if !rgn.is_invalid() {
+            for [x, y, hw, hh, r] in cut {
+                let hole = CreateRoundRectRgn(x, y, x + hw + 1, y + hh + 1, 2 * r, 2 * r);
+                if !hole.is_invalid() {
+                    CombineRgn(Some(rgn), Some(rgn), Some(hole), RGN_DIFF);
+                    let _ = DeleteObject(hole.into());
+                }
+            }
             // the system owns the region from here on (no DeleteObject)
             let _ = SetWindowRgn(hwnd, Some(rgn), true);
         }
+    }
+
+    /// Set the cut-outs of a page view and re-apply its region (main thread).
+    pub fn set_holes(w: &PlatformWebview, cut: Vec<[i32; 5]>) -> windows::core::Result<()> {
+        unsafe {
+            let mut hwnd = HWND::default();
+            w.controller().ParentWindow(&mut hwnd)?;
+            if hwnd.is_invalid() {
+                return Ok(());
+            }
+            let key = hwnd.0 as isize;
+            {
+                let mut m = holes().lock().unwrap();
+                if m.get(&key).map_or(cut.is_empty(), |c| *c == cut) {
+                    return Ok(());
+                }
+                if cut.is_empty() { m.remove(&key); } else { m.insert(key, cut); }
+            }
+            let r100 = radii().lock().unwrap().get(&key).copied().unwrap_or(0);
+            let mut rc = RECT::default();
+            GetClientRect(hwnd, &mut rc)?;
+            set_region(hwnd, rc.right - rc.left, rc.bottom - rc.top, r100);
+        }
+        Ok(())
+    }
+
+    fn radii() -> &'static Mutex<HashMap<isize, usize>> {
+        static R: std::sync::OnceLock<Mutex<HashMap<isize, usize>>> = std::sync::OnceLock::new();
+        R.get_or_init(Default::default)
     }
 
     unsafe extern "system" fn subclass(
@@ -356,6 +431,8 @@ mod win {
             }
             WM_NCDESTROY => {
                 let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS_ID);
+                holes().lock().unwrap().remove(&(hwnd.0 as isize));
+                radii().lock().unwrap().remove(&(hwnd.0 as isize));
             }
             _ => {}
         }
@@ -373,6 +450,7 @@ mod win {
             let r100 = (r * 100.0).round().max(0.0) as usize;
             // Same proc + id again only updates the radius (dwRefData).
             let _ = SetWindowSubclass(hwnd, Some(subclass), SUBCLASS_ID, r100);
+            radii().lock().unwrap().insert(hwnd.0 as isize, r100);
             let mut rc = RECT::default();
             GetClientRect(hwnd, &mut rc)?;
             set_region(hwnd, rc.right - rc.left, rc.bottom - rc.top, r100);

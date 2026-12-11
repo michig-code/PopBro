@@ -406,6 +406,41 @@ async function setPickerOpen(open, allowSnap = true) {
   if (!open) setTimeout(() => { if (seq === pickerSeq) pageSnapHide(); }, 150);
 }
 
+/* Popovers over a web page: instead of hiding the page (which froze videos),
+   their shapes are cut out of the native view; a still image of the page
+   lies under them so their glass still blurs page content. */
+let holeEls = [];
+let holeTimers = [];
+let holeSnapSeq = 0;
+
+function sendPageHoles() {
+  const holes = holeEls.filter((e) => !e.hidden).map((e) => {
+    const r = e.getBoundingClientRect();
+    const rad = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
+    return [r.x - 1, r.y - 1, r.width + 2, r.height + 2, rad];
+  }).filter((h) => h[2] > 4 && h[3] > 4);
+  invoke('set_page_holes', { holes });
+}
+
+async function setPageHoles(els) {
+  const was = holeEls.length > 0;
+  holeEls = els;
+  holeTimers.forEach(clearTimeout);
+  sendPageHoles();
+  // popovers animate in / the island grows: measure again when settled
+  holeTimers = [120, 300].map((ms) => setTimeout(sendPageHoles, ms));
+  const seq = ++holeSnapSeq;
+  if (!els.length) { if (was && !pickerOpen) pageSnapHide(); return; }
+  if (was) return;
+  const t = getTab(activeId);
+  if (!t || !t.url || isInternalUrl(t.url) || isLocked()) return;
+  const url = await invoke('tab_snapshot', { id: t.id });
+  if (seq !== holeSnapSeq || !url || isLocked()) return;
+  const snap = document.getElementById('page-snap');
+  snap.src = url;
+  snap.hidden = false;
+}
+
 function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
@@ -416,9 +451,14 @@ function watchPicker() {
   const island = document.getElementById('island'); // expanded island reaches over the page
   const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden) || island.classList.contains('open');
-    pickerSources.main = pop || isLocked() || isAssembling();
-    setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
+    const open = [menu, shield, extPop, omniPop, sitePop, permPop, ...extra].filter((p) => !p.hidden);
+    if (island.classList.contains('open')) open.push(island);
+    const hold = isLocked() || isAssembling();
+    // Lock screen / start animation: the page goes away completely.
+    pickerSources.main = hold;
+    setPickerOpen(pickerSources.main || pickerSources.private, false);
+    // Popovers: cut them out of the live page (videos keep playing).
+    setPageHoles(hold ? [] : open);
   };
   const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
   new MutationObserver(update).observe(menu, opts);

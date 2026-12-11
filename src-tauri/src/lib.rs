@@ -539,6 +539,20 @@ fn set_viewport(
     Ok(())
 }
 
+/// Cut the open popovers (logical px rects + radius, window relative) out of
+/// every tab view of the window, so they show above the live page.
+#[tauri::command]
+fn set_page_holes(app: AppHandle, webview: Webview, holes: Vec<[f64; 5]>) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
+    let holes: Vec<[f64; 5]> = holes.into_iter().filter(|h| h.iter().all(|v| v.is_finite())).take(16).collect();
+    for (label, wv) in app.webviews() {
+        if ctx.tab_id(&label).is_some() {
+            frame::set_holes(&wv, &holes);
+        }
+    }
+    Ok(())
+}
+
 /// One tab webview rect (logical px) of a split layout.
 #[derive(serde::Deserialize, Clone)]
 struct PaneRect {
@@ -624,6 +638,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         perf::perf_set_limits,
         perf::perf_stats,
         set_viewport,
+        set_page_holes,
         set_layout,
         private::private_open,
         private::private_status,
