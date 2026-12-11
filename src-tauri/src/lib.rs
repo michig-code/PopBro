@@ -1,3 +1,5 @@
+mod ai;
+mod ai_stream;
 mod blocker;
 mod blocker_rules;
 mod paths;
@@ -238,6 +240,7 @@ pub fn run() {
         .manage(ViewportState::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
+        .manage(ai::AiState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             tab_create,
@@ -249,6 +252,12 @@ pub fn run() {
             tab_hide_all,
             tab_close,
             set_viewport,
+            ai::ai_get_config,
+            ai::ai_set_config,
+            ai::ai_set_key,
+            ai::ai_clear_key,
+            ai::ai_chat,
+            ai::ai_cancel,
             blocker::blocker_set_enabled,
             blocker::blocker_status,
             vault::vault_status,

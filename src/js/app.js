@@ -98,6 +98,7 @@ function renderTabs() {
     el.addEventListener('animationend', () => el.remove(), { once: true });
   });
   document.getElementById('tile-tabs').textContent = tabs.length;
+  if (typeof aiSyncContext === 'function') aiSyncContext();
 }
 
 function syncChrome() {
@@ -109,6 +110,7 @@ function syncChrome() {
   document.getElementById('btn-reload').classList.toggle('loading', !!t.loading);
   $viewport.classList.toggle('has-page', !!t.url);
   syncShield();
+  if (typeof aiSyncContext === 'function') aiSyncContext();
 }
 
 function showActiveNative() {
@@ -634,12 +636,18 @@ document.getElementById('btn-forward').onclick = () => invoke('tab_forward', { i
 const reload = () => { const t = getTab(activeId); if (t && t.url) invoke('tab_reload', { id: t.id }); };
 document.getElementById('btn-reload').onclick = reload;
 $url.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { navigate($url.value); $url.blur(); }
+  if (e.key === 'Enter') {
+    if (typeof aiHandleUrlInput === 'function' && aiHandleUrlInput($url.value, e.shiftKey)) { syncChrome(); $url.blur(); return; }
+    navigate($url.value); $url.blur();
+  }
   if (e.key === 'Escape') { syncChrome(); $url.blur(); }
 });
 $url.addEventListener('focus', () => $url.select());
 document.querySelector('.start-search input').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { navigate(e.target.value); e.target.value = ''; }
+  if (e.key === 'Enter') {
+    if (typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(e.target.value, e.shiftKey)) { e.target.value = ''; return; }
+    navigate(e.target.value); e.target.value = '';
+  }
 });
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();

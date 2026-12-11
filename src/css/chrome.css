@@ -94,7 +94,7 @@
 }
 .dynamic-island:hover,
 .dynamic-island:focus-visible {
-  width: 460px;
+  width: 540px;
   height: 132px;
   border-radius: 0 0 28px 28px;
   outline: none;
@@ -125,7 +125,7 @@
   position: absolute;
   inset: 34px 14px 12px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   grid-template-rows: 1fr auto;
   gap: 8px;
   opacity: 0;
@@ -298,6 +298,8 @@
 }
 
 /* ---------- Page area ---------- */
+.stage { display: flex; min-height: 0; min-width: 0; }
+.stage > .viewport { flex: 1; min-width: 0; }
 .viewport {
   border-radius: var(--viewport-radius);
   overflow: hidden;

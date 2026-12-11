@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/themes/themes.css" />
   <link rel="stylesheet" href="css/chrome.css" />
+  <link rel="stylesheet" href="css/ai.css" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -42,6 +43,10 @@
             <span class="tile-icon" data-icon="tabs"></span>
             <div><b id="tile-tabs">1</b><small>Tabs offen</small></div>
           </div>
+          <button class="island-tile island-action" id="tile-summary" type="button">
+            <span class="tile-icon" data-icon="spark"></span>
+            <div><b data-i18n="ai.islandSummary">Zusammenfassen</b><small data-i18n="ai.islandSummarySub">mit KI</small></div>
+          </button>
           <div class="island-clock" id="island-clock">--:--</div>
         </div>
       </div>
@@ -65,13 +70,13 @@
 
       <label class="urlbar">
         <span class="url-icon" data-icon="lock"></span>
-        <input id="url" type="text" spellcheck="false" placeholder="Suchen oder Adresse eingeben" autocomplete="off" />
+        <input id="url" type="text" spellcheck="false" placeholder="Suchen oder Adresse eingeben" data-i18n-placeholder="ai.urlPlaceholder" autocomplete="off" />
         <button class="ico small" id="btn-bookmark" title="Lesezeichen"><span data-icon="bookmark"></span></button>
       </label>
 
       <div class="group">
         <button class="ico" id="btn-ext" title="Erweiterungen"><span data-icon="puzzle"></span></button>
-        <button class="ico" id="btn-sidebar" title="Seitenleiste"><span data-icon="sidebar"></span></button>
+        <button class="ico" id="btn-sidebar" title="Seitenleiste" data-i18n-title="ai.sidebarToggle"><span data-icon="sidebar"></span></button>
         <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
         <button class="ico" id="btn-menu" title="Menü"><span data-icon="menu"></span></button>
       </div>
@@ -85,6 +90,7 @@
     </div>
 
     <!-- Page area (Phase 2: real WebView2 tab views are placed here) -->
+    <div class="stage" id="stage">
     <main class="viewport" id="viewport">
       <section class="startpage">
         <div class="start-clock" id="start-clock">--:--</div>
@@ -96,6 +102,95 @@
         <div class="start-note"><span data-icon="shield"></span> Tracker-Schutz aktiv · Daten verschlüsselt</div>
       </section>
     </main>
+
+    <!-- AI assistant sidebar: opens next to the page, the viewport shrinks -->
+    <aside class="ai-panel" id="ai-panel" aria-label="KI-Assistent" data-i18n-aria="ai.title" inert>
+      <div class="ai-inner">
+        <header class="ai-head">
+          <span class="ai-orb" aria-hidden="true"></span>
+          <div class="ai-head-text">
+            <b data-i18n="ai.title"></b>
+            <button class="ai-chip" id="ai-chip" type="button" data-i18n-title="ai.chipTitle"><i></i><span id="ai-chip-text">…</span></button>
+          </div>
+          <button class="ico small" id="ai-new" type="button" data-i18n-title="ai.newChat"><span data-icon="plus"></span></button>
+          <button class="ico small" id="ai-gear" type="button" data-i18n-title="ai.settings"><span data-icon="gear"></span></button>
+          <button class="ico small" id="ai-close" type="button" data-i18n-title="ai.close"><span data-icon="close"></span></button>
+        </header>
+
+        <section class="ai-view ai-chat" id="ai-chat-view">
+          <div class="ai-scroll" id="ai-scroll">
+            <div class="ai-empty" id="ai-empty">
+              <div class="ai-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="ai-hero-orb" aria-hidden="true"></div>
+              <h2 data-i18n="ai.emptyTitle"></h2>
+              <p data-i18n="ai.emptySub"></p>
+              <div class="ai-suggest" id="ai-suggest"></div>
+            </div>
+            <div class="ai-list" id="ai-list" role="log" aria-live="polite"></div>
+          </div>
+          <div class="ai-composer">
+            <div class="ai-ctx-row">
+              <span class="ai-ctx" id="ai-ctx" hidden><span data-icon="doc"></span><span id="ai-ctx-text"></span></span>
+              <button class="ai-pill" id="ai-summarize" type="button"><span data-icon="spark"></span><span data-i18n="ai.summarize"></span></button>
+            </div>
+            <div class="ai-input-row">
+              <textarea id="ai-input" rows="1" data-i18n-placeholder="ai.inputPlaceholder" spellcheck="false"></textarea>
+              <button class="ai-send" id="ai-send" type="button" data-i18n-title="ai.send"><span data-icon="send"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="ai-view ai-settings" id="ai-settings-view" hidden>
+          <div class="ai-scroll ai-form">
+            <div class="ai-notice" id="ai-notice" hidden></div>
+
+            <label class="ai-field">
+              <span class="ai-label" data-i18n="ai.provider"></span>
+              <span class="ai-select"><select id="ai-provider">
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="ollama">Ollama (lokal)</option>
+                <option value="compatible" data-i18n="ai.providerCompatible"></option>
+              </select></span>
+            </label>
+
+            <label class="ai-field">
+              <span class="ai-label" data-i18n="ai.model"></span>
+              <input class="ai-text" id="ai-model" type="text" spellcheck="false" autocomplete="off" list="ai-model-list" />
+              <datalist id="ai-model-list"></datalist>
+              <div class="ai-model-chips" id="ai-model-chips"></div>
+            </label>
+
+            <label class="ai-field" id="ai-url-field">
+              <span class="ai-label" data-i18n="ai.baseUrl"></span>
+              <input class="ai-text" id="ai-baseurl" type="text" spellcheck="false" autocomplete="off" />
+            </label>
+
+            <div class="ai-field" id="ai-key-field">
+              <span class="ai-label" data-i18n="ai.apiKey"></span>
+              <div class="ai-key-status" id="ai-key-status"></div>
+              <div class="ai-key-row">
+                <input class="ai-text" id="ai-key" type="password" spellcheck="false" autocomplete="off" data-i18n-placeholder="ai.keyPlaceholder" />
+                <button class="menu-btn" id="ai-key-save" type="button" data-i18n="ai.save"></button>
+                <button class="menu-btn ghost" id="ai-key-clear" type="button" data-i18n="ai.remove"></button>
+              </div>
+              <small class="ai-hint"><span data-icon="lock"></span><span data-i18n="ai.keyHint"></span></small>
+            </div>
+
+            <label class="ai-toggle">
+              <span class="ai-toggle-text"><b data-i18n="ai.includePage"></b><small data-i18n="ai.includePageSub"></small></span>
+              <input type="checkbox" id="ai-include" checked />
+              <i class="switch" aria-hidden="true"></i>
+            </label>
+
+            <div class="ai-msg-line" id="ai-settings-msg" role="status"></div>
+            <button class="menu-btn ai-done" id="ai-settings-done" type="button" data-i18n="ai.done"></button>
+          </div>
+        </section>
+      </div>
+    </aside>
+    </div>
   </div>
 
 
@@ -180,8 +275,10 @@
     <div class="lock-foot"><span data-icon="shield"></span>Lokal verschlüsselt · AES-256-GCM · Argon2id</div>
   </div>
 
+  <script src="js/i18n.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/themes.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/ai.js"></script>
 </body>
 </html>

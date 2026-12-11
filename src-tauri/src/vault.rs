@@ -518,3 +518,19 @@ pub fn set_setting_bool(app: &AppHandle, key: &str, value: bool) -> Result<(), S
         s.settings.insert(key.to_string(), serde_json::Value::Bool(value));
     })
 }
+
+/// Read any JSON setting from the encrypted store (None while locked / unset).
+pub fn setting_json(app: &AppHandle, key: &str) -> Option<serde_json::Value> {
+    with_store(app, false, |s| s.settings.get(key).cloned()).ok().flatten()
+}
+
+/// Persist any JSON setting in the encrypted store (`Null` removes it).
+pub fn set_setting_json(app: &AppHandle, key: &str, value: serde_json::Value) -> Result<(), String> {
+    with_store(app, true, |s| {
+        if value.is_null() {
+            s.settings.remove(key);
+        } else {
+            s.settings.insert(key.to_string(), value);
+        }
+    })
+}
