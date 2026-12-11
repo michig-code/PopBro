@@ -9,7 +9,14 @@ OUT="${2:-shots}"
 mkdir -p "$OUT"
 PKG=com.popbro.browser
 
-shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+# A slow software emulator can show "isn't responding"; answer "Wait".
+dismiss_anr() {
+  local xy
+  xy=$(find_node "^Wait$")
+  if [ -n "$xy" ]; then adb shell input tap $xy; echo "ANR dialog dismissed"; echo "$1" >> "$OUT/anr.txt"; sleep 2; fi
+}
+
+shot() { sleep "${2:-2}"; dismiss_anr "$1"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
 
 # center of the first node whose text or content-desc matches $1 (regex)
 find_node() {
