@@ -190,8 +190,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
             insets
         }
 
-        (activity as? AppCompatActivity)?.onBackPressedDispatcher?.addCallback(
-            activity,
+        val owner = activity as? AppCompatActivity
+        owner?.onBackPressedDispatcher?.addCallback(
+            owner,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     if (customView != null) {
