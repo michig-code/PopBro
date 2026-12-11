@@ -1,0 +1,504 @@
+//! PopBro vault: all browser data is encrypted with a key derived from the
+//! user's browser password (crypto details in vault_crypto.rs).
+//!
+//! Files (see paths.rs): vault.json, store.enc (bookmarks/settings),
+//! profile.enc (tar of the WebView2 tab profile).
+//!
+//! Lifecycle
+//! * Locked (startup): no key in memory, no `session/` directory, tab
+//!   webviews refused (`require_unlocked`).
+//! * Unlock: Argon2id → verify → decrypt store.enc into memory and
+//!   profile.enc into `session/profile`, then the UI creates tabs.
+//! * Lock / exit: close every tab webview, wait for WebView2 to let go of
+//!   its files, tar+encrypt `session/profile` → profile.enc (atomic), then
+//!   overwrite and delete `session/`.
+//!
+//! Crash limitation: if PopBro is killed while unlocked (crash, power loss,
+//! task manager), `session/profile` stays on disk IN PLAINTEXT until the next
+//! successful unlock. On that unlock it is the newest state, so it is reused
+//! instead of profile.enc and gets encrypted at the next lock. We cannot do
+//! better without the key, which only exists after the password is entered.
+//! Likewise WebView2 keeps its working files (cookies DB, small caches) in
+//! plaintext inside `session/` while unlocked; disk caches are minimised via
+//! browser args (lib.rs) and cache dirs are never archived.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, EventTarget, Manager};
+use zeroize::Zeroizing;
+
+use crate::paths;
+use crate::vault_crypto::{self as vc, Key, VaultFile};
+
+const MIN_PASSWORD_CHARS: usize = 8;
+const WRONG_PASSWORD: &str = "Falsches Passwort";
+const REKEY_MARKER: &str = "rekey.commit";
+const REKEY_FILES: [&str; 3] = ["store.enc", "profile.enc", "vault.json"];
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Bookmark {
+    pub title: String,
+    pub url: String,
+    /// unix seconds
+    pub added: u64,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Store {
+    #[serde(default)]
+    bookmarks: Vec<Bookmark>,
+    #[serde(default)]
+    settings: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Default)]
+struct Inner {
+    key: Option<Key>,
+    store: Store,
+    locking: bool,
+}
+
+#[derive(Default)]
+pub struct VaultState {
+    inner: Mutex<Inner>,
+    /// serialises unlock / lock / setup / change-password
+    op: Mutex<()>,
+    exit_started: AtomicBool,
+    exit_done: AtomicBool,
+}
+
+#[derive(Serialize)]
+pub struct VaultStatus {
+    initialized: bool,
+    unlocked: bool,
+}
+
+/* -------------------------------------------------------------- helpers */
+
+struct Files {
+    root: PathBuf,
+}
+
+impl Files {
+    fn new(app: &AppHandle) -> Self {
+        Files { root: paths::data_root(app) }
+    }
+    fn vault(&self) -> PathBuf {
+        self.root.join("vault.json")
+    }
+    fn store(&self) -> PathBuf {
+        self.root.join("store.enc")
+    }
+    fn profile_enc(&self) -> PathBuf {
+        self.root.join("profile.enc")
+    }
+    fn session(&self) -> PathBuf {
+        self.root.join("session")
+    }
+    fn profile(&self) -> PathBuf {
+        self.session().join("profile")
+    }
+}
+
+fn state(app: &AppHandle) -> tauri::State<'_, VaultState> {
+    app.state::<VaultState>()
+}
+
+fn read_vault_file(path: &Path) -> Result<VaultFile, String> {
+    let raw = fs::read(path).map_err(|e| format!("vault.json: {e}"))?;
+    serde_json::from_slice(&raw).map_err(|e| format!("vault.json: {e}"))
+}
+
+fn write_json_atomic<T: Serialize>(path: &Path, v: &T) -> Result<(), String> {
+    let data = serde_json::to_vec_pretty(v).map_err(|e| e.to_string())?;
+    vc::atomic_write(path, |f| std::io::Write::write_all(f, &data)).map_err(|e| e.to_string())
+}
+
+fn save_store(path: &Path, key: &Key, store: &Store) -> Result<(), String> {
+    let plain = Zeroizing::new(serde_json::to_vec(store).map_err(|e| e.to_string())?);
+    let ct = vc::encrypt_bytes(key, &plain).map_err(|e| e.to_string())?;
+    vc::atomic_write(path, |f| std::io::Write::write_all(f, &ct)).map_err(|e| e.to_string())
+}
+
+fn load_store(path: &Path, key: &Key) -> Result<Store, String> {
+    if !path.exists() {
+        return Ok(Store::default());
+    }
+    let ct = fs::read(path).map_err(|e| e.to_string())?;
+    let plain = vc::decrypt_bytes(key, &ct).map_err(|e| format!("store.enc beschädigt: {e}"))?;
+    serde_json::from_slice(&plain).map_err(|e| format!("store.enc: {e}"))
+}
+
+fn emit_ui(app: &AppHandle, event: &str) {
+    let _ = app.emit_to(EventTarget::webview("ui"), event, ());
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+async fn blocking<T, F>(f: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Called once from setup(): finish an interrupted password change and
+/// drop leftovers of interrupted atomic writes / unpacks.
+pub fn init(app: &AppHandle) {
+    let f = Files::new(app);
+    let marker = f.root.join(REKEY_MARKER);
+    for name in REKEY_FILES {
+        let target = f.root.join(name);
+        let mut new = target.clone().into_os_string();
+        new.push(".new");
+        let new = PathBuf::from(new);
+        if new.exists() {
+            if marker.exists() {
+                // commit point was reached: roll forward
+                let _ = fs::rename(&new, &target);
+            } else {
+                // crashed before commit: old files are intact
+                let _ = fs::remove_file(&new);
+            }
+        }
+        let mut tmp = target.into_os_string();
+        tmp.push(".tmp");
+        let _ = fs::remove_file(PathBuf::from(tmp));
+    }
+    let _ = fs::remove_file(&marker);
+    let _ = vc::wipe_dir(&f.session().join("profile.part"));
+}
+
+pub fn is_unlocked(app: &AppHandle) -> bool {
+    let st = state(app);
+    let g = st.inner.lock().unwrap();
+    g.key.is_some() && !g.locking
+}
+
+pub fn require_unlocked(app: &AppHandle) -> Result<(), String> {
+    if is_unlocked(app) {
+        Ok(())
+    } else {
+        Err("Tresor ist gesperrt".into())
+    }
+}
+
+fn check_new_password(pw: &str) -> Result<(), String> {
+    if pw.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(format!("Mindestens {MIN_PASSWORD_CHARS} Zeichen"));
+    }
+    Ok(())
+}
+
+/// Retry `f` with backoff: WebView2 processes release file handles a moment
+/// after their controllers are closed (ERROR_SHARING_VIOLATION meanwhile).
+fn with_retries<F: FnMut(bool) -> std::io::Result<()>>(mut f: F) -> std::io::Result<()> {
+    const ATTEMPTS: u32 = 8;
+    let mut delay = Duration::from_millis(200);
+    for i in 0..ATTEMPTS {
+        let last = i + 1 == ATTEMPTS;
+        match f(last) {
+            Ok(()) => return Ok(()),
+            Err(e) if last => return Err(e),
+            Err(_) => {
+                std::thread::sleep(delay);
+                delay = (delay * 2).min(Duration::from_secs(2));
+            }
+        }
+    }
+    unreachable!()
+}
+
+fn close_tab_webviews(app: &AppHandle) {
+    for (label, wv) in app.webviews() {
+        if label.starts_with("tab-") {
+            let _ = wv.close();
+        }
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        let open = app.webviews();
+        if !open.keys().any(|l| l.starts_with("tab-")) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // give the WebView2 browser process time to flush + exit
+    std::thread::sleep(Duration::from_millis(500));
+}
+
+/// Lock: close tabs, encrypt the profile, wipe plaintext, forget the key.
+/// Blocking: call from a worker thread, never the main thread.
+pub fn lock_now(app: &AppHandle) -> Result<(), String> {
+    let st = state(app);
+    let _op = st.op.lock().unwrap();
+    let key = {
+        let mut g = st.inner.lock().unwrap();
+        let Some(k) = g.key.as_ref() else { return Ok(()) };
+        let k = Zeroizing::new(**k);
+        g.locking = true;
+        k
+    };
+    emit_ui(app, "vault-locking");
+    close_tab_webviews(app);
+
+    let f = Files::new(app);
+    let res = (|| -> Result<(), String> {
+        if f.profile().exists() {
+            with_retries(|lenient| vc::seal_dir(&key, &f.profile(), &f.profile_enc(), lenient))
+                .map_err(|e| format!("Profil konnte nicht verschlüsselt werden: {e}"))?;
+        }
+        // Only after profile.enc is safely written. Retry: handles may linger.
+        with_retries(|_| vc::wipe_dir(&f.session()))
+            .map_err(|e| format!("Sitzungsdaten konnten nicht gelöscht werden: {e}"))?;
+        Ok(())
+    })();
+
+    let mut g = st.inner.lock().unwrap();
+    g.locking = false;
+    if res.is_ok() {
+        g.key = None;
+        g.store = Store::default();
+        drop(g);
+        emit_ui(app, "vault-locked");
+    } else {
+        // keep the key + plaintext session so nothing is lost; the UI may
+        // retry. (On exit we quit anyway; crash recovery picks it up.)
+        drop(g);
+        emit_ui(app, "vault-lock-failed");
+    }
+    res
+}
+
+/// Exit hook for CloseRequested("main") / ExitRequested. Returns true if the
+/// caller must prevent the close/exit because we encrypt first and then call
+/// `app.exit(0)` ourselves.
+pub fn begin_exit(app: &AppHandle) -> bool {
+    let st = state(app);
+    if st.exit_done.load(Ordering::SeqCst) {
+        return false;
+    }
+    if st.exit_started.swap(true, Ordering::SeqCst) {
+        return true; // still encrypting
+    }
+    if st.inner.lock().unwrap().key.is_none() {
+        st.exit_done.store(true, Ordering::SeqCst);
+        return false;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = lock_now(&app) {
+            eprintln!("PopBro: lock on exit failed: {e}");
+        }
+        state(&app).exit_done.store(true, Ordering::SeqCst);
+        app.exit(0);
+    });
+    true
+}
+
+/* ------------------------------------------------------------- commands */
+
+#[tauri::command]
+pub fn vault_status(app: AppHandle) -> VaultStatus {
+    VaultStatus {
+        initialized: Files::new(&app).vault().exists(),
+        unlocked: is_unlocked(&app),
+    }
+}
+
+#[tauri::command]
+pub async fn vault_setup(app: AppHandle, password: String) -> Result<(), String> {
+    let password = Zeroizing::new(password);
+    check_new_password(&password)?;
+    blocking(move || {
+        let st = state(&app);
+        let _op = st.op.lock().unwrap();
+        let f = Files::new(&app);
+        if f.vault().exists() {
+            return Err("Tresor ist bereits eingerichtet".into());
+        }
+        let (vf, key) = VaultFile::create(&password)?;
+        let store = Store::default();
+        save_store(&f.store(), &key, &store)?;
+        // Phase-2 builds kept a plaintext profile at <root>/profile: adopt it
+        // so it gets encrypted at the next lock instead of lingering.
+        let legacy = f.root.join("profile");
+        fs::create_dir_all(f.session()).map_err(|e| e.to_string())?;
+        if legacy.is_dir() && !f.profile().exists() {
+            let _ = fs::rename(&legacy, f.profile());
+        }
+        fs::create_dir_all(f.profile()).map_err(|e| e.to_string())?;
+        // vault.json last: it marks the vault as initialised
+        write_json_atomic(&f.vault(), &vf)?;
+        let mut g = st.inner.lock().unwrap();
+        g.key = Some(key);
+        g.store = store;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn vault_unlock(app: AppHandle, password: String) -> Result<(), String> {
+    let password = Zeroizing::new(password);
+    blocking(move || {
+        let st = state(&app);
+        let _op = st.op.lock().unwrap();
+        let f = Files::new(&app);
+        let vf = read_vault_file(&f.vault())?;
+        let Some(key) = vf.open(&password)? else {
+            // small extra delay on top of Argon2 against online guessing
+            std::thread::sleep(Duration::from_millis(800));
+            return Err(WRONG_PASSWORD.into());
+        };
+        // Already unlocked (e.g. a failed lock kept the key): password was
+        // still verified above, so this is no bypass.
+        if st.inner.lock().unwrap().key.is_some() {
+            return Ok(());
+        }
+        let store = load_store(&f.store(), &key)?;
+        if f.profile().is_dir() {
+            // crash recovery: plaintext session from last run is newer than
+            // profile.enc; keep it, it is encrypted at the next lock.
+        } else if f.profile_enc().exists() {
+            fs::create_dir_all(f.session()).map_err(|e| e.to_string())?;
+            vc::open_dir(&key, &f.profile_enc(), &f.profile())
+                .map_err(|e| format!("profile.enc beschädigt: {e}"))?;
+        } else {
+            fs::create_dir_all(f.profile()).map_err(|e| e.to_string())?;
+        }
+        let mut g = st.inner.lock().unwrap();
+        g.key = Some(key);
+        g.store = store;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn vault_lock(app: AppHandle) -> Result<(), String> {
+    blocking(move || lock_now(&app)).await
+}
+
+#[tauri::command]
+pub async fn vault_change_password(
+    app: AppHandle,
+    old: String,
+    new: String,
+) -> Result<(), String> {
+    let old = Zeroizing::new(old);
+    let new = Zeroizing::new(new);
+    check_new_password(&new)?;
+    blocking(move || {
+        let st = state(&app);
+        let _op = st.op.lock().unwrap();
+        let f = Files::new(&app);
+        let vf = read_vault_file(&f.vault())?;
+        let Some(old_key) = vf.open(&old)? else {
+            std::thread::sleep(Duration::from_millis(800));
+            return Err(WRONG_PASSWORD.into());
+        };
+        let (new_vf, new_key) = VaultFile::create(&new)?;
+        let new_path = |name: &str| f.root.join(format!("{name}.new"));
+
+        // 1) everything under the new key into *.new (old files untouched)
+        let store = load_store(&f.store(), &old_key)?;
+        save_store(&new_path("store.enc"), &new_key, &store)?;
+        if f.profile_enc().exists() {
+            vc::rekey_file(&old_key, &new_key, &f.profile_enc(), &new_path("profile.enc"))
+                .map_err(|e| e.to_string())?;
+        }
+        write_json_atomic(&new_path("vault.json"), &new_vf)?;
+        // 2) commit point; init() rolls forward if we crash after this
+        let marker = f.root.join(REKEY_MARKER);
+        vc::atomic_write(&marker, |_| Ok(())).map_err(|e| e.to_string())?;
+        // 3) swap in
+        for name in REKEY_FILES {
+            if new_path(name).exists() {
+                fs::rename(new_path(name), f.root.join(name)).map_err(|e| e.to_string())?;
+            }
+        }
+        let _ = fs::remove_file(&marker);
+
+        let mut g = st.inner.lock().unwrap();
+        if g.key.is_some() {
+            g.key = Some(new_key);
+        }
+        Ok(())
+    })
+    .await
+}
+
+/* ------------------------------------------------------------ bookmarks */
+
+fn with_store<T>(
+    app: &AppHandle,
+    persist: bool,
+    f: impl FnOnce(&mut Store) -> T,
+) -> Result<T, String> {
+    let st = state(app);
+    let mut guard = st.inner.lock().unwrap();
+    let g = &mut *guard;
+    if g.locking {
+        return Err("Tresor ist gesperrt".into());
+    }
+    let key = g.key.as_ref().ok_or("Tresor ist gesperrt")?.clone();
+    let out = f(&mut g.store);
+    if persist {
+        save_store(&Files::new(app).store(), &key, &g.store)?;
+    }
+    Ok(out)
+}
+
+fn normalize_url(url: &str) -> Result<String, String> {
+    let u = tauri::Url::parse(url).map_err(|e| e.to_string())?;
+    match u.scheme() {
+        "http" | "https" => Ok(u.to_string()),
+        s => Err(format!("scheme not allowed: {s}")),
+    }
+}
+
+#[tauri::command]
+pub fn bookmarks_list(app: AppHandle) -> Result<Vec<Bookmark>, String> {
+    with_store(&app, false, |s| s.bookmarks.clone())
+}
+
+#[tauri::command]
+pub fn bookmark_add(app: AppHandle, title: String, url: String) -> Result<(), String> {
+    let url = normalize_url(&url)?;
+    let title: String = title.trim().chars().take(300).collect();
+    with_store(&app, true, |s| {
+        if !s.bookmarks.iter().any(|b| b.url == url) {
+            s.bookmarks.push(Bookmark {
+                title: if title.is_empty() { url.clone() } else { title },
+                url,
+                added: now_secs(),
+            });
+        }
+    })
+}
+
+#[tauri::command]
+pub fn bookmark_remove(app: AppHandle, url: String) -> Result<(), String> {
+    let url = normalize_url(&url).unwrap_or(url);
+    with_store(&app, true, |s| s.bookmarks.retain(|b| b.url != url))
+}
+
+#[tauri::command]
+pub fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
+    let Ok(url) = normalize_url(&url) else { return Ok(false) };
+    with_store(&app, false, |s| s.bookmarks.iter().any(|b| b.url == url))
+}

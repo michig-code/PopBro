@@ -1,4 +1,4 @@
-// PopBro UI logic (Phase 1: look + window controls + demo tabs).
+// PopBro UI logic: window controls, tabs, lock screen (vault), bookmarks, menu.
 const TAURI = window.__TAURI__;
 if (!TAURI) document.documentElement.classList.add('preview');
 
@@ -16,12 +16,16 @@ function setupWindowControls() {
   document.getElementById('win-min').onclick = () => win.minimize();
   document.getElementById('win-max').onclick = async () => { await win.toggleMaximize(); syncMax(); };
   document.getElementById('win-close').onclick = () => win.close();
+  document.getElementById('lock-min').onclick = () => win.minimize();
+  document.getElementById('lock-close').onclick = () => win.close();
   win.onResized(syncMax);
   syncMax();
 }
 
 /* ---------- Native bridge (no-op in browser preview) ---------- */
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => console.warn(cmd, e)) : Promise.resolve());
+/* Like invoke, but errors reach the caller. In preview, a small demo backend. */
+const call = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args) : demoBackend(cmd, args || {}));
 
 /* ---------- Tabs (real webviews via Rust commands) ---------- */
 let tabs = [];
@@ -99,6 +103,7 @@ function renderTabs() {
 function syncChrome() {
   const t = getTab(activeId);
   if (!t) return;
+  syncBookmarkStar();
   if (document.activeElement !== $url) $url.value = t.url;
   document.getElementById('island-host').textContent = hostOf(t.url) || 'Neuer Tab';
   document.getElementById('btn-reload').classList.toggle('loading', !!t.loading);
@@ -185,16 +190,20 @@ function listenNative() {
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
 }
 
-/* ---------- Theme picker: native webview would cover it ---------- */
+/* ---------- Popovers: native webviews would cover them, so hide tabs ---------- */
 function watchPicker() {
   const picker = document.getElementById('theme-picker');
+  const menu = document.getElementById('menu');
   const update = () => {
-    const open = !picker.hidden;
+    const open = !picker.hidden || !menu.hidden || isLocked();
     if (open === pickerOpen) return;
     pickerOpen = open;
     showActiveNative();
   };
-  new MutationObserver(update).observe(picker, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
+  new MutationObserver(update).observe(picker, opts);
+  new MutationObserver(update).observe(menu, opts);
+  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
 /* ---------- Clocks ---------- */
@@ -207,6 +216,328 @@ function tick() {
   document.getElementById('start-date').textContent = now.toLocaleDateString('de-DE', {
     weekday: 'long', day: 'numeric', month: 'long',
   });
+}
+
+/* ---------- Demo backend (browser preview only, no real crypto) ---------- */
+const params = new URLSearchParams(location.search);
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [] };
+function demoBackend(cmd, a) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  switch (cmd) {
+    case 'vault_status': return Promise.resolve({ initialized: demo.initialized, unlocked: demo.unlocked });
+    case 'vault_setup':
+    case 'vault_unlock': return wait(900).then(() => { demo.initialized = demo.unlocked = true; });
+    case 'vault_lock': return wait(700).then(() => { demo.unlocked = false; });
+    case 'vault_change_password': return wait(900);
+    case 'bookmarks_list': return Promise.resolve(demo.bookmarks.slice());
+    case 'bookmark_add':
+      if (!demo.bookmarks.some((b) => b.url === a.url)) demo.bookmarks.push({ title: a.title, url: a.url, added: Date.now() / 1000 | 0 });
+      return Promise.resolve();
+    case 'bookmark_remove': demo.bookmarks = demo.bookmarks.filter((b) => b.url !== a.url); return Promise.resolve();
+    case 'bookmark_is': return Promise.resolve(demo.bookmarks.some((b) => b.url === a.url));
+    default: return Promise.resolve();
+  }
+}
+
+/* ---------- Vault: lock screen ---------- */
+const $ = (sel) => document.querySelector(sel);
+const $lock = $('#lock-card');
+const $pw = $('#lock-pw');
+const $pw2 = $('#lock-pw2');
+const $lockErr = $('#lock-error');
+const $lockBtn = $('#lock-btn');
+let lockMode = 'unlock';
+
+const LOCK_TEXT = {
+  unlock: {
+    title: 'PopBro ist gesperrt',
+    sub: 'Gib dein Browser-Passwort ein, um deine verschlüsselten Daten zu öffnen.',
+    btn: 'Entsperren',
+    busy: 'Entschlüssele …',
+  },
+  setup: {
+    title: 'Browser-Passwort festlegen',
+    sub: 'Damit werden Lesezeichen, Cookies, Verlauf und alle Website-Daten auf diesem Gerät verschlüsselt.',
+    btn: 'Passwort festlegen',
+    busy: 'Verschlüssele …',
+  },
+};
+
+function isLocked() { return document.documentElement.classList.contains('locked'); }
+
+function showLock(mode, busyText = 'Verschlüssele …') {
+  document.documentElement.classList.add('locked');
+  closeMenu();
+  $('#theme-picker').hidden = true;
+  if (mode === 'busy') {
+    $('#lock-title').textContent = 'PopBro wird gesperrt';
+    $('#lock-sub').textContent = 'Deine Browserdaten werden verschlüsselt und vom Datenträger entfernt.';
+    $('#lock-busy-text').textContent = busyText;
+  } else {
+    lockMode = mode;
+    const t = LOCK_TEXT[mode];
+    $('#lock-title').textContent = t.title;
+    $('#lock-sub').textContent = t.sub;
+    $('#lock-btn-text').textContent = t.btn;
+    $pw.placeholder = mode === 'setup' ? 'Neues Browser-Passwort' : 'Browser-Passwort';
+    $pw.value = $pw2.value = '';
+    $lockErr.textContent = '';
+    updateMeter();
+    setTimeout(() => $pw.focus(), 60);
+  }
+  $lock.dataset.mode = mode;
+  $lock.classList.remove('pending');
+}
+
+function hideLock() {
+  document.documentElement.classList.remove('locked');
+  $pw.value = $pw2.value = '';
+  $pw.blur();
+}
+
+function shake(el) {
+  el.classList.remove('shake');
+  void el.offsetWidth; // restart animation
+  el.classList.add('shake');
+}
+
+function lockError(msg) {
+  $lockErr.textContent = msg;
+  shake($lock);
+  $pw.focus();
+  $pw.select();
+}
+
+function setLockBusy(on) {
+  $lockBtn.classList.toggle('busy', on);
+  $lockBtn.disabled = on;
+  $pw.disabled = $pw2.disabled = on;
+  $('#lock-btn-text').textContent = on ? LOCK_TEXT[lockMode].busy : LOCK_TEXT[lockMode].btn;
+}
+
+function strength(pw) {
+  if (!pw) return 0;
+  let s = Math.min(pw.length, 16) / 16 * 2;
+  s += [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length * 0.5;
+  return Math.min(4, Math.round(s));
+}
+
+function updateMeter() {
+  const lvl = strength($pw.value);
+  const meter = $('#lock-meter');
+  const colors = ['var(--danger)', 'var(--danger)', 'var(--accent-2)', 'var(--accent)', 'var(--ok)'];
+  meter.style.setProperty('--strength', `${$pw.value ? Math.max(8, lvl * 25) : 0}%`);
+  meter.style.setProperty('--meter', colors[lvl]);
+  $('#lock-meter-text').textContent = $pw.value ? ['Sehr schwach', 'Schwach', 'Okay', 'Gut', 'Stark'][lvl] : '';
+}
+
+async function submitLock(e) {
+  e.preventDefault();
+  if ($lockBtn.disabled) return;
+  const pw = $pw.value;
+  if (!pw) return lockError('Bitte gib ein Passwort ein.');
+  if (lockMode === 'setup') {
+    if ([...pw].length < 8) return lockError('Mindestens 8 Zeichen.');
+    if (pw !== $pw2.value) return lockError('Die Passwörter stimmen nicht überein.');
+  }
+  $lockErr.textContent = '';
+  setLockBusy(true);
+  try {
+    await call(lockMode === 'setup' ? 'vault_setup' : 'vault_unlock', { password: pw });
+    hideLock();
+    startBrowsing();
+  } catch (err) {
+    setLockBusy(false);
+    lockError(String(err));
+    return;
+  }
+  setLockBusy(false);
+}
+
+function setupLockScreen() {
+  $('#lock-form').addEventListener('submit', submitLock);
+  $pw.addEventListener('input', () => { updateMeter(); $lockErr.textContent = ''; });
+  $pw2.addEventListener('input', () => { $lockErr.textContent = ''; });
+  $('#lock-eye').onclick = () => {
+    const show = $pw.type === 'password';
+    $pw.type = $pw2.type = show ? 'text' : 'password';
+    const ic = $('#lock-eye span');
+    ic.dataset.icon = show ? 'eye-off' : 'eye';
+    ic.innerHTML = popbroIcon(ic.dataset.icon);
+    $pw.focus();
+  };
+  if (TAURI) {
+    TAURI.event.listen('vault-locking', () => { if (!isLocked()) { resetTabs(); showLock('busy'); } });
+    TAURI.event.listen('vault-locked', () => { if ($lock.dataset.mode === 'busy') showLock('unlock'); });
+  }
+}
+
+function resetTabs() {
+  tabs = [];
+  activeId = null;
+  starUrl = null;
+  renderTabs();
+}
+
+function startBrowsing() {
+  resetTabs();
+  newTab();
+}
+
+async function lockNow() {
+  if (isLocked()) return;
+  resetTabs();
+  showLock('busy');
+  try {
+    await call('vault_lock');
+    showLock('unlock');
+  } catch (err) {
+    // vault stays unlocked (nothing lost): go back to browsing, report it
+    hideLock();
+    startBrowsing();
+    openMenu();
+    $('#menu-msg').textContent = `Sperren fehlgeschlagen: ${err}`;
+  }
+}
+
+async function initVault() {
+  if (!TAURI && params.get('lock') === 'off') { hideLock(); startBrowsing(); return; }
+  try {
+    const st = await call('vault_status');
+    if (st.unlocked) { hideLock(); startBrowsing(); }
+    else showLock(st.initialized ? 'unlock' : 'setup');
+  } catch (err) {
+    showLock('unlock');
+    lockError(String(err));
+  }
+}
+
+/* ---------- Bookmarks (stored encrypted in store.enc) ---------- */
+let starUrl = null;
+const $star = $('#btn-bookmark');
+
+async function syncBookmarkStar() {
+  const t = getTab(activeId);
+  const url = (t && t.url) || '';
+  if (url === starUrl) return;
+  starUrl = url;
+  if (!url) { $star.classList.remove('active'); return; }
+  const is = await call('bookmark_is', { url }).catch(() => false);
+  if (starUrl === url) $star.classList.toggle('active', !!is);
+}
+
+async function toggleBookmark() {
+  const t = getTab(activeId);
+  if (!t || !t.url) return;
+  const on = $star.classList.contains('active');
+  try {
+    if (on) await call('bookmark_remove', { url: t.url });
+    else await call('bookmark_add', { title: t.title, url: t.url });
+    $star.classList.toggle('active', !on);
+    $star.classList.remove('pop');
+    void $star.offsetWidth;
+    $star.classList.add('pop');
+  } catch (err) {
+    console.warn('bookmark', err);
+  }
+}
+
+async function renderBookmarks() {
+  const box = $('#menu-bookmarks');
+  const list = await call('bookmarks_list').catch(() => []);
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<div class="menu-empty">Noch keine Lesezeichen. Tippe auf das Lesezeichen-Symbol in der Adressleiste.</div>';
+    return;
+  }
+  list.slice().sort((a, b) => b.added - a.added).slice(0, 12).forEach((b) => {
+    const el = document.createElement('button');
+    el.className = 'menu-item';
+    el.title = b.url;
+    const host = hostOf(b.url);
+    const img = new Image();
+    img.alt = '';
+    img.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
+    img.onerror = () => { const s = document.createElement('span'); s.innerHTML = popbroIcon('globe'); img.replaceWith(s); };
+    const title = document.createElement('span');
+    title.className = 'bm-title';
+    title.textContent = b.title || host;
+    el.append(img, title);
+    el.onclick = () => { closeMenu(); navigate(b.url); };
+    box.appendChild(el);
+  });
+}
+
+/* ---------- Main menu ---------- */
+const $menu = $('#menu');
+
+function openMenu() {
+  const r = $('#btn-menu').getBoundingClientRect();
+  $menu.style.top = `${r.bottom + 10}px`;
+  $menu.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
+  $menu.hidden = false;
+  renderBookmarks();
+}
+
+function closeMenu() {
+  if (!$menu || $menu.hidden) return;
+  $menu.hidden = true;
+  $('#menu-msg').textContent = '';
+  togglePwForm(false);
+}
+
+function togglePwForm(show) {
+  const form = $('#pw-form');
+  const open = show ?? form.hidden;
+  form.hidden = !open;
+  $('#menu-pw').classList.toggle('open', open);
+  form.querySelectorAll('input').forEach((i) => { i.value = ''; });
+  $('#pw-msg').textContent = '';
+  if (open) setTimeout(() => $('#pw-old').focus(), 30);
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const form = $('#pw-form');
+  const msg = $('#pw-msg');
+  const btn = $('#pw-submit');
+  if (btn.disabled) return;
+  const old = $('#pw-old').value;
+  const next = $('#pw-new').value;
+  const fail = (t) => { msg.className = 'menu-msg'; msg.textContent = t; shake(form); };
+  if (!old) return fail('Bitte aktuelles Passwort eingeben.');
+  if ([...next].length < 8) return fail('Neues Passwort: mindestens 8 Zeichen.');
+  if (next !== $('#pw-new2').value) return fail('Die neuen Passwörter stimmen nicht überein.');
+  msg.textContent = '';
+  btn.disabled = true;
+  btn.classList.add('busy');
+  try {
+    await call('vault_change_password', { old, new: next });
+    form.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    msg.className = 'menu-msg ok';
+    msg.textContent = 'Passwort geändert. Alle Daten wurden neu verschlüsselt.';
+    setTimeout(() => togglePwForm(false), 1800);
+  } catch (err) {
+    fail(String(err));
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('busy');
+  }
+}
+
+function setupMenu() {
+  $('#btn-menu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if ($menu.hidden) openMenu(); else closeMenu();
+  });
+  $('#theme-btn').addEventListener('click', closeMenu);
+  document.addEventListener('click', (e) => {
+    if (!$menu.hidden && !$menu.contains(e.target)) closeMenu();
+  });
+  $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
+  $('#menu-pw').onclick = () => togglePwForm();
+  $('#pw-cancel').onclick = () => togglePwForm(false);
+  $('#pw-form').addEventListener('submit', changePassword);
 }
 
 /* ---------- Boot ---------- */
@@ -233,13 +564,19 @@ document.querySelector('.start-search input').addEventListener('keydown', (e) =>
 });
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
+  if (isLocked()) return;
+  if (e.key === 'Escape') closeMenu();
+  if (e.ctrlKey && e.shiftKey && k === 'l') { e.preventDefault(); lockNow(); }
+  else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); invoke('tab_back', { id: activeId }); }
   else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); invoke('tab_forward', { id: activeId }); }
   else if (e.key === 'F5' || (e.ctrlKey && k === 'r')) { e.preventDefault(); reload(); }
 });
-newTab();
+setupMenu();
+setupLockScreen();
+document.getElementById('btn-bookmark').onclick = (e) => { e.preventDefault(); toggleBookmark(); };
 tick();
 setInterval(tick, 10_000);
+initVault();

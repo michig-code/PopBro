@@ -1,4 +1,7 @@
-use std::path::PathBuf;
+mod paths;
+mod vault;
+mod vault_crypto;
+
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -6,7 +9,8 @@ use tauri::utils::config::WindowEffectsConfig;
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::{Effect, WindowBuilder};
 use tauri::{
-    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, RunEvent, Url,
+    WebviewUrl, WindowEvent,
 };
 
 #[derive(Serialize)]
@@ -36,17 +40,14 @@ struct Viewport {
 #[derive(Default)]
 struct ViewportState(Mutex<Viewport>);
 
-/// Single place that decides where the (shared) browser profile lives.
-/// Phase 3 will encrypt this directory.
-fn profile_dir(app: &AppHandle) -> PathBuf {
-    let base = app
-        .path()
-        .app_local_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("popbro"));
-    let dir = base.join("profile");
-    let _ = std::fs::create_dir_all(&dir);
-    dir
-}
+/// WebView2 args of every tab webview. All webviews sharing one data dir
+/// must use identical args (else environment creation fails), so this is the
+/// single source. The "ui" webview uses its own data dir (paths::ui_dir) and
+/// thus its own WebView2 environment, which is also what lets the UI stay
+/// alive while the tab profile is locked and its files are encrypted.
+/// Setting args replaces wry's defaults, so they are repeated here.
+const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+--disk-cache-size=1 --media-cache-size=1";
 
 fn tab_label(id: u32) -> String {
     format!("tab-{id}")
@@ -70,6 +71,7 @@ fn parse_web_url(url: &str) -> Result<Url, String> {
 }
 
 fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> {
+    vault::require_unlocked(app)?;
     let window = app.get_window("main").ok_or("main window missing")?;
     let vp = *app.state::<ViewportState>().0.lock().unwrap();
 
@@ -79,7 +81,8 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
     let a_new = app.clone();
 
     let builder = WebviewBuilder::new(tab_label(id), WebviewUrl::External(url))
-        .data_directory(profile_dir(app))
+        .data_directory(paths::profile_dir(app))
+        .additional_browser_args(TAB_BROWSER_ARGS)
         .on_page_load(move |_wv, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             emit_ui(
@@ -226,6 +229,7 @@ fn set_viewport(app: AppHandle, x: f64, y: f64, width: f64, height: f64) {
 pub fn run() {
     tauri::Builder::default()
         .manage(ViewportState::default())
+        .manage(vault::VaultState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             tab_create,
@@ -236,9 +240,27 @@ pub fn run() {
             tab_show,
             tab_hide_all,
             tab_close,
-            set_viewport
+            set_viewport,
+            vault::vault_status,
+            vault::vault_setup,
+            vault::vault_unlock,
+            vault::vault_lock,
+            vault::vault_change_password,
+            vault::bookmarks_list,
+            vault::bookmark_add,
+            vault::bookmark_remove,
+            vault::bookmark_is
         ])
+        .on_window_event(|window, event| {
+            // Encrypt the profile before the main window goes away.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && vault::begin_exit(window.app_handle()) {
+                    api.prevent_close();
+                }
+            }
+        })
         .setup(|app| {
+            vault::init(app.handle());
             let window = WindowBuilder::new(app, "main")
                 .title("PopBro")
                 .inner_size(1280.0, 800.0)
@@ -256,6 +278,7 @@ pub fn run() {
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(
                 WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
+                    .data_directory(paths::ui_dir(app.handle()))
                     .transparent(true)
                     .auto_resize(),
                 LogicalPosition::new(0.0, 0.0),
@@ -263,6 +286,13 @@ pub fn run() {
             )?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running PopBro");
+        .build(tauri::generate_context!())
+        .expect("error while building PopBro")
+        .run(|app, event| {
+            if let RunEvent::ExitRequested { api, .. } = event {
+                if vault::begin_exit(app) {
+                    api.prevent_exit();
+                }
+            }
+        });
 }

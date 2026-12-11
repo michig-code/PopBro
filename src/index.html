@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="pop-dark">
+<html lang="de" data-theme="pop-dark" class="locked">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -100,6 +100,67 @@
   </div>
 
   <div class="theme-picker" id="theme-picker" hidden></div>
+
+  <!-- Main menu (glass dropdown under #btn-menu) -->
+  <div class="menu-pop" id="menu" hidden>
+    <div class="menu-head"><span data-icon="bookmark"></span>Lesezeichen</div>
+    <div class="menu-bookmarks" id="menu-bookmarks"></div>
+    <div class="menu-sep"></div>
+    <button class="menu-item" id="menu-lock"><span data-icon="lock"></span>Jetzt sperren<kbd>Strg+Shift+L</kbd></button>
+    <div class="menu-msg menu-note" id="menu-msg" role="status"></div>
+    <button class="menu-item" id="menu-pw"><span data-icon="key"></span>Passwort ändern</button>
+    <form class="menu-form" id="pw-form" hidden>
+      <input type="password" id="pw-old" placeholder="Aktuelles Passwort" autocomplete="off" />
+      <input type="password" id="pw-new" placeholder="Neues Passwort (min. 8 Zeichen)" autocomplete="off" />
+      <input type="password" id="pw-new2" placeholder="Neues Passwort wiederholen" autocomplete="off" />
+      <div class="menu-msg" id="pw-msg" role="status"></div>
+      <div class="menu-form-actions">
+        <button type="button" class="menu-btn ghost" id="pw-cancel">Abbrechen</button>
+        <button type="submit" class="menu-btn" id="pw-submit"><span class="btn-text">Ändern</span><span class="spinner"></span></button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Lock screen: shown before anything else until the vault is unlocked -->
+  <div class="lock-screen" id="lock" data-tauri-drag-region>
+    <div class="lock-wincontrols">
+      <button class="ico win" id="lock-min" title="Minimieren"><span data-icon="min"></span></button>
+      <button class="ico win close" id="lock-close" title="Schließen"><span data-icon="close"></span></button>
+    </div>
+
+    <div class="lock-card pending" id="lock-card" data-mode="unlock">
+      <div class="lock-logo"><span data-icon="lock"></span></div>
+      <h1 class="lock-title" id="lock-title">PopBro ist gesperrt</h1>
+      <p class="lock-sub" id="lock-sub">Gib dein Browser-Passwort ein, um deine verschlüsselten Daten zu öffnen.</p>
+
+      <form class="lock-form" id="lock-form" autocomplete="off">
+        <label class="lock-field">
+          <span data-icon="key"></span>
+          <input id="lock-pw" type="password" placeholder="Browser-Passwort" spellcheck="false" />
+          <button type="button" class="lock-eye" id="lock-eye" title="Passwort anzeigen" tabindex="-1"><span data-icon="eye"></span></button>
+        </label>
+        <div class="lock-meter" id="lock-meter"><i></i><small id="lock-meter-text"></small></div>
+        <label class="lock-field setup-only">
+          <span data-icon="check"></span>
+          <input id="lock-pw2" type="password" placeholder="Passwort wiederholen" spellcheck="false" />
+        </label>
+        <div class="lock-error" id="lock-error" role="alert"></div>
+        <button class="lock-btn" id="lock-btn" type="submit">
+          <span class="btn-text" id="lock-btn-text">Entsperren</span>
+          <span class="spinner"></span>
+        </button>
+      </form>
+
+      <div class="lock-busy" id="lock-busy"><span class="spinner big"></span><span id="lock-busy-text">Verschlüssele …</span></div>
+
+      <p class="lock-note setup-only">
+        <span data-icon="warn"></span>
+        <span>Das Passwort kann <b>nicht wiederhergestellt</b> werden. Ohne es sind deine Lesezeichen, Cookies und Website-Daten verloren.</span>
+      </p>
+    </div>
+
+    <div class="lock-foot"><span data-icon="shield"></span>Lokal verschlüsselt · AES-256-GCM · Argon2id</div>
+  </div>
 
   <script src="js/icons.js"></script>
   <script src="js/themes.js"></script>
