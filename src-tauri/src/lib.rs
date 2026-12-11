@@ -316,8 +316,8 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         .map_err(|e| e.to_string())?;
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
-    perf::install(app, &tab, &webview);
     ctxmenu::install(app, ctx, Some(id), &webview);
+    perf::install(app, &tab, &webview);
     browsing::on_tab_created(app, &webview);
     siteinfo::install(app, &tab, &webview);
     Ok(webview)
