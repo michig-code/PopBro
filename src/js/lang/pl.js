@@ -40,6 +40,8 @@ registerStrings('pl', {
   'menu.noBookmarks': 'Brak zakładek. Kliknij ikonę zakładki na pasku adresu.',
   'menu.lock': 'Zablokuj teraz',
   'menu.logs': 'Otwórz folder dziennika',
+  'menu.fullscreen': 'Pełny ekran',
+  'fs.hint': 'Naciśnij F11 lub Esc, aby wyjść',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Zmień hasło',
   'menu.lockFailed': 'Nie udało się zablokować: {err}',
@@ -538,4 +540,18 @@ registerStrings("pl", {
   "set.version": "Wersja {v}",
   "set.aboutSub": "Prywatna przeglądarka w stylu Pop!_OS: wszystkie dane zaszyfrowane.",
   "set.open": "Otwórz",
+});
+
+/* Omnibox: suggestions */
+registerStrings('pl', {
+  "omni.sec.suggest": "Podpowiedzi",
+  "omni.sec.history": "Historia",
+  "omni.sec.bookmarks": "Zakładki",
+  "omni.sec.tabs": "Otwarte karty",
+  "omni.switchTab": "Przejdź do karty",
+  "omni.openUrl": "Otwórz adres",
+  "omni.searchWith": "Szukaj w {name}",
+  "omni.remove": "Usuń z historii (Shift+Del)",
+  "set.suggestWeb": "Podpowiedzi wyszukiwania z internetu",
+  "set.suggestWebSub": "Podczas pisania w pasku adresu tekst jest wysyłany do DuckDuckGo, aby uzyskać podpowiedzi. Nigdy w oknach prywatnych.",
 });

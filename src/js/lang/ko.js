@@ -40,6 +40,8 @@ registerStrings('ko', {
   'menu.noBookmarks': '아직 북마크가 없습니다. 주소창의 북마크 아이콘을 눌러 보세요.',
   'menu.lock': '지금 잠그기',
   'menu.logs': '로그 폴더 열기',
+  'menu.fullscreen': '전체 화면',
+  'fs.hint': '종료하려면 F11 또는 Esc를 누르세요',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': '비밀번호 변경',
   'menu.lockFailed': '잠그지 못했습니다: {err}',
@@ -538,4 +540,18 @@ registerStrings("ko", {
   "set.version": "버전 {v}",
   "set.aboutSub": "Pop!_OS 스타일의 비공개 브라우저. 모든 데이터 암호화.",
   "set.open": "열기",
+});
+
+/* Omnibox: suggestions */
+registerStrings('ko', {
+  "omni.sec.suggest": "추천",
+  "omni.sec.history": "방문 기록",
+  "omni.sec.bookmarks": "북마크",
+  "omni.sec.tabs": "열린 탭",
+  "omni.switchTab": "탭으로 전환",
+  "omni.openUrl": "주소 열기",
+  "omni.searchWith": "{name}(으)로 검색",
+  "omni.remove": "방문 기록에서 삭제 (Shift+Del)",
+  "set.suggestWeb": "인터넷 검색어 추천",
+  "set.suggestWebSub": "주소창에 입력하는 동안 추천을 받기 위해 텍스트가 DuckDuckGo로 전송됩니다. 비공개 창에서는 절대 전송되지 않습니다.",
 });

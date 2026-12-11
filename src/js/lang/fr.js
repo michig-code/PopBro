@@ -40,6 +40,8 @@ registerStrings('fr', {
   'menu.noBookmarks': 'Aucun favori pour l’instant. Touchez l’icône de favori dans la barre d’adresse.',
   'menu.lock': 'Verrouiller maintenant',
   'menu.logs': 'Ouvrir le dossier des journaux',
+  'menu.fullscreen': 'Plein écran',
+  'fs.hint': 'Appuyez sur F11 ou Échap pour quitter',
   'menu.lockKbd': 'Ctrl+Maj+L',
   'menu.changePw': 'Changer le mot de passe',
   'menu.lockFailed': 'Échec du verrouillage : {err}',
@@ -538,4 +540,18 @@ registerStrings("fr", {
   "set.version": "Version {v}",
   "set.aboutSub": "Navigateur privé au style Pop!_OS : toutes les données sont chiffrées.",
   "set.open": "Ouvrir",
+});
+
+/* Omnibox: suggestions */
+registerStrings('fr', {
+  "omni.sec.suggest": "Suggestions",
+  "omni.sec.history": "Historique",
+  "omni.sec.bookmarks": "Signets",
+  "omni.sec.tabs": "Onglets ouverts",
+  "omni.switchTab": "Passer à l'onglet",
+  "omni.openUrl": "Ouvrir l'adresse",
+  "omni.searchWith": "Rechercher avec {name}",
+  "omni.remove": "Supprimer de l'historique (Maj+Suppr)",
+  "set.suggestWeb": "Suggestions de recherche depuis Internet",
+  "set.suggestWebSub": "Pendant la saisie dans la barre d'adresse, le texte est envoyé à DuckDuckGo pour obtenir des suggestions. Jamais dans les fenêtres privées.",
 });

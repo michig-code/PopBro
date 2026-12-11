@@ -40,6 +40,8 @@ registerStrings('id', {
   'menu.noBookmarks': 'Belum ada bookmark. Ketuk ikon bookmark di bilah alamat.',
   'menu.lock': 'Kunci sekarang',
   'menu.logs': 'Buka folder log',
+  'menu.fullscreen': 'Layar penuh',
+  'fs.hint': 'Tekan F11 atau Esc untuk keluar',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Ubah kata sandi',
   'menu.lockFailed': 'Gagal mengunci: {err}',
@@ -538,4 +540,18 @@ registerStrings("id", {
   "set.version": "Versi {v}",
   "set.aboutSub": "Peramban privat bergaya Pop!_OS: semua data terenkripsi.",
   "set.open": "Buka",
+});
+
+/* Omnibox: suggestions */
+registerStrings('id', {
+  "omni.sec.suggest": "Saran",
+  "omni.sec.history": "Riwayat",
+  "omni.sec.bookmarks": "Markah",
+  "omni.sec.tabs": "Tab terbuka",
+  "omni.switchTab": "Beralih ke tab",
+  "omni.openUrl": "Buka alamat",
+  "omni.searchWith": "Cari dengan {name}",
+  "omni.remove": "Hapus dari riwayat (Shift+Del)",
+  "set.suggestWeb": "Saran pencarian dari internet",
+  "set.suggestWebSub": "Saat Anda mengetik di bilah alamat, teks dikirim ke DuckDuckGo untuk mendapatkan saran. Tidak pernah di jendela pribadi.",
 });

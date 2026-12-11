@@ -40,6 +40,8 @@ registerStrings('uk', {
   'menu.noBookmarks': 'Закладок поки немає. Натисніть значок закладки в адресному рядку.',
   'menu.lock': 'Заблокувати',
   'menu.logs': 'Відкрити теку журналу',
+  'menu.fullscreen': 'Повноекранний режим',
+  'fs.hint': 'Натисніть F11 або Esc, щоб вийти',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Змінити пароль',
   'menu.lockFailed': 'Не вдалося заблокувати: {err}',
@@ -538,4 +540,18 @@ registerStrings("uk", {
   "set.version": "Версія {v}",
   "set.aboutSub": "Приватний браузер у стилі Pop!_OS: усі дані зашифровано.",
   "set.open": "Відкрити",
+});
+
+/* Omnibox: suggestions */
+registerStrings('uk', {
+  "omni.sec.suggest": "Підказки",
+  "omni.sec.history": "Історія",
+  "omni.sec.bookmarks": "Закладки",
+  "omni.sec.tabs": "Відкриті вкладки",
+  "omni.switchTab": "Перейти на вкладку",
+  "omni.openUrl": "Відкрити адресу",
+  "omni.searchWith": "Шукати в {name}",
+  "omni.remove": "Видалити з історії (Shift+Del)",
+  "set.suggestWeb": "Пошукові підказки з інтернету",
+  "set.suggestWebSub": "Поки ви вводите текст в адресному рядку, він надсилається до DuckDuckGo для отримання підказок. Ніколи в приватних вікнах.",
 });

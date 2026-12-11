@@ -63,6 +63,84 @@ function reportError(what, err) {
 window.addEventListener('error', (e) => reportError('JS', e.message));
 window.addEventListener('unhandledrejection', (e) => reportError('JS', e.reason));
 /* F12 / Ctrl+Shift+I: PopBro DevTools (js/devtools.js); Ctrl+Shift+Alt+I: the UI's own WebView2 tools. */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) setAppFullscreen(!appFs); }
+  // Esc leaves fullscreen unless it is closing a popover first
+  else if (e.key === 'Escape' && appFs && !pickerOpen) setAppFullscreen(false);
+});
+
+/* ---------- Fullscreen ----------
+   App fullscreen (F11 / menu): the window goes fullscreen and the chrome
+   hides (html.fullscreen); the page view follows via set_viewport. A video's
+   own fullscreen button is handled natively ("tab-fullscreen"): that page
+   view covers the whole window until the video leaves fullscreen. While the
+   keyboard focus is inside a page, F11 / Esc arrive as "fs-key". */
+let appFs = false;
+let elemFs = false;
+
+function applyFsClass() {
+  const root = document.documentElement;
+  root.classList.toggle('fullscreen', appFs || elemFs);
+  root.classList.toggle('elem-fs', elemFs);
+  if (!appFs) root.classList.remove('fs-peek');
+  // the radius changes with the class even when the size does not
+  requestAnimationFrame(() => { if (typeof syncViewport === 'function') syncViewport(); });
+}
+
+function setAppFullscreen(on) {
+  on = !!on;
+  if (on === appFs) return;
+  appFs = on;
+  applyFsClass();
+  if (TAURI) TAURI.core.invoke('win_set_fullscreen', { on }).catch((e) => reportError('win_set_fullscreen', e));
+  if (on) fsHint();
+  else { clearTimeout(fsHint.t); document.getElementById('fs-hint')?.remove(); document.documentElement.classList.remove('fs-hinting'); }
+}
+
+function fsHint() {
+  let el = document.getElementById('fs-hint');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fs-hint';
+    el.className = 'fs-hint';
+    document.body.appendChild(el);
+  }
+  el.textContent = tr('fs.hint');
+  el.classList.remove('out');
+  // the native page view covers the UI: a short band above the page holds the hint
+  const root = document.documentElement;
+  root.classList.add('fs-hinting');
+  clearTimeout(fsHint.t);
+  fsHint.t = setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => { el.remove(); root.classList.remove('fs-hinting'); }, 350);
+  }, 2000);
+}
+
+/* Mouse at the top edge in app fullscreen: show the chrome again (it pushes
+   the page down) until the pointer goes back into the page. */
+function setupFullscreenPeek() {
+  const root = document.documentElement;
+  let hideT = 0;
+  const hideSoon = () => {
+    clearTimeout(hideT);
+    hideT = setTimeout(() => {
+      if (pickerOpen || document.activeElement === $url) return;
+      root.classList.remove('fs-peek');
+    }, 700);
+  };
+  document.addEventListener('mousemove', (e) => {
+    if (!appFs || elemFs) return;
+    if (!root.classList.contains('fs-peek')) {
+      if (e.clientY <= 2) { clearTimeout(hideT); root.classList.add('fs-peek'); }
+      return;
+    }
+    const top = $viewport.getBoundingClientRect().top;
+    if (e.clientY > top + 4) hideSoon(); else clearTimeout(hideT);
+  });
+  // the pointer moved into the native page view
+  document.documentElement.addEventListener('mouseleave', () => { if (appFs && root.classList.contains('fs-peek')) hideSoon(); });
+}
 
 /* ---------- Native bridge (no-op in browser preview) ---------- */
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => { console.warn(cmd, e); if (/^(tab_|set_layout|aiweb_|ext_|private_|guard_proceed)/.test(cmd)) reportError(cmd, e); }) : Promise.resolve());
@@ -225,7 +303,9 @@ function navigate(raw) {
 /* ---------- Viewport sync ---------- */
 function syncViewport() {
   const r = $viewport.getBoundingClientRect();
-  invoke('set_viewport', { x: r.x, y: r.y, width: r.width, height: r.height });
+  // the native page view gets the same rounded corners as the glass frame
+  const radius = parseFloat(getComputedStyle($viewport).borderTopLeftRadius) || 0;
+  invoke('set_viewport', { x: r.x, y: r.y, width: r.width, height: r.height, radius });
   if (typeof splitRelayout === 'function') splitRelayout();
 }
 
@@ -266,6 +346,11 @@ function listenNative() {
     if (id === activeId) syncShield();
   });
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
+  listen('tab-fullscreen', ({ payload: { on } }) => { elemFs = !!on; applyFsClass(); });
+  listen('fs-key', ({ payload: { key } }) => {
+    if (key === 'F11') setAppFullscreen(!appFs);
+    else if (key === 'Escape' && appFs) setAppFullscreen(false);
+  });
 }
 
 /* ---------- Popovers: native webviews would cover them, so hide tabs ----------
@@ -295,7 +380,16 @@ async function setPickerOpen(open, allowSnap = true) {
     if (allowSnap && t && t.url && !blocked) {
       const url = await invoke('tab_snapshot', { id: t.id });
       if (seq !== pickerSeq) return; // closed again meanwhile
-      if (url && !isLocked()) { snap.src = url; snap.hidden = false; }
+      if (url && !isLocked()) {
+        // Decode and paint the still image BEFORE the native view goes away,
+        // otherwise the start page flashes for a frame.
+        snap.src = url;
+        try { await snap.decode(); } catch { /* show anyway */ }
+        if (seq !== pickerSeq) return;
+        snap.hidden = false;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (seq !== pickerSeq) return;
+      }
     }
   }
   pickerOpen = open;
@@ -308,8 +402,9 @@ function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
   const extPop = document.getElementById('ext-pop');
+  const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden;
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden;
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -317,6 +412,7 @@ function watchPicker() {
   new MutationObserver(update).observe(menu, opts);
   new MutationObserver(update).observe(shield, opts);
   new MutationObserver(update).observe(extPop, opts);
+  new MutationObserver(update).observe(omniPop, opts);
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -345,9 +441,12 @@ function tick() {
 
 /* ---------- Demo backend (browser preview only, no real crypto) ---------- */
 const params = new URLSearchParams(location.search);
-const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true, prefs: {} };
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [
+  { title: 'Google Maps', url: 'https://www.google.com/maps', added: 1700000300 }, { title: 'GitHub · PopBro', url: 'https://github.com/michig-code/popbro', added: 1700000200 },
+  { title: 'Gmail', url: 'https://mail.google.com/', added: 1700000100 }], shield: true, prefs: {} };
 const DEMO_NOW = Math.floor(Date.now() / 1000);
 const DEMO_HISTORY = [
+  ['https://www.google.com/', 'Google', 200], ['https://news.google.com/', 'Google News', 2500], ['https://www.golem.de/', 'Golem.de: IT-News für Profis', 9000],
   ['https://github.com/michig-code/popbro', 'PopBro · GitHub', 300], ['https://www.youtube.com/', 'YouTube', 1800],
   ['https://de.wikipedia.org/wiki/Pop!_OS', 'Pop!_OS – Wikipedia', 4000], ['https://system76.com/cosmic', 'COSMIC Desktop', 7200],
   ['https://tauri.app/start/', 'What is Tauri? | Tauri', 90000], ['https://developer.mozilla.org/de/', 'MDN Web Docs', 95000],
@@ -388,6 +487,7 @@ function demoBackend(cmd, a) {
     case 'logins_list': return Promise.resolve(DEMO_LOGINS.filter((l) => !a.query || l.origin.includes(a.query)));
     case 'import_detect': return wait(300).then(() => DEMO_SOURCES);
     case 'import_run': return wait(1200).then(() => ({ bookmarks: 48, history: 2311, passwords: 37, passwords_skipped: 0, errors: [] }));
+    case 'omni_suggest': return wait(180).then(() => (typeof omniDemoSuggest === 'function' ? omniDemoSuggest(a.q) : []));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
     default: return Promise.resolve();
@@ -722,6 +822,7 @@ function setupMenu() {
   $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
   $('#menu-private').onclick = () => { closeMenu(); openPrivateWindow(); };
   $('#menu-logs').onclick = () => { closeMenu(); invoke('open_log_folder'); };
+  $('#menu-fullscreen').onclick = () => { closeMenu(); setAppFullscreen(!appFs); };
   $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
   $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
   $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
@@ -887,6 +988,7 @@ const reload = () => { const t = getTab(activeId); if (t && t.url) invoke('tab_r
 document.getElementById('btn-reload').onclick = reload;
 $url.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
+    if (typeof omniEnter === 'function' && omniEnter(e)) return;
     if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput($url.value, e.shiftKey)) { syncChrome(); $url.blur(); return; }
     navigate($url.value); $url.blur();
   }
@@ -895,8 +997,9 @@ $url.addEventListener('keydown', (e) => {
 $url.addEventListener('focus', () => $url.select());
 document.querySelector('.start-search input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
+    if (typeof omniEnter === 'function' && omniEnter(e)) return;
     if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(e.target.value, e.shiftKey)) { e.target.value = ''; return; }
-    navigate(e.target.value); e.target.value = '';
+    navigate(e.target.value); e.target.value = ''; $url.value = '';
   }
 });
 document.addEventListener('keydown', (e) => {
@@ -917,6 +1020,7 @@ document.addEventListener('keydown', (e) => {
 const toggleLangPanel = buildLangPicker();
 document.addEventListener('popbro-lang-change', refreshDynamicTexts);
 setupMenu();
+setupFullscreenPeek();
 setupShield();
 setupLockScreen();
 document.getElementById('btn-bookmark').onclick = (e) => { e.preventDefault(); toggleBookmark(); };

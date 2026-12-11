@@ -40,6 +40,8 @@ registerStrings('nl', {
   'menu.noBookmarks': 'Nog geen bladwijzers. Tik op het bladwijzerpictogram in de adresbalk.',
   'menu.lock': 'Nu vergrendelen',
   'menu.logs': 'Logmap openen',
+  'menu.fullscreen': 'Volledig scherm',
+  'fs.hint': 'Druk op F11 of Esc om af te sluiten',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Wachtwoord wijzigen',
   'menu.lockFailed': 'Vergrendelen mislukt: {err}',
@@ -538,4 +540,18 @@ registerStrings("nl", {
   "set.version": "Versie {v}",
   "set.aboutSub": "Privébrowser in Pop!_OS-stijl: alle gegevens versleuteld.",
   "set.open": "Openen",
+});
+
+/* Omnibox: suggestions */
+registerStrings('nl', {
+  "omni.sec.suggest": "Suggesties",
+  "omni.sec.history": "Geschiedenis",
+  "omni.sec.bookmarks": "Bladwijzers",
+  "omni.sec.tabs": "Open tabbladen",
+  "omni.switchTab": "Naar tabblad",
+  "omni.openUrl": "Adres openen",
+  "omni.searchWith": "Zoeken met {name}",
+  "omni.remove": "Verwijderen uit geschiedenis (Shift+Del)",
+  "set.suggestWeb": "Zoeksuggesties van internet",
+  "set.suggestWebSub": "Terwijl je in de adresbalk typt, wordt de tekst naar DuckDuckGo gestuurd voor suggesties. Nooit in privévensters.",
 });

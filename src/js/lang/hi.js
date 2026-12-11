@@ -40,6 +40,8 @@ registerStrings('hi', {
   'menu.noBookmarks': 'अभी कोई बुकमार्क नहीं। पता बार में बुकमार्क आइकन पर टैप करें।',
   'menu.lock': 'अभी लॉक करें',
   'menu.logs': 'लॉग फ़ोल्डर खोलें',
+  'menu.fullscreen': 'फ़ुल स्क्रीन',
+  'fs.hint': 'बाहर निकलने के लिए F11 या Esc दबाएँ',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'पासवर्ड बदलें',
   'menu.lockFailed': 'लॉक नहीं हो सका: {err}',
@@ -538,4 +540,18 @@ registerStrings("hi", {
   "set.version": "संस्करण {v}",
   "set.aboutSub": "Pop!_OS शैली का निजी ब्राउज़र: सारा डेटा एन्क्रिप्टेड।",
   "set.open": "खोलें",
+});
+
+/* Omnibox: suggestions */
+registerStrings('hi', {
+  "omni.sec.suggest": "सुझाव",
+  "omni.sec.history": "इतिहास",
+  "omni.sec.bookmarks": "बुकमार्क",
+  "omni.sec.tabs": "खुले टैब",
+  "omni.switchTab": "टैब पर जाएँ",
+  "omni.openUrl": "पता खोलें",
+  "omni.searchWith": "{name} से खोजें",
+  "omni.remove": "इतिहास से हटाएँ (Shift+Del)",
+  "set.suggestWeb": "इंटरनेट से खोज सुझाव",
+  "set.suggestWebSub": "एड्रेस बार में टाइप करते समय सुझाव पाने के लिए टेक्स्ट DuckDuckGo को भेजा जाता है। निजी विंडो में कभी नहीं।",
 });

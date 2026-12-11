@@ -40,6 +40,8 @@ registerStrings('zh', {
   'menu.noBookmarks': '还没有书签。点按地址栏中的书签图标即可添加。',
   'menu.lock': '立即锁定',
   'menu.logs': '打开日志文件夹',
+  'menu.fullscreen': '全屏',
+  'fs.hint': '按 F11 或 Esc 退出',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': '更改密码',
   'menu.lockFailed': '锁定失败：{err}',
@@ -538,4 +540,18 @@ registerStrings("zh", {
   "set.version": "版本 {v}",
   "set.aboutSub": "Pop!_OS 风格的隐私浏览器：所有数据均已加密。",
   "set.open": "打开",
+});
+
+/* Omnibox: suggestions */
+registerStrings('zh', {
+  "omni.sec.suggest": "建议",
+  "omni.sec.history": "历史记录",
+  "omni.sec.bookmarks": "书签",
+  "omni.sec.tabs": "已打开的标签页",
+  "omni.switchTab": "切换到标签页",
+  "omni.openUrl": "打开网址",
+  "omni.searchWith": "使用 {name} 搜索",
+  "omni.remove": "从历史记录中删除 (Shift+Del)",
+  "set.suggestWeb": "来自互联网的搜索建议",
+  "set.suggestWebSub": "在地址栏输入时，文字会发送到 DuckDuckGo 以获取建议。私密窗口中绝不会发送。",
 });

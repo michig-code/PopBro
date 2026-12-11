@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/private.css" />
   <link rel="stylesheet" href="css/settings.css" />
   <link rel="stylesheet" href="css/devtools.css" />
+  <link rel="stylesheet" href="css/omni.css" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -273,6 +274,9 @@
 
 
   <!-- Shield popover (tracker protection) -->
+  <!-- Omnibox suggestions (address bar + start-page search) -->
+  <div class="omni-pop" id="omni" role="listbox" hidden></div>
+
   <div class="menu-pop shield-pop" id="shield-pop" hidden>
     <div class="shield-hero">
       <b id="shield-count">0</b>
@@ -359,6 +363,7 @@
     <div class="menu-head"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
     <div class="menu-bookmarks" id="menu-bookmarks"></div>
     <div class="menu-sep"></div>
+    <button class="menu-item" id="menu-fullscreen"><span data-icon="expand"></span><span data-i18n="menu.fullscreen">Vollbild</span><kbd>F11</kbd></button>
     <button class="menu-item" id="menu-settings"><span data-icon="gear"></span><span data-i18n="set.title">Einstellungen</span><kbd>Strg+,</kbd></button>
     <button class="menu-item" id="menu-history"><span data-icon="tabs"></span><span data-i18n="set.sec.history">Verlauf</span><kbd>Strg+H</kbd></button>
     <button class="menu-item" id="menu-import"><span data-icon="vault"></span><span data-i18n="set.menuImport">Browserdaten importieren</span></button>
@@ -555,6 +560,7 @@
   <script src="js/guard.js"></script>
   <script src="js/ext.js"></script>
   <script src="js/split.js"></script>
+  <script src="js/omni.js"></script>
   <script src="js/onboarding.js"></script>
   <script src="js/private.js"></script>
   <script src="js/ctxmenu.js"></script>

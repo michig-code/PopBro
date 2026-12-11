@@ -134,6 +134,8 @@ registerStrings('de', {
   'menu.noBookmarks': 'Noch keine Lesezeichen. Tippe auf das Lesezeichen-Symbol in der Adressleiste.',
   'menu.lock': 'Jetzt sperren',
   'menu.logs': 'Protokoll-Ordner öffnen',
+  'menu.fullscreen': 'Vollbild',
+  'fs.hint': 'F11 oder Esc zum Beenden',
   'menu.lockKbd': 'Strg+Shift+L',
   'menu.changePw': 'Passwort ändern',
   'menu.lockFailed': 'Sperren fehlgeschlagen: {err}',
@@ -490,4 +492,18 @@ registerStrings("de", {
   "set.version": "Version {v}",
   "set.aboutSub": "Privater Browser im Pop!_OS-Stil – alle Daten verschlüsselt.",
   "set.open": "Öffnen",
+});
+
+/* Omnibox: suggestions */
+registerStrings('de', {
+  "omni.sec.suggest": "Vorschläge",
+  "omni.sec.history": "Verlauf",
+  "omni.sec.bookmarks": "Lesezeichen",
+  "omni.sec.tabs": "Offene Tabs",
+  "omni.switchTab": "Zum Tab wechseln",
+  "omni.openUrl": "Adresse öffnen",
+  "omni.searchWith": "Mit {name} suchen",
+  "omni.remove": "Aus dem Verlauf entfernen (Umschalt+Entf)",
+  "set.suggestWeb": "Suchvorschläge aus dem Internet",
+  "set.suggestWebSub": "Tippst du in die Adressleiste, wird der Text zur Vorschlagsliste an DuckDuckGo gesendet. Nie in privaten Fenstern.",
 });

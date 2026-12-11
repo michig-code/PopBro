@@ -134,6 +134,8 @@ registerStrings('en', {
   'menu.noBookmarks': 'No bookmarks yet. Tap the bookmark icon in the address bar.',
   'menu.lock': 'Lock now',
   'menu.logs': 'Open log folder',
+  'menu.fullscreen': 'Full screen',
+  'fs.hint': 'Press F11 or Esc to exit',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Change password',
   'menu.lockFailed': 'Locking failed: {err}',
@@ -490,4 +492,18 @@ registerStrings("en", {
   "set.version": "Version {v}",
   "set.aboutSub": "Private browser in Pop!_OS style – all data encrypted.",
   "set.open": "Open",
+});
+
+/* Omnibox: suggestions */
+registerStrings('en', {
+  "omni.sec.suggest": "Suggestions",
+  "omni.sec.history": "History",
+  "omni.sec.bookmarks": "Bookmarks",
+  "omni.sec.tabs": "Open tabs",
+  "omni.switchTab": "Switch to tab",
+  "omni.openUrl": "Open address",
+  "omni.searchWith": "Search with {name}",
+  "omni.remove": "Remove from history (Shift+Del)",
+  "set.suggestWeb": "Search suggestions from the internet",
+  "set.suggestWebSub": "While you type in the address bar, the text is sent to DuckDuckGo to get suggestions. Never in private windows.",
 });
