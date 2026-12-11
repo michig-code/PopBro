@@ -192,16 +192,14 @@ function listenNative() {
 
 /* ---------- Popovers: native webviews would cover them, so hide tabs ---------- */
 function watchPicker() {
-  const picker = document.getElementById('theme-picker');
   const menu = document.getElementById('menu');
   const update = () => {
-    const open = !picker.hidden || !menu.hidden || isLocked();
+    const open = !menu.hidden || isLocked();
     if (open === pickerOpen) return;
     pickerOpen = open;
     showActiveNative();
   };
   const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
-  new MutationObserver(update).observe(picker, opts);
   new MutationObserver(update).observe(menu, opts);
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
@@ -268,7 +266,6 @@ function isLocked() { return document.documentElement.classList.contains('locked
 function showLock(mode, busyText = 'Verschlüssele …') {
   document.documentElement.classList.add('locked');
   closeMenu();
-  $('#theme-picker').hidden = true;
   if (mode === 'busy') {
     $('#lock-title').textContent = 'PopBro wird gesperrt';
     $('#lock-sub').textContent = 'Deine Browserdaten werden verschlüsselt und vom Datenträger entfernt.';
@@ -530,7 +527,6 @@ function setupMenu() {
     e.stopPropagation();
     if ($menu.hidden) openMenu(); else closeMenu();
   });
-  $('#theme-btn').addEventListener('click', closeMenu);
   document.addEventListener('click', (e) => {
     if (!$menu.hidden && !$menu.contains(e.target)) closeMenu();
   });

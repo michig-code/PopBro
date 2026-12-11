@@ -47,11 +47,15 @@
       </div>
 
       <div class="topbar-right" data-tauri-drag-region>
-        <button class="theme-btn" id="theme-btn" title="Design wechseln"><span data-icon="palette"></span></button>
+        <div class="win-bubble">
+          <button class="ico win" id="win-min" title="Minimieren"><span data-icon="min"></span></button>
+          <button class="ico win" id="win-max" title="Maximieren"><span data-icon="max"></span></button>
+          <button class="ico win close" id="win-close" title="Schließen"><span data-icon="close"></span></button>
+        </div>
       </div>
     </header>
 
-    <!-- The glass island: every control lives here -->
+    <!-- The glass island: navigation, address bar and tools -->
     <nav class="glass-island" data-tauri-drag-region>
       <div class="group">
         <button class="ico" id="btn-back" title="Zurück"><span data-icon="back"></span></button>
@@ -72,11 +76,6 @@
         <button class="ico" id="btn-menu" title="Menü"><span data-icon="menu"></span></button>
       </div>
 
-      <div class="group window-controls">
-        <button class="ico win" id="win-min" title="Minimieren"><span data-icon="min"></span></button>
-        <button class="ico win" id="win-max" title="Maximieren"><span data-icon="max"></span></button>
-        <button class="ico win close" id="win-close" title="Schließen"><span data-icon="close"></span></button>
-      </div>
     </nav>
 
     <!-- Tabs -->
@@ -99,10 +98,12 @@
     </main>
   </div>
 
-  <div class="theme-picker" id="theme-picker" hidden></div>
 
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
+    <div class="menu-head"><span data-icon="palette"></span>Design</div>
+    <div class="menu-themes" id="theme-picker"></div>
+    <div class="menu-sep"></div>
     <div class="menu-head"><span data-icon="bookmark"></span>Lesezeichen</div>
     <div class="menu-bookmarks" id="menu-bookmarks"></div>
     <div class="menu-sep"></div>

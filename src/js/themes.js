@@ -19,21 +19,15 @@ function applyTheme(id) {
 }
 
 function buildThemePicker() {
+  // Theme chips live inside the ☰ menu (#theme-picker inside #menu).
   const picker = document.getElementById('theme-picker');
   picker.innerHTML = POPBRO_THEMES.map(
-    (t) => `<button class="theme-option" data-theme="${t.id}">
-      <span class="theme-swatch" style="background:${t.swatch}"></span>${t.name}</button>`
+    (t) => `<button class="theme-option" data-theme="${t.id}" title="${t.name}">
+      <span class="theme-swatch" style="background:${t.swatch}"></span><span class="theme-name">${t.name}</span></button>`
   ).join('');
   picker.addEventListener('click', (e) => {
     const opt = e.target.closest('.theme-option');
     if (opt) applyTheme(opt.dataset.theme);
-  });
-  document.getElementById('theme-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    picker.hidden = !picker.hidden;
-  });
-  document.addEventListener('click', (e) => {
-    if (!picker.contains(e.target)) picker.hidden = true;
   });
   applyTheme(localStorage.getItem(THEME_KEY) || POPBRO_THEMES[0].id);
 }

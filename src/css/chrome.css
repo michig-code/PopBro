@@ -13,7 +13,7 @@
 .tab,
 .dynamic-island,
 .viewport,
-.theme-picker {
+.win-bubble {
   position: relative;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -26,7 +26,8 @@
 /* specular sheen across the top half = the "liquid" part */
 .glass-island::before,
 .tab::before,
-.dynamic-island::before {
+.dynamic-island::before,
+.win-bubble::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -61,17 +62,16 @@
   box-shadow: 0 0 10px var(--accent-glow);
 }
 .topbar-right { padding-right: 4px; }
-.theme-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  color: var(--text-dim);
-  transition: background 0.2s, color 0.2s;
+/* Window buttons: their own glass bubble, top right */
+.win-bubble {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-top: -4px;
+  border-radius: 13px;
 }
-.theme-btn:hover { background: var(--hover); color: var(--text); }
+.win-bubble .ico { width: 30px; height: 26px; border-radius: 10px; font-size: 15px; }
 
 /* ---------- Dynamic Island ---------- */
 .dynamic-island {
@@ -192,11 +192,6 @@
 .ico.accent { color: var(--accent); }
 #btn-reload:active span { transition: transform 0.4s; transform: rotate(180deg); }
 
-.window-controls {
-  padding-left: 8px;
-  margin-left: 2px;
-  border-left: 1px solid var(--glass-border);
-}
 .ico.win { font-size: 16px; }
 .ico.win.close:hover { background: var(--danger); color: #fff; }
 
@@ -353,38 +348,38 @@
 }
 .start-note span { display: grid; color: var(--ok); font-size: 15px; }
 
-/* ---------- Theme picker ---------- */
-.theme-picker {
-  position: fixed;
-  top: 40px;
-  right: 14px;
-  width: 250px;
-  padding: 8px;
-  border-radius: 18px;
+/* ---------- Theme chips inside the ☰ menu ---------- */
+.menu-themes {
   display: grid;
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  z-index: 50;
-  background: var(--island-bg);
-  animation: tab-in 0.25s ease;
+  padding: 2px 4px 6px;
 }
-.theme-picker[hidden] { display: none; }
 .theme-option {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 5px;
+  padding: 6px 2px;
   border-radius: 12px;
-  text-align: left;
-  color: var(--island-text);
+  color: var(--island-text-dim);
+  font-size: 10px;
+  transition: background 0.15s, color 0.15s;
 }
-.theme-option:hover { background: var(--hover); }
-.theme-option.selected { background: var(--island-tile); }
+.theme-option:hover { background: var(--hover); color: var(--island-text); }
+.theme-option.selected { background: var(--island-tile); color: var(--island-text); }
 .theme-swatch {
-  width: 30px;
-  height: 20px;
-  border-radius: 7px;
+  width: 34px;
+  height: 22px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s, box-shadow 0.2s;
 }
+.theme-option.selected .theme-swatch {
+  box-shadow: 0 0 0 2px var(--island-bg), 0 0 0 3.5px var(--accent);
+}
+.theme-option:hover .theme-swatch { transform: scale(1.08); }
+.theme-name { white-space: nowrap; }
 
 /* ---------- Phase 2: real tabs ---------- */
 .tab .favicon img { width: 14px; height: 14px; border-radius: 3px; display: block; }
