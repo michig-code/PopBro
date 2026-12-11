@@ -50,6 +50,11 @@ registerStrings('de', {
   'ctx.tabCloseRight': 'Tabs rechts schließen',
   'ctx.close': 'Tab schließen',
   'ctx.copied': 'Kopiert',
+  'ctx.bmOpen': 'Öffnen',
+  'ctx.bmEdit': 'Lesezeichen bearbeiten',
+  'ctx.bmDelete': 'Lesezeichen löschen',
+  'ctx.bmName': 'Name',
+  'ctx.bmUrl': 'Adresse',
 });
 registerStrings('en', {
   'ctx.back': 'Back',
@@ -97,6 +102,11 @@ registerStrings('en', {
   'ctx.tabCloseRight': 'Close tabs to the right',
   'ctx.close': 'Close tab',
   'ctx.copied': 'Copied',
+  'ctx.bmOpen': 'Open',
+  'ctx.bmEdit': 'Edit bookmark',
+  'ctx.bmDelete': 'Delete bookmark',
+  'ctx.bmName': 'Name',
+  'ctx.bmUrl': 'Address',
 });
 
 /* WebView2 item name -> PopBro label + icon. Names not listed here (and not
@@ -331,6 +341,9 @@ function ctxRun(action) {
     case 'source': if (typeof dtOpen === 'function') dtOpen(tabId, 'source'); break;
     case 'inspect': if (typeof dtOpen === 'function') dtOpen(tabId, 'elements', { x: c.px, y: c.py }); break;
     // tab strip menu
+    case 'bmOpen': navigate(action.url); break;
+    case 'bmEdit': if (typeof bmbarEdit === 'function') bmbarEdit(action.url); break;
+    case 'bmDelete': if (typeof bmbarRemove === 'function') bmbarRemove(action.url); break;
     case 'tabNew': newTab(); break;
     case 'tabReload': if (t) { if (tabId !== activeId) activateTab(tabId); reload(); } break;
     case 'tabDuplicate': if (t && t.url) newTab(t.url); break;
@@ -352,6 +365,22 @@ async function ctxOpenPrivate(url) {
     localStorage.setItem('popbro.privateOpenUrl', JSON.stringify({ url, at: Date.now() }));
     await TAURI.core.invoke('private_open');
   } catch (e) { reportError('private_open', e); }
+}
+
+function ctxBookmarkMenu(e, el) {
+  const url = el.dataset.url;
+  const items = [
+    { type: 'head', title: el.dataset.title || hostOf(url), text: ctxShort(url, 48) },
+    { type: 'item', label: tr('ctx.bmOpen'), icon: 'globe', action: { do: 'bmOpen', url } },
+    { type: 'item', label: tr('ctx.openTab'), icon: 'tab-new', action: { do: 'openTab', url } },
+    { type: 'item', label: tr('ctx.openPrivate'), icon: 'mask', action: { do: 'openPrivate', url } },
+    { type: 'sep' },
+    { type: 'item', label: tr('ctx.bmEdit'), icon: 'bookmark', action: { do: 'bmEdit', url } },
+    { type: 'item', label: tr('ctx.copyLink'), icon: 'link', action: { do: 'copy', text: url } },
+    { type: 'sep' },
+    { type: 'item', label: tr('ctx.bmDelete'), icon: 'trash', style: 'danger', action: { do: 'bmDelete', url } },
+  ];
+  ctxOpen(null, e.clientX, e.clientY, items, { tab: activeId });
 }
 
 function ctxTabMenu(e, id) {
@@ -383,6 +412,8 @@ function setupContextMenu() {
     if (!TAURI || isLocked()) return;
     const tabEl = e.target.closest('.tab[data-id]');
     if (tabEl) ctxTabMenu(e, Number(tabEl.dataset.id));
+    const bmEl = e.target.closest('.bm-bubble[data-url]');
+    if (bmEl) ctxBookmarkMenu(e, bmEl);
   });
   // any click in the UI closes an open menu (the overlay also closes itself on blur)
   document.addEventListener('mousedown', () => { if (ctxCurrent) invoke('ctxmenu_cancel', { req: null }); }, true);

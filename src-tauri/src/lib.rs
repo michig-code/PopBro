@@ -665,6 +665,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::bookmark_add,
         vault::bookmark_remove,
         vault::bookmark_is,
+        vault::bookmark_update,
         browsing::settings_get,
         browsing::settings_set,
         browsing::settings_pick_folder,

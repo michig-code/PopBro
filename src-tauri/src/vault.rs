@@ -785,6 +785,23 @@ pub async fn bookmark_remove(app: AppHandle, url: String) -> Result<(), String> 
     with_store(&app, true, |s| s.bookmarks.retain(|b| b.url != url))
 }
 
+/// Rename / re-target a bookmark in place (keeps its position).
+#[tauri::command]
+pub async fn bookmark_update(app: AppHandle, old_url: String, title: String, url: String) -> Result<(), String> {
+    let old = normalize_url(&old_url).unwrap_or(old_url);
+    let url = normalize_url(&url)?;
+    let title: String = title.trim().chars().take(300).collect();
+    with_store(&app, true, |s| {
+        if url != old {
+            s.bookmarks.retain(|b| b.url != url);
+        }
+        if let Some(b) = s.bookmarks.iter_mut().find(|b| b.url == old) {
+            b.title = if title.is_empty() { url.clone() } else { title };
+            b.url = url;
+        }
+    })
+}
+
 #[tauri::command]
 pub async fn bookmark_is(app: AppHandle, url: String) -> Result<bool, String> {
     let Ok(url) = normalize_url(&url) else { return Ok(false) };

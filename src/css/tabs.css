@@ -209,3 +209,33 @@
 .bm-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html.fullscreen:not(.fs-peek) .bmbar,
 html.elem-fs .bmbar { display: none; }
+
+/* bookmark edited in place (right-click → Edit bookmark) */
+.bm-bubble[hidden] { display: none; }
+.bm-edit {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 3px 0 4px;
+  border-radius: 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  animation: tab-in 0.25s ease backwards;
+}
+.bm-edit input {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--field-bg);
+  color: var(--text);
+  font-size: 12px;
+}
+.bm-edit input:focus { background: var(--field-bg-focus); }
+.bm-in-name { width: 130px; }
+.bm-in-url { width: 220px; }
+.bm-edit button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; font-size: 13px; color: var(--text-dim); }
+.bm-edit .bm-ok { background: var(--accent); color: var(--on-accent); }
+.bm-edit button:hover { filter: brightness(1.15); color: var(--text); }
