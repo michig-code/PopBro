@@ -1,11 +1,14 @@
 mod ai;
 mod ai_stream;
 mod aiweb;
+mod backdrop;
 mod blocker;
 mod browsing;
 mod import;
 mod blocker_rules;
 mod crx;
+mod ctxmenu;
+mod devtools;
 mod diag;
 mod dpapi;
 mod ext;
@@ -103,24 +106,30 @@ pub(crate) async fn create_lock(app: &AppHandle) -> tokio::sync::MutexGuard<'_, 
     app.state::<CreateLock>().inner().0.lock().await
 }
 
-/// WebView2 args of every tab webview. All webviews sharing one data dir
-/// must use identical args (else environment creation fails), so this is the
-/// single source. The "ui" webview uses its own data dir (paths::ui_dir) and
-/// thus its own WebView2 environment, which is also what lets the UI stay
-/// alive while the tab profile is locked and its files are encrypted.
+/// WebView2 args of the shared environment (chrome + normal tabs). All
+/// webviews sharing one data dir must use identical args and environment
+/// options (else environment creation fails), so `shared_env` is the single
+/// source. Tabs use a separate named profile inside it (`shared_profile`), so
+/// the chrome stays alive while the tab profile is locked and encrypted.
 /// Setting args replaces wry's defaults, so they are repeated here.
 pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --disk-cache-size=1 --media-cache-size=1";
 
-/// Profile of the shared tab environment: data dir, args and the extension
-/// options. Every webview on `paths::profile_dir` (tabs, AI web panels, the
-/// private-window cookie importer) MUST be built through this, because
-/// webviews sharing a data dir need identical environment options.
-pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
-    let builder = builder
-        .data_directory(paths::profile_dir(app))
+/// Environment options of the one shared WebView2 environment. Every webview
+/// on `paths::webview_dir` (UI, tabs, AI web panels, cookie importer) MUST be
+/// built through this, because webviews sharing a data dir need identical
+/// environment options.
+pub(crate) fn shared_env<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle<R>) -> WebviewBuilder<R> {
+    builder
+        .data_directory(paths::webview_dir(app))
         .additional_browser_args(TAB_BROWSER_ARGS)
-        .browser_extensions_enabled(true);
+        .browser_extensions_enabled(true)
+}
+
+/// Tab profile inside the shared environment: every webview showing web
+/// content on the normal (encrypted) profile MUST be built through this.
+pub(crate) fn shared_profile(builder: WebviewBuilder<tauri::Wry>, app: &AppHandle) -> WebviewBuilder<tauri::Wry> {
+    let builder = shared_env(builder, app).profile_identifier(paths::TAB_PROFILE_ID);
     // wry loads every entry of extensions_path after creating the webview and
     // FAILS the whole creation on any error there (missing dir, stray file,
     // WebView2 runtime without ICoreWebView2Profile7). Only pass it when there
@@ -307,6 +316,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         .map_err(|e| e.to_string())?;
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
+    ctxmenu::install(app, ctx, Some(id), &webview);
     perf::install(app, &tab, &webview);
     browsing::on_tab_created(app, &webview);
     siteinfo::install(app, &tab, &webview);
@@ -488,6 +498,7 @@ fn tab_close(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
     blocker::forget_tab(&app, &tab);
     scriptguard::forget_tab(&app, &tab);
     private::forget_tab(&app, &tab);
+    devtools::forget_tab(&app, &tab.label);
     siteinfo::forget_tab(&app, &tab);
     frame::forget(&app, &tab.label);
     with_tab(&app, &webview, id, |wv| wv.close())
@@ -677,7 +688,14 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         siteinfo::site_reset,
         siteinfo::site_clear_data,
         siteinfo::permission_answer,
-        diag::open_log_folder
+        diag::open_log_folder,
+        ctxmenu::ctxmenu_show,
+        ctxmenu::ctxmenu_place,
+        ctxmenu::ctxmenu_pick,
+        ctxmenu::ctxmenu_cancel,
+        ctxmenu::ctx_copy_text,
+        devtools::devtools_call,
+        devtools::devtools_listen
     ]
 }
 
@@ -697,6 +715,8 @@ pub fn run() {
         .manage(private::PrivateState::default())
         .manage(private_net::NetState::default())
         .manage(tor::TorState::default())
+        .manage(ctxmenu::CtxState::default())
+        .manage(devtools::DevtoolsState::default())
         .invoke_handler(move |invoke| {
             // Sync commands run right here on the main thread; async ones are
             // only spawned here. Slow ones are logged (diagnostics).
@@ -717,10 +737,17 @@ pub fn run() {
                     api.prevent_close();
                 }
             }
+            // A fullscreen video follows the window size; the own
+            // right-click menu does not follow the window around (closes).
+            WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                if matches!(event, WindowEvent::Resized(_)) {
+                    frame::on_window_resized(window.app_handle(), window.label());
+                }
+                let (app, label) = (window.app_handle().clone(), window.label().to_string());
+                let _ = window.app_handle().run_on_main_thread(move || ctxmenu::close_window_menu(&app, &label));
+            }
             // Private window gone: forget its state, wipe its profile.
             WindowEvent::Destroyed => private::on_window_destroyed(window.app_handle(), window.label()),
-            // A fullscreen video follows the window size.
-            WindowEvent::Resized(_) => frame::on_window_resized(window.app_handle(), window.label()),
             _ => {}
         })
         .setup(|app| {
@@ -749,16 +776,17 @@ pub fn run() {
                     ..Default::default()
                 })
                 .build()?;
+            backdrop::keep_glass(&window);
 
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
-            window.add_child(
-                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
-                    .data_directory(paths::ui_dir(app.handle()))
+            let ui = window.add_child(
+                shared_env(WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())), app.handle())
                     .transparent(true)
                     .auto_resize(),
                 LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
+            ctxmenu::install(app.handle(), &WinCtx::main(), None, &ui);
             Ok(())
         })
         .build(tauri::generate_context!())

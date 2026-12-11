@@ -558,7 +558,8 @@ fn detect_sources() -> Vec<Source> {
         ] {
             let p = roaming.join("Opera Software").join(dir);
             if p.is_dir() {
-                if let Some(s) = chromium_source(id, name, &p, dir, name) {
+                // Newer Opera / Opera GX keep the main profile in "<dir>\\Default", older ones directly in "<dir>".
+                if let Some(s) = [p.join("Default"), p.clone()].iter().find_map(|d| chromium_source(id, name, d, dir, name)) {
                     out.push(s);
                 }
                 // extra profiles ("side profiles") of Opera / Opera GX

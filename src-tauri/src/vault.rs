@@ -8,13 +8,14 @@
 //! * Locked (startup): no key in memory, no `session/` directory, tab
 //!   webviews refused (`require_unlocked`).
 //! * Unlock: Argon2id → verify → decrypt store.enc into memory and
-//!   profile.enc into `session/profile`, then the UI creates tabs.
+//!   profile.enc into the tab profile folder (paths::profile_dir, a named
+//!   WebView2 profile inside the shared environment), then the UI creates tabs.
 //! * Lock / exit: close every tab webview, wait for WebView2 to let go of
-//!   its files, tar+encrypt `session/profile` → profile.enc (atomic), then
-//!   overwrite and delete `session/`.
+//!   the profile's files, tar+encrypt the profile folder → profile.enc
+//!   (atomic), then overwrite and delete it and `session/`.
 //!
 //! Crash limitation: if PopBro is killed while unlocked (crash, power loss,
-//! task manager), `session/profile` stays on disk IN PLAINTEXT until the next
+//! task manager), the tab profile stays on disk IN PLAINTEXT until the next
 //! successful unlock. On that unlock it is the newest state, so it is reused
 //! instead of profile.enc and gets encrypted at the next lock. We cannot do
 //! better without the key, which only exists after the password is entered.
@@ -117,11 +118,12 @@ pub struct VaultStatus {
 
 struct Files {
     root: PathBuf,
+    profile: PathBuf,
 }
 
 impl Files {
     fn new(app: &AppHandle) -> Self {
-        Files { root: paths::data_root(app) }
+        Files { root: paths::data_root(app), profile: paths::profile_dir(app) }
     }
     fn vault(&self) -> PathBuf {
         self.root.join("vault.json")
@@ -139,8 +141,28 @@ impl Files {
         self.root.join("session")
     }
     fn profile(&self) -> PathBuf {
+        self.profile.clone()
+    }
+    /// Plaintext profile of builds before the shared environment: a whole
+    /// WebView2 data dir whose profile is `EBWebView/Default`.
+    fn legacy_profile(&self) -> PathBuf {
         self.session().join("profile")
     }
+}
+
+/// Moves a pre-shared-environment profile (a whole WebView2 data dir in
+/// `legacy`) into the named tab profile folder. Its cookies stay encrypted
+/// with the old data dir's key, so sites need one new login; history,
+/// local storage, IndexedDB etc. carry over.
+fn adopt_legacy_profile(legacy: &Path, profile: &Path) -> Result<(), String> {
+    let inner = legacy.join("EBWebView").join("Default");
+    if inner.is_dir() && !profile.exists() {
+        if let Some(parent) = profile.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::rename(&inner, profile).map_err(|e| format!("Altes Profil übernehmen: {e}"))?;
+    }
+    vc::wipe_dir(legacy).map_err(|e| e.to_string())
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, VaultState> {
@@ -222,6 +244,9 @@ pub fn init(app: &AppHandle) {
     }
     let _ = fs::remove_file(&marker);
     let _ = vc::wipe_dir(&f.session().join("profile.part"));
+    let mut part = f.profile().into_os_string();
+    part.push(".part");
+    let _ = vc::wipe_dir(Path::new(&part));
 }
 
 pub fn is_unlocked(app: &AppHandle) -> bool {
@@ -316,6 +341,8 @@ pub fn lock_now(app: &AppHandle) -> Result<(), String> {
                 .map_err(|e| format!("Profil konnte nicht verschlüsselt werden: {e}"))?;
         }
         // Only after profile.enc is safely written. Retry: handles may linger.
+        with_retries(|_| vc::wipe_dir(&f.profile()))
+            .map_err(|e| format!("Profildaten konnten nicht gelöscht werden: {e}"))?;
         with_retries(|_| vc::wipe_dir(&f.session()))
             .map_err(|e| format!("Sitzungsdaten konnten nicht gelöscht werden: {e}"))?;
         Ok(())
@@ -392,9 +419,8 @@ pub async fn vault_setup(app: AppHandle, password: String) -> Result<(), String>
         // Phase-2 builds kept a plaintext profile at <root>/profile: adopt it
         // so it gets encrypted at the next lock instead of lingering.
         let legacy = f.root.join("profile");
-        fs::create_dir_all(f.session()).map_err(|e| e.to_string())?;
-        if legacy.is_dir() && !f.profile().exists() {
-            let _ = fs::rename(&legacy, f.profile());
+        if legacy.is_dir() {
+            adopt_legacy_profile(&legacy, &f.profile())?;
         }
         fs::create_dir_all(f.profile()).map_err(|e| e.to_string())?;
         // vault.json last: it marks the vault as initialised
@@ -440,13 +466,26 @@ fn open_with_key(app: &AppHandle, f: &Files, key: Key) -> Result<(), String> {
             return Ok(());
         }
         let store = load_store(&f.store(), &key)?;
+        if f.legacy_profile().is_dir() {
+            // crash leftover of a build before the shared environment
+            adopt_legacy_profile(&f.legacy_profile(), &f.profile())?;
+        }
         if f.profile().is_dir() {
             // crash recovery: plaintext session from last run is newer than
             // profile.enc; keep it, it is encrypted at the next lock.
         } else if f.profile_enc().exists() {
-            fs::create_dir_all(f.session()).map_err(|e| e.to_string())?;
+            if let Some(parent) = f.profile().parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
             vc::open_dir(&key, &f.profile_enc(), &f.profile())
                 .map_err(|e| format!("profile.enc beschädigt: {e}"))?;
+            // profile.enc of a build before the shared environment holds a
+            // whole data dir: unpack it to the legacy place and adopt it.
+            if f.profile().join("EBWebView").join("Default").is_dir() {
+                fs::create_dir_all(f.session()).map_err(|e| e.to_string())?;
+                fs::rename(f.profile(), f.legacy_profile()).map_err(|e| e.to_string())?;
+                adopt_legacy_profile(&f.legacy_profile(), &f.profile())?;
+            }
         } else {
             fs::create_dir_all(f.profile()).map_err(|e| e.to_string())?;
         }
