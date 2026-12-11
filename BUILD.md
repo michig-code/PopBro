@@ -31,3 +31,14 @@ scripts/build-windows.sh
 ## Der Installer
 
 Eine `.exe` mit Startseite: **Installieren** (pro Benutzer, Startmenue/Desktop), **Deinstallieren** (nur wenn installiert) oder **Portable starten** (Ordner waehlen, Standard `Desktop\PopBro Portable`; legt `PopBro.exe`, `popbro.portable` und `PopBro-Data` an, keine Registry/Verknuepfungen). Vorlage: `src-tauri/installer/installer.nsi` (Kopie der Tauri-2.13-Vorlage mit PopBro-Aenderungen, markiert mit `Pop`). Sprachen: Englisch/Deutsch (nach Systemsprache).
+
+## Android (APK)
+
+Eigene Tauri-App unter `mobile/` (teilt den Rust-Kern mit Windows: Tresor-Krypto, KI, Tracker-Liste, Script-Schutz).
+
+- `mobile/src/` Handy-Oberflaeche (Deutsch + Englisch). Icons, Designs und Logo kommen aus `src/` und werden mit `node mobile/sync-shared.mjs` nach `mobile/src/shared/` kopiert. Design-Vorschau ohne Handy: danach `mobile/src/index.html` im Browser oeffnen.
+- `mobile/src-tauri/` Rust-Teil (PIN-Tresor, Tab-Befehle, JNI fuer Tracker-Blocker/Script-Schutz).
+- `mobile/plugin-tabs/` Kotlin-Plugin: jeder Tab ist eine echte Android-WebView.
+- Build: Workflow `.github/workflows/build-android.yml` (Push auf `main`/`claude/**` mit Aenderungen an `mobile/` oder dem geteilten Kern, oder manuell). Er baut die APK (arm64 + x86_64), signiert sie, testet sie auf einem Emulator und legt `PopBro.apk` + Screenshots auf den Branch `android-builds` sowie als Artifact `PopBro-Android` ab.
+- Signatur: ohne Secret wird `mobile/keystore/popbro-sideload.jks` benutzt (nur zum Selbst-Installieren). Fuer eine eigene Signatur die Secrets `ANDROID_KEYSTORE_B64` (base64 der .jks, Alias `popbro`) und `ANDROID_KEYSTORE_PASSWORD` setzen; danach muss die App einmal neu installiert werden.
+- Lokal (Android Studio + NDK): `npm ci`, dann `cd mobile && npm run build`.
