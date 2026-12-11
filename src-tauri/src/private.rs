@@ -747,9 +747,10 @@ pub mod win {
         let window = app.get_window("main").ok_or("main window missing")?;
         let wv = window
             .add_child(
-                WebviewBuilder::new(COOKIE_SOURCE_LABEL, WebviewUrl::External(Url::parse("about:blank").unwrap()))
-                    .data_directory(paths::profile_dir(app))
-                    .additional_browser_args(crate::TAB_BROWSER_ARGS),
+                crate::shared_profile(
+                    WebviewBuilder::new(COOKIE_SOURCE_LABEL, WebviewUrl::External(Url::parse("about:blank").unwrap())),
+                    app,
+                ),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(1.0, 1.0),
             )

@@ -20,7 +20,7 @@ use serde::Serialize;
 use tauri::webview::{NewWindowResponse, WebviewBuilder};
 use tauri::{AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 
-use crate::{paths, vault};
+use crate::vault;
 
 struct Service {
     id: &'static str,
@@ -106,9 +106,7 @@ fn create(app: &AppHandle, s: &'static Service, rect: Rect) -> Result<(), String
     let a_nav = app.clone();
     let a_new = app.clone();
     let url = Url::parse(s.url).map_err(|e| e.to_string())?;
-    let builder = WebviewBuilder::new(label(s.id), WebviewUrl::External(url))
-        .data_directory(paths::profile_dir(app))
-        .additional_browser_args(crate::TAB_BROWSER_ARGS)
+    let builder = crate::shared_profile(WebviewBuilder::new(label(s.id), WebviewUrl::External(url)), app)
         .on_navigation(move |u| {
             if allowed(s, u) {
                 true

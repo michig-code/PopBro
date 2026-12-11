@@ -229,8 +229,9 @@ function listenNative() {
 function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
+  const extPop = document.getElementById('ext-pop');
   const update = () => {
-    const open = !menu.hidden || !shield.hidden || isLocked() || isAssembling();
+    const open = !menu.hidden || !shield.hidden || !extPop.hidden || isLocked() || isAssembling();
     if (open === pickerOpen) return;
     pickerOpen = open;
     showActiveNative();
@@ -238,6 +239,7 @@ function watchPicker() {
   const opts = { attributes: true, attributeFilter: ['hidden', 'class', 'style'] };
   new MutationObserver(update).observe(menu, opts);
   new MutationObserver(update).observe(shield, opts);
+  new MutationObserver(update).observe(extPop, opts);
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -541,6 +543,7 @@ function placePopover(pop, btn) {
 
 function openMenu() {
   closeShield();
+  if (typeof extClose === 'function') extClose();
   placePopover($menu, $('#btn-menu'));
   $menu.hidden = false;
   renderBookmarks();
@@ -673,6 +676,7 @@ async function setupShield() {
   $('#btn-shield').addEventListener('click', (e) => {
     e.stopPropagation();
     closeMenu();
+    if (typeof extClose === 'function') extClose();
     if ($shield.hidden) openShield(); else closeShield();
   });
   document.addEventListener('click', (e) => {
