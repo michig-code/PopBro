@@ -152,3 +152,18 @@ if (TAURI) {
     }
   });
 }
+
+/* The expanded island reaches down over the page, but native page views are
+   drawn above the UI: mark it "open" so the page shows as a still image. */
+(() => {
+  let t = 0;
+  const set = (on) => {
+    clearTimeout(t);
+    if (on) t = setTimeout(() => $island.classList.add('open'), 60);
+    else if (!$island.matches(':hover') && !$island.contains(document.activeElement)) $island.classList.remove('open');
+  };
+  $island.addEventListener('mouseenter', () => set(true));
+  $island.addEventListener('mouseleave', () => set(false));
+  $island.addEventListener('focusin', () => set(true));
+  $island.addEventListener('focusout', () => setTimeout(() => set(false), 0));
+})();

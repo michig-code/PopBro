@@ -411,9 +411,10 @@ function watchPicker() {
   const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
   const sitePop = document.getElementById('site-pop'); // lock icon: site info
   const permPop = document.getElementById('perm-pop'); // permission prompt
+  const island = document.getElementById('island'); // expanded island reaches over the page
   const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden);
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden) || island.classList.contains('open');
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -425,6 +426,7 @@ function watchPicker() {
   new MutationObserver(update).observe(sitePop, opts);
   new MutationObserver(update).observe(permPop, opts);
   extra.forEach((p) => new MutationObserver(update).observe(p, opts));
+  new MutationObserver(update).observe(island, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
