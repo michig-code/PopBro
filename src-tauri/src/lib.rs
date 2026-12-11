@@ -20,6 +20,7 @@ mod private_rules;
 mod scriptguard;
 mod snapshot;
 mod scriptguard_rules;
+mod siteinfo;
 mod tor;
 mod tor_rules;
 mod vault;
@@ -240,6 +241,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
                 "tab-url",
                 serde_json::json!({ "id": t_nav.id, "url": u.as_str() }),
             );
+            siteinfo::note_url(&a_nav, &t_nav, u.as_str());
             matches!(u.scheme(), "http" | "https" | "about" | "blob" | "data")
                 || (u.scheme() == "chrome-extension" && t_nav.private.is_none())
         })
@@ -254,6 +256,10 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         })
         .on_new_window(move |u, _features| {
             diag::main_op("on_new_window");
+            // per-site "Popups: blocken"
+            if siteinfo::popups_blocked(&a_new, &t_new) {
+                return NewWindowResponse::Deny;
+            }
             emit_ui(
                 &a_new,
                 &t_new.ui,
@@ -304,6 +310,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
     browsing::on_tab_created(app, &webview);
+    siteinfo::install(app, &tab, &webview);
     Ok(webview)
 }
 
@@ -482,6 +489,7 @@ fn tab_close(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
     blocker::forget_tab(&app, &tab);
     scriptguard::forget_tab(&app, &tab);
     private::forget_tab(&app, &tab);
+    siteinfo::forget_tab(&app, &tab);
     frame::forget(&app, &tab.label);
     with_tab(&app, &webview, id, |wv| wv.close())
 }
@@ -656,6 +664,11 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         import::import_csv,
         import::import_html,
         omni::omni_suggest,
+        siteinfo::site_info,
+        siteinfo::site_perm_set,
+        siteinfo::site_reset,
+        siteinfo::site_clear_data,
+        siteinfo::permission_answer,
         diag::open_log_folder
     ]
 }
@@ -670,6 +683,7 @@ pub fn run() {
         .manage(frame::FrameState::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
+        .manage(siteinfo::SiteState::default())
         .manage(scriptguard::GuardState::default())
         .manage(ai::AiState::default())
         .manage(private::PrivateState::default())
