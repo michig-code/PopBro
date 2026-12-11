@@ -987,6 +987,27 @@ setupWindowControls();
 listenNative();
 watchPicker();
 new ResizeObserver(syncViewport).observe($viewport);
+// The lock screen scales .app to 0.98 with a transition. A transform does not
+// fire the ResizeObserver, so a viewport measured mid-transition (e.g. right
+// after unlocking) would leave the native page view 2 % too small and inset,
+// and the still image (#page-snap, laid out without the transform) would then
+// look bigger when a popover opens. Re-measure once the transform settles.
+document.querySelector('.app').addEventListener('transitionend', (e) => {
+  if (e.propertyName === 'transform' && e.target === e.currentTarget) syncViewport();
+});
+// transitionend is not reliable here (it is skipped when the transition is
+// interrupted or the window is not painting), so also re-measure after the
+// 0.5 s transition whenever the locked state flips.
+{
+  const state = () => ['locked', 'assembling'].map((c) => document.documentElement.classList.contains(c)).join();
+  let was = state();
+  new MutationObserver(() => {
+    const now = state();
+    if (now === was) return;
+    was = now;
+    setTimeout(syncViewport, 600);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+}
 syncViewport();
 
 document.getElementById('btn-newtab').onclick = () => newTab();
