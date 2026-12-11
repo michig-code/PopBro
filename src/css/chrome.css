@@ -306,6 +306,18 @@
   overflow: hidden;
   background: var(--page-bg);
 }
+/* still image of the page while a popover hides the native tab view */
+.page-snap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+}
+.page-snap[hidden] { display: none; }
 .startpage {
   height: 100%;
   display: flex;
