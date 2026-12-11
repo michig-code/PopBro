@@ -234,6 +234,37 @@ fn set_viewport(app: AppHandle, x: f64, y: f64, width: f64, height: f64) {
     }
 }
 
+/// One tab webview rect (logical px) of a split layout.
+#[derive(serde::Deserialize)]
+struct PaneRect {
+    id: u32,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+/// Show exactly the listed tab webviews at the given rects and hide all
+/// others. An empty list hides every tab (the UI shows a placeholder).
+#[tauri::command]
+fn set_layout(app: AppHandle, panes: Vec<PaneRect>) {
+    for (label, wv) in app.webviews() {
+        if !is_tab_label(&label) {
+            continue;
+        }
+        match panes.iter().find(|p| tab_label(p.id) == label) {
+            Some(p) => {
+                let _ = wv.set_position(LogicalPosition::new(p.x, p.y));
+                let _ = wv.set_size(LogicalSize::new(p.width.max(1.0), p.height.max(1.0)));
+                let _ = wv.show();
+            }
+            None => {
+                let _ = wv.hide();
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -252,6 +283,7 @@ pub fn run() {
             tab_hide_all,
             tab_close,
             set_viewport,
+            set_layout,
             ai::ai_get_config,
             ai::ai_set_config,
             ai::ai_set_key,
