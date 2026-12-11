@@ -70,15 +70,15 @@ jobs:
         working-directory: mobile
         run: |
           node sync-shared.mjs
-          npx tauri android init --ci
-          npx tauri icon src-tauri/icons/icon.png
+          npm run tauri -- android init --ci
+          npm run tauri -- icon src-tauri/icons/icon.png
           # A browser must be able to open plain http:// pages.
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' src-tauri/gen/android/app/build.gradle.kts
           grep -n "usesCleartextTraffic" src-tauri/gen/android/app/build.gradle.kts || true
 
       - name: Build APK (arm64 phones + x86_64 emulator)
         working-directory: mobile
-        run: npx tauri android build --apk --target aarch64 --target x86_64 --ci
+        run: npm run tauri -- android build --apk --target aarch64 --target x86_64 --ci
 
       - name: Sign APK
         run: |

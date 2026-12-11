@@ -1,0 +1,11 @@
+{
+  "name": "popbro-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PopBro for Android (uses the Tauri CLI installed in the repository root)",
+  "scripts": {
+    "tauri": "node ../node_modules/@tauri-apps/cli/tauri.js",
+    "sync": "node sync-shared.mjs",
+    "build": "node sync-shared.mjs && node ../node_modules/@tauri-apps/cli/tauri.js android build --apk"
+  }
+}
