@@ -385,3 +385,21 @@
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
+
+/* ---------- Phase 2: real tabs ---------- */
+.tab .favicon img { width: 14px; height: 14px; border-radius: 3px; display: block; }
+.tab.loading .favicon { animation: fav-pulse 0.9s ease-in-out infinite; }
+.tab.loading .favicon::after {
+  content: "";
+  position: absolute;
+  width: 18px; height: 18px;
+  margin: -2px 0 0 -2px;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: fav-spin 0.7s linear infinite;
+}
+.tab .favicon { position: relative; }
+#btn-reload.loading span { animation: fav-spin 0.9s linear infinite; }
+@keyframes fav-spin { to { transform: rotate(360deg); } }
+@keyframes fav-pulse { 50% { opacity: 0.45; } }
