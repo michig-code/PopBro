@@ -241,12 +241,12 @@ function guardWarn(id, url, reasons) {
 async function setupGuard() {
   if (TAURI) {
     try { const s = await TAURI.core.invoke('guard_status'); if (s) guard.on = s.enabled; } catch {}
-    TAURI.event.listen('guard-stats', ({ payload }) => {
+    onNative('guard-stats', ({ payload }) => {
       guard.stats.set(payload.id, payload);
       const pop = document.getElementById('shield-pop');
       if (payload.id === activeId && pop && !pop.hidden) guardRenderSection();
     });
-    TAURI.event.listen('guard-warning', ({ payload: { id, url, reasons } }) => guardWarn(id, url, reasons));
+    onNative('guard-warning', ({ payload: { id, url, reasons } }) => guardWarn(id, url, reasons));
   }
   const pop = document.getElementById('shield-pop');
   if (pop) {

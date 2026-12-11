@@ -5,6 +5,7 @@
 //!   store.enc          encrypted bookmarks/settings
 //!   profile.enc        encrypted tar archive of the WebView2 tab profile
 //!   ui/                WebView2 data of the browser chrome ("ui" webview) only
+//!   private/<random>/  ephemeral profile of one private window (wiped)
 //!   session/profile/   plaintext tab profile, exists only while unlocked
 //!                      (or after a crash, see vault.rs)
 //!
@@ -51,4 +52,10 @@ pub fn session_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
 /// The shared WebView2 profile of all tab webviews (inside `session/`).
 pub fn profile_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     session_dir(app).join("profile")
+}
+
+/// Ephemeral WebView2 profiles of private windows, one random subdir per
+/// window. Wiped when the window closes and on every start (leftovers).
+pub fn private_root<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    data_root(app).join("private")
 }

@@ -2,6 +2,19 @@
 const TAURI = window.__TAURI__;
 if (!TAURI) document.documentElement.classList.add('preview');
 
+/* Which window am I? "ui" = normal window, "pui-<n>" = private window. */
+const PB_LABEL = (() => {
+  try { return window.__TAURI_INTERNALS__.metadata.currentWebview.label || 'ui'; } catch { return 'ui'; }
+})();
+const IS_PRIVATE = /^pui-/.test(PB_LABEL) || new URLSearchParams(location.search).get('private') === '1';
+if (IS_PRIVATE) document.documentElement.classList.add('private');
+
+/* Native events of *this* window only. A plain listen() would also receive
+   events the backend sends to the other windows' UI webviews. */
+function onNative(event, handler) {
+  return TAURI.event.listen(event, handler, { target: PB_LABEL });
+}
+
 /* ---------- Window controls (custom topbar) ---------- */
 function setupWindowControls() {
   const maxIcon = document.querySelector('#win-max span');
@@ -53,7 +66,9 @@ function getTab(id) { return tabs.find((t) => t.id === id); }
 
 function setFavicon(el, t) {
   const fav = el.querySelector('.favicon');
-  const host = hostOf(t.url);
+  // private windows never fetch favicons: the UI webview is not behind the
+  // private proxy, the lookup would reveal the visited host
+  const host = IS_PRIVATE ? '' : hostOf(t.url);
   if (!host) {
     if (fav.dataset.host) { fav.dataset.host = ''; fav.dataset.icon = 'globe'; fav.innerHTML = ''; hydrateIcons(el); }
     return;
@@ -116,6 +131,8 @@ function syncChrome() {
 }
 
 function showActiveNative() {
+  // private window: cookie question / HTTPS interstitial hold the page back
+  if (typeof privateHoldsTab === 'function' && privateHoldsTab(activeId)) { invoke('tab_hide_all'); return; }
   if (typeof splitApplyNative === 'function' && splitApplyNative()) return;
   const t = getTab(activeId);
   const held = typeof guardHoldsTab === 'function' && guardHoldsTab(activeId); // script-guard interstitial
@@ -174,7 +191,7 @@ function syncViewport() {
 /* ---------- Native events ---------- */
 function listenNative() {
   if (!TAURI) return;
-  const { listen } = TAURI.event;
+  const listen = onNative;
   listen('tab-url', ({ payload: { id, url } }) => {
     const t = getTab(id);
     if (!t) return;
@@ -393,8 +410,8 @@ function setupLockScreen() {
     $pw.focus();
   };
   if (TAURI) {
-    TAURI.event.listen('vault-locking', () => { if (!isLocked()) { resetTabs(); showLock('busy'); } });
-    TAURI.event.listen('vault-locked', () => { if ($lock.dataset.mode === 'busy') showLock('unlock'); });
+    onNative('vault-locking', () => { if (!isLocked()) { resetTabs(); showLock('busy'); } });
+    onNative('vault-locked', () => { if ($lock.dataset.mode === 'busy') showLock('unlock'); });
   }
 }
 
@@ -413,6 +430,8 @@ function startBrowsing() {
 
 async function lockNow() {
   if (isLocked()) return;
+  // private window: locking the vault closes every private window (this one too)
+  if (IS_PRIVATE) { invoke('vault_lock'); return; }
   resetTabs();
   showLock('busy');
   try {
@@ -428,6 +447,8 @@ async function lockNow() {
 }
 
 async function initVault() {
+  // Private windows only exist while the vault is open (locking closes them).
+  if (IS_PRIVATE) { hideLock(); startBrowsing(); if (typeof privateIntro === 'function') privateIntro(); return; }
   if (!TAURI && params.get('lock') === 'off') { hideLock(); startBrowsing(); return; }
   if (!TAURI && params.get('onboarding') === '1') demo.initialized = false;
   try {
@@ -580,9 +601,19 @@ function setupMenu() {
     if (!$menu.hidden && !$menu.contains(e.target)) closeMenu();
   });
   $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
+  $('#menu-private').onclick = () => { closeMenu(); openPrivateWindow(); };
   $('#menu-pw').onclick = () => togglePwForm();
   $('#pw-cancel').onclick = () => togglePwForm(false);
   $('#pw-form').addEventListener('submit', changePassword);
+}
+
+/* Ctrl+Shift+N / menu: new private window (needs the unlocked vault) */
+async function openPrivateWindow() {
+  if (!TAURI) { window.open(location.pathname + '?private=1&lock=off', '_blank'); return; }
+  try { await TAURI.core.invoke('private_open'); } catch (err) {
+    openMenu();
+    $('#menu-msg').textContent = localizeError(err);
+  }
 }
 
 /* ---------- Tracker shield ---------- */
@@ -731,7 +762,7 @@ const reload = () => { const t = getTab(activeId); if (t && t.url) invoke('tab_r
 document.getElementById('btn-reload').onclick = reload;
 $url.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
-    if (typeof aiHandleUrlInput === 'function' && aiHandleUrlInput($url.value, e.shiftKey)) { syncChrome(); $url.blur(); return; }
+    if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput($url.value, e.shiftKey)) { syncChrome(); $url.blur(); return; }
     navigate($url.value); $url.blur();
   }
   if (e.key === 'Escape') { syncChrome(); $url.blur(); }
@@ -739,7 +770,7 @@ $url.addEventListener('keydown', (e) => {
 $url.addEventListener('focus', () => $url.select());
 document.querySelector('.start-search input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
-    if (typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(e.target.value, e.shiftKey)) { e.target.value = ''; return; }
+    if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(e.target.value, e.shiftKey)) { e.target.value = ''; return; }
     navigate(e.target.value); e.target.value = '';
   }
 });
@@ -748,6 +779,7 @@ document.addEventListener('keydown', (e) => {
   if (isLocked()) return;
   if (e.key === 'Escape') { closeMenu(); closeShield(); }
   if (e.ctrlKey && e.shiftKey && k === 'l') { e.preventDefault(); lockNow(); }
+  else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); openPrivateWindow(); }
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }

@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopBro</title>
+  <script>
+    /* private window: no lock screen, dark ink look from the first frame */
+    if (/^pui-/.test(((window.__TAURI_INTERNALS__ || {}).metadata || {}).currentWebview?.label || '') || /[?&]private=1/.test(location.search)) {
+      document.documentElement.classList.add('private');
+      document.documentElement.classList.remove('locked');
+    }
+  </script>
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/themes/themes.css" />
   <link rel="stylesheet" href="css/chrome.css" />
@@ -11,6 +18,7 @@
   <link rel="stylesheet" href="css/guard.css" />
   <link rel="stylesheet" href="css/split.css" />
   <link rel="stylesheet" href="css/onboarding.css" />
+  <link rel="stylesheet" href="css/private.css" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -20,6 +28,9 @@
     <header class="topbar" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <span class="brand-dot"></span><span data-tauri-drag-region>PopBro</span>
+        <button class="private-badge" id="private-badge" type="button" data-i18n-title="private.settings">
+          <span class="pb-mask" data-icon="mask"></span><span data-i18n="private.badge">Privat</span>
+        </button>
       </div>
 
       <div class="dynamic-island" id="island" tabindex="0" aria-label="Dynamic Island">
@@ -28,6 +39,7 @@
           <span class="island-text" id="island-host">Neuer Tab</span>
           <span class="island-sep"></span>
           <span class="island-badge" id="island-trackers">0</span>
+          <span class="island-enc" id="island-enc"><span data-icon="mask"></span><span data-i18n="private.encrypted">Verschlüsselt</span></span>
         </div>
         <div class="island-expanded">
           <div class="island-tile">
@@ -38,7 +50,11 @@
             <span class="tile-icon" data-icon="lock"></span>
             <div><b id="tile-conn" data-i18n="island.secure">Sicher</b><small data-i18n="island.connection">Verbindung</small></div>
           </div>
-          <div class="island-tile">
+          <div class="island-tile private-only">
+            <span class="tile-icon" data-icon="dns"></span>
+            <div><b data-i18n="private.encrypted">Verschlüsselt</b><small id="tile-private-dns">DNS über HTTPS</small></div>
+          </div>
+          <div class="island-tile normal-only">
             <span class="tile-icon" data-icon="vault"></span>
             <div><b data-i18n="island.encrypted">Verschlüsselt</b><small data-i18n="island.vault">Browser-Tresor</small></div>
           </div>
@@ -46,7 +62,7 @@
             <span class="tile-icon" data-icon="tabs"></span>
             <div><b id="tile-tabs">1</b><small data-i18n="island.tabsOpen">Tabs offen</small></div>
           </div>
-          <button class="island-tile island-action" id="tile-summary" type="button">
+          <button class="island-tile island-action normal-only" id="tile-summary" type="button">
             <span class="tile-icon" data-icon="spark"></span>
             <div><b data-i18n="ai.islandSummary">Zusammenfassen</b><small data-i18n="ai.islandSummarySub">mit KI</small></div>
           </button>
@@ -103,6 +119,22 @@
           <input type="text" placeholder="Privat suchen …" data-i18n-placeholder="start.search" />
         </label>
         <div class="start-note"><span data-icon="shield"></span> <span data-i18n="start.note">Tracker-Schutz aktiv · Daten verschlüsselt</span></div>
+        <div class="private-hero" id="private-hero">
+          <div class="ph-head">
+            <span class="ph-mask" aria-hidden="true"><span data-icon="mask"></span></span>
+            <div>
+              <h2 data-i18n="private.startTitle">Privates Fenster — nichts wird gespeichert</h2>
+              <p data-i18n="private.startSub">Verlauf, Cookies und Cache verschwinden, sobald du dieses Fenster schließt.</p>
+            </div>
+          </div>
+          <ul class="ph-list">
+            <li><span data-icon="vault"></span><div><b data-i18n="private.p1">Flüchtiges Profil</b><small data-i18n="private.p1s">Eigener Speicher, beim Schließen gelöscht</small></div></li>
+            <li><span data-icon="lock"></span><div><b data-i18n="private.p2">Nur HTTPS</b><small data-i18n="private.p2s">Unverschlüsselte Seiten werden gestoppt</small></div></li>
+            <li><span data-icon="dns"></span><div><b data-i18n="private.p3">DNS verschlüsselt</b><small id="ph-dns">DNS über HTTPS</small></div></li>
+            <li><span data-icon="cookie"></span><div><b data-i18n="private.p4">Cookies nur auf Nachfrage</b><small data-i18n="private.p4s">Übernahme aus dem normalen Browser – nie zurück</small></div></li>
+            <li><span data-icon="shield"></span><div><b data-i18n="private.p5">Tracker- &amp; Script-Schutz</b><small data-i18n="private.p5s">GPC/DNT gesendet, Referrer gekürzt</small></div></li>
+          </ul>
+        </div>
       </section>
     </main>
 
@@ -216,6 +248,23 @@
     <div class="guard-section" id="guard-section"></div>
   </div>
 
+  <!-- Private window: encryption settings (opened from the "Privat" badge) -->
+  <div class="menu-pop private-pop" id="private-pop" hidden>
+    <div class="pp-hero">
+      <span class="ph-mask" aria-hidden="true"><span data-icon="mask"></span></span>
+      <div><b data-i18n="private.popTitle">Privates Fenster</b><small data-i18n="private.popSub">Anfragen nach außen werden verschlüsselt</small></div>
+    </div>
+    <div class="menu-head"><span data-icon="dns"></span><span data-i18n="private.dnsTitle">Verschlüsseltes DNS (DoH)</span></div>
+    <div class="pp-providers" id="pp-providers" role="radiogroup"></div>
+    <div class="pp-note" id="pp-note"></div>
+    <div class="menu-sep"></div>
+    <div class="pp-rows">
+      <div class="pp-row"><span data-icon="lock"></span><span data-i18n="private.rowHttps">Nur HTTPS</span><i class="pp-on" data-i18n="private.on">An</i></div>
+      <div class="pp-row"><span data-icon="cookie"></span><span data-i18n="private.rowCookies">Cookies</span><i class="pp-val" id="pp-cookies"></i></div>
+      <div class="pp-row"><span data-icon="shield"></span><span data-i18n="private.rowReferrer">Referrer gekürzt · GPC</span><i class="pp-on" data-i18n="private.on">An</i></div>
+    </div>
+  </div>
+
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
     <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
@@ -232,6 +281,7 @@
     <div class="menu-head"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
     <div class="menu-bookmarks" id="menu-bookmarks"></div>
     <div class="menu-sep"></div>
+    <button class="menu-item" id="menu-private"><span data-icon="mask"></span><span data-i18n="private.newWindow">Neues privates Fenster</span><kbd data-i18n="private.newKbd">Strg+Shift+N</kbd></button>
     <button class="menu-item" id="menu-lock"><span data-icon="lock"></span><span data-i18n="menu.lock">Jetzt sperren</span><kbd data-i18n="menu.lockKbd">Strg+Shift+L</kbd></button>
     <div class="menu-msg menu-note" id="menu-msg" role="status"></div>
     <button class="menu-item" id="menu-pw"><span data-icon="key"></span><span data-i18n="menu.changePw">Passwort ändern</span></button>
@@ -418,5 +468,6 @@
   <script src="js/guard.js"></script>
   <script src="js/split.js"></script>
   <script src="js/onboarding.js"></script>
+  <script src="js/private.js"></script>
 </body>
 </html>

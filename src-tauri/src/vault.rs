@@ -222,16 +222,24 @@ fn with_retries<F: FnMut(bool) -> std::io::Result<()>>(mut f: F) -> std::io::Res
     unreachable!()
 }
 
+/// Tab webviews on the (encrypted) normal profile, incl. the hidden cookie
+/// source of the private mode's cookie import.
+fn on_profile(label: &str) -> bool {
+    label.starts_with("tab-") || label == crate::private::COOKIE_SOURCE_LABEL
+}
+
 fn close_tab_webviews(app: &AppHandle) {
+    // Private windows hold cookies copied from the profile: they go too.
+    crate::private::close_all(app);
     for (label, wv) in app.webviews() {
-        if label.starts_with("tab-") {
+        if on_profile(&label) {
             let _ = wv.close();
         }
     }
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         let open = app.webviews();
-        if !open.keys().any(|l| l.starts_with("tab-")) {
+        if !open.keys().any(|l| on_profile(l)) {
             break;
         }
         std::thread::sleep(Duration::from_millis(50));

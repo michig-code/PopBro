@@ -23,6 +23,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Url};
 
 use crate::scriptguard_rules::{self as rules, Level, Verdict};
+use crate::winctx::{TabRef, WinCtx};
 
 const SETTING_KEY: &str = "script_guard";
 const EMIT_INTERVAL: Duration = Duration::from_millis(200);
@@ -99,12 +100,15 @@ pub struct GuardState {
     loaded: AtomicBool,
     scanned_total: AtomicU64,
     blocked_total: AtomicU64,
-    tabs: Mutex<HashMap<u32, TabGuard>>,
+    tabs: Mutex<HashMap<String, TabGuard>>,
     cache: Mutex<VerdictCache>,
     /// Session allowlist of hosts (or full URLs) the user chose to open anyway.
     allow: Mutex<HashSet<String>>,
     #[cfg_attr(not(windows), allow(dead_code))]
     client: Mutex<Option<reqwest::Client>>,
+    /// Client of private windows: goes through their proxy (DoH), keyed by proxy URL.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    private_client: Mutex<Option<(String, reqwest::Client)>>,
 }
 
 impl Default for GuardState {
@@ -118,6 +122,7 @@ impl Default for GuardState {
             cache: Mutex::new(VerdictCache::default()),
             allow: Mutex::new(HashSet::new()),
             client: Mutex::new(None),
+            private_client: Mutex::new(None),
         }
     }
 }
@@ -134,6 +139,28 @@ impl GuardState {
                 .ok();
         }
         g.clone()
+    }
+
+    /// Script fetches of private tabs must take the same encrypted path as
+    /// the tab itself (never the system resolver). None -> fail open.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn private_client(&self, proxy: Option<String>) -> Option<reqwest::Client> {
+        let proxy = proxy?;
+        let mut g = self.private_client.lock().unwrap();
+        if let Some((p, c)) = g.as_ref() {
+            if *p == proxy {
+                return Some(c.clone());
+            }
+        }
+        let c = reqwest::Client::builder()
+            .proxy(reqwest::Proxy::all(&proxy).ok()?)
+            .connect_timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::limited(5))
+            .https_only(true)
+            .build()
+            .ok()?;
+        *g = Some((proxy, c.clone()));
+        Some(c)
     }
 }
 
@@ -183,12 +210,12 @@ fn enabled(app: &AppHandle) -> bool {
     app.state::<GuardState>().enabled.load(Ordering::Relaxed)
 }
 
-fn emit_stats(app: &AppHandle, id: u32, t: &TabGuard) {
+fn emit_stats(app: &AppHandle, tab: &TabRef, t: &TabGuard) {
     let _ = app.emit_to(
-        EventTarget::webview("ui"),
+        EventTarget::webview(&tab.ui),
         "guard-stats",
         GuardStats {
-            id,
+            id: tab.id,
             scanned: t.scanned,
             blocked: t.blocked,
             unchecked: t.unchecked,
@@ -198,16 +225,21 @@ fn emit_stats(app: &AppHandle, id: u32, t: &TabGuard) {
 }
 
 /// Main-frame navigation started: reset this tab's counters.
-pub fn reset_tab(app: &AppHandle, id: u32) {
+pub fn reset_tab(app: &AppHandle, tab: &TabRef) {
     let st = app.state::<GuardState>();
     let mut tabs = st.tabs.lock().unwrap();
-    let t = tabs.entry(id).or_default();
+    let t = tabs.entry(tab.label.clone()).or_default();
     *t = TabGuard::default();
-    emit_stats(app, id, t);
+    emit_stats(app, tab, t);
 }
 
-pub fn forget_tab(app: &AppHandle, id: u32) {
-    app.state::<GuardState>().tabs.lock().unwrap().remove(&id);
+pub fn forget_tab(app: &AppHandle, tab: &TabRef) {
+    app.state::<GuardState>().tabs.lock().unwrap().remove(&tab.label);
+}
+
+/// A window closed: drop the stats of all its tabs.
+pub fn forget_window(app: &AppHandle, ctx: &crate::winctx::WinCtx) {
+    app.state::<GuardState>().tabs.lock().unwrap().retain(|label, _| ctx.tab_id(label).is_none());
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -220,7 +252,7 @@ enum Outcome {
 
 /// Count one script result; emits to the UI at most ~5/s per tab.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn record(app: &AppHandle, id: u32, outcome: &Outcome) {
+fn record(app: &AppHandle, tab: &TabRef, outcome: &Outcome) {
     let st = app.state::<GuardState>();
     if !matches!(outcome, Outcome::Unchecked) {
         st.scanned_total.fetch_add(1, Ordering::Relaxed);
@@ -230,7 +262,7 @@ fn record(app: &AppHandle, id: u32, outcome: &Outcome) {
     }
     let send_now = {
         let mut tabs = st.tabs.lock().unwrap();
-        let t = tabs.entry(id).or_default();
+        let t = tabs.entry(tab.label.clone()).or_default();
         let finding = |host: &str, v: &CachedVerdict, level| FindingOut {
             host: host.to_string(),
             category: v.category.map(|c| c.code()).unwrap_or("obfuscation"),
@@ -255,7 +287,7 @@ fn record(app: &AppHandle, id: u32, outcome: &Outcome) {
         if t.last_emit.is_none_or(|l| l.elapsed() >= EMIT_INTERVAL) {
             t.last_emit = Some(Instant::now());
             t.dirty = false;
-            emit_stats(app, id, t);
+            emit_stats(app, tab, t);
             true
         } else {
             t.dirty = true;
@@ -263,22 +295,23 @@ fn record(app: &AppHandle, id: u32, outcome: &Outcome) {
         }
     };
     if !send_now {
-        schedule_flush(app, id);
+        schedule_flush(app, tab);
     }
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn schedule_flush(app: &AppHandle, id: u32) {
+fn schedule_flush(app: &AppHandle, tab: &TabRef) {
     let app = app.clone();
+    let tab = tab.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(EMIT_INTERVAL).await;
         let st = app.state::<GuardState>();
         let mut tabs = st.tabs.lock().unwrap();
-        if let Some(t) = tabs.get_mut(&id) {
+        if let Some(t) = tabs.get_mut(&tab.label) {
             if t.dirty {
                 t.dirty = false;
                 t.last_emit = Some(Instant::now());
-                emit_stats(&app, id, t);
+                emit_stats(&app, &tab, t);
             }
         }
     });
@@ -295,7 +328,7 @@ fn allow_key(url: &Url) -> String {
 
 /// Called for every top-level navigation of a tab. Returns false (= cancel)
 /// and asks the UI to show the warning interstitial for risky URLs.
-pub fn check_navigation(app: &AppHandle, id: u32, url: &Url) -> bool {
+pub fn check_navigation(app: &AppHandle, tab: &TabRef, url: &Url) -> bool {
     if !matches!(url.scheme(), "http" | "https" | "data") || !enabled(app) {
         return true;
     }
@@ -313,10 +346,10 @@ pub fn check_navigation(app: &AppHandle, id: u32, url: &Url) -> bool {
         url.as_str().to_string()
     };
     let _ = app.emit_to(
-        EventTarget::webview("ui"),
+        EventTarget::webview(&tab.ui),
         "guard-warning",
         GuardWarning {
-            id,
+            id: tab.id,
             url: shown,
             score,
             reasons: reasons.into_iter().map(|r| ReasonOut { code: r.code, detail: r.detail }).collect(),
@@ -348,22 +381,28 @@ pub fn guard_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 /// "Trotzdem öffnen": allow the host for this session and load the page.
 #[tauri::command]
-pub fn guard_proceed(app: AppHandle, id: u32, url: String) -> Result<(), String> {
+pub fn guard_proceed(app: AppHandle, webview: tauri::Webview, id: u32, url: String) -> Result<(), String> {
     crate::vault::require_unlocked(&app)?;
     let u = Url::parse(&url).map_err(|e| e.to_string())?;
     if !matches!(u.scheme(), "http" | "https") {
         return Err("only http(s) pages can be opened anyway".into());
     }
     app.state::<GuardState>().allow.lock().unwrap().insert(allow_key(&u));
-    let wv = app.get_webview(&format!("tab-{id}")).ok_or("tab missing")?;
+    let ctx = WinCtx::from_ui(webview.label()).ok_or("not allowed")?;
+    if ctx.private.is_some() {
+        // HTTPS-only + cookie question still apply
+        return crate::private::navigate_tab(&app, &ctx, id, u);
+    }
+    let wv = app.get_webview(&ctx.tab_label(id)).ok_or("tab missing")?;
     wv.navigate(u).map_err(|e| e.to_string())
 }
 
 /// "Zurück": the navigation was already cancelled; report where the tab is
 /// (its last real page, or None for a fresh tab) so the UI can resync.
 #[tauri::command]
-pub fn guard_back(app: AppHandle, id: u32) -> Option<String> {
-    let wv = app.get_webview(&format!("tab-{id}"))?;
+pub fn guard_back(app: AppHandle, webview: tauri::Webview, id: u32) -> Option<String> {
+    let ctx = WinCtx::from_ui(webview.label())?;
+    let wv = app.get_webview(&ctx.tab_label(id))?;
     let u = wv.url().ok()?;
     matches!(u.scheme(), "http" | "https").then(|| u.to_string())
 }
@@ -477,7 +516,7 @@ pub mod win {
     /// handler for every SCRIPT request that was not blocked as a tracker.
     pub fn intercept(
         app: &AppHandle,
-        id: u32,
+        tab: &TabRef,
         env: &ICoreWebView2Environment,
         args: &ICoreWebView2WebResourceRequestedEventArgs,
         req: &ICoreWebView2WebResourceRequest,
@@ -493,11 +532,15 @@ pub mod win {
                 return Ok(());
             }
             let st = app.state::<GuardState>();
-            let Some(client) = st.client() else { return Ok(()) };
+            let client = match tab.private {
+                Some(_) => st.private_client(crate::private_net::reqwest_proxy(app)),
+                None => st.client(),
+            };
+            let Some(client) = client else { return Ok(()) };
             let headers = request_headers(req);
             let deferral = args.GetDeferral()?;
             let pending = Pending { env: env.clone(), args: args.clone(), deferral };
-            let (app, uri, page) = (app.clone(), uri.to_string(), page.to_string());
+            let (app, tab, uri, page) = (app.clone(), tab.clone(), uri.to_string(), page.to_string());
 
             tauri::async_runtime::spawn(async move {
                 let answer = match tokio::time::timeout(
@@ -507,11 +550,11 @@ pub mod win {
                 .await
                 {
                     Ok((answer, outcome)) => {
-                        record(&app, id, &outcome);
+                        record(&app, &tab, &outcome);
                         answer
                     }
                     Err(_) => {
-                        record(&app, id, &Outcome::Unchecked);
+                        record(&app, &tab, &Outcome::Unchecked);
                         Answer::PassThrough
                     }
                 };

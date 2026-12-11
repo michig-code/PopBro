@@ -3,11 +3,16 @@ mod ai_stream;
 mod blocker;
 mod blocker_rules;
 mod paths;
+mod private;
+mod private_net;
+mod private_rules;
 mod scriptguard;
 mod scriptguard_rules;
 mod vault;
 mod vault_crypto;
+mod winctx;
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -15,9 +20,11 @@ use tauri::utils::config::WindowEffectsConfig;
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::{Effect, WindowBuilder};
 use tauri::{
-    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, RunEvent, Url,
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, RunEvent, Url, Webview,
     WebviewUrl, WindowEvent,
 };
+
+use winctx::WinCtx;
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -43,8 +50,13 @@ struct Viewport {
     h: f64,
 }
 
+/// Viewport per window label ("main", "private-1", …).
 #[derive(Default)]
-struct ViewportState(Mutex<Viewport>);
+struct ViewportState(Mutex<HashMap<String, Viewport>>);
+
+fn viewport_of(app: &AppHandle, window: &str) -> Viewport {
+    app.state::<ViewportState>().0.lock().unwrap().get(window).copied().unwrap_or_default()
+}
 
 /// WebView2 args of every tab webview. All webviews sharing one data dir
 /// must use identical args (else environment creation fails), so this is the
@@ -52,19 +64,17 @@ struct ViewportState(Mutex<Viewport>);
 /// thus its own WebView2 environment, which is also what lets the UI stay
 /// alive while the tab profile is locked and its files are encrypted.
 /// Setting args replaces wry's defaults, so they are repeated here.
-const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --disk-cache-size=1 --media-cache-size=1";
 
-fn tab_label(id: u32) -> String {
-    format!("tab-{id}")
+/// Event to one window's UI webview ("ui" / "pui-{n}").
+pub(crate) fn emit_ui<S: Serialize + Clone>(app: &AppHandle, ui: &str, event: &str, payload: S) {
+    let _ = app.emit_to(EventTarget::webview(ui), event, payload);
 }
 
-fn emit_ui<S: Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
-    let _ = app.emit_to(EventTarget::webview("ui"), event, payload);
-}
-
-fn is_tab_label(label: &str) -> bool {
-    label.starts_with("tab-")
+/// The calling UI webview decides which window's tabs a command acts on.
+fn ctx_of(webview: &Webview) -> Result<WinCtx, String> {
+    WinCtx::from_ui(webview.label()).ok_or_else(|| "not allowed from this webview".to_string())
 }
 
 /// Only plain web URLs may be loaded in tabs.
@@ -76,59 +86,75 @@ fn parse_web_url(url: &str) -> Result<Url, String> {
     }
 }
 
-fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> {
+pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) -> Result<Webview, String> {
     vault::require_unlocked(app)?;
-    let window = app.get_window("main").ok_or("main window missing")?;
-    let vp = *app.state::<ViewportState>().0.lock().unwrap();
+    let window = app.get_window(&ctx.window).ok_or("window missing")?;
+    let vp = viewport_of(app, &ctx.window);
+    let tab = ctx.tab(id);
+    // Private windows: own ephemeral profile + environment (proxy / DoH args).
+    let (data_dir, args, incognito) = match ctx.private {
+        None => (paths::profile_dir(app), TAB_BROWSER_ARGS.to_string(), false),
+        Some(n) => private::webview_profile(app, n)?,
+    };
 
-    let a_load = app.clone();
-    let a_nav = app.clone();
-    let a_title = app.clone();
-    let a_new = app.clone();
+    let (a_load, t_load) = (app.clone(), tab.clone());
+    let (a_nav, t_nav) = (app.clone(), tab.clone());
+    let (a_title, t_title) = (app.clone(), tab.clone());
+    let (a_new, t_new) = (app.clone(), tab.clone());
 
-    let builder = WebviewBuilder::new(tab_label(id), WebviewUrl::External(url))
-        .data_directory(paths::profile_dir(app))
-        .additional_browser_args(TAB_BROWSER_ARGS)
+    let builder = WebviewBuilder::new(tab.label.clone(), WebviewUrl::External(url))
+        .data_directory(data_dir)
+        .additional_browser_args(&args)
+        .incognito(incognito)
         .on_page_load(move |_wv, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             if loading {
-                blocker::reset_tab(&a_load, id);
-                scriptguard::reset_tab(&a_load, id);
+                blocker::reset_tab(&a_load, &t_load);
+                scriptguard::reset_tab(&a_load, &t_load);
             }
             emit_ui(
                 &a_load,
+                &t_load.ui,
                 "tab-url",
-                serde_json::json!({ "id": id, "url": payload.url().as_str() }),
+                serde_json::json!({ "id": t_load.id, "url": payload.url().as_str() }),
             );
             emit_ui(
                 &a_load,
+                &t_load.ui,
                 "tab-loading",
-                serde_json::json!({ "id": id, "loading": loading }),
+                serde_json::json!({ "id": t_load.id, "loading": loading }),
             );
         })
         .on_navigation(move |u| {
+            // Private windows: HTTPS-only upgrade + cookie question first.
+            if t_nav.private.is_some() && !private::on_navigation(&a_nav, &t_nav, u) {
+                return false;
+            }
             // Script guard: risky URLs are stopped before the page loads.
-            if !scriptguard::check_navigation(&a_nav, id, u) {
+            if !scriptguard::check_navigation(&a_nav, &t_nav, u) {
                 return false;
             }
             // Keep the address bar in sync for in-page / SPA navigations too.
             emit_ui(
                 &a_nav,
+                &t_nav.ui,
                 "tab-url",
-                serde_json::json!({ "id": id, "url": u.as_str() }),
+                serde_json::json!({ "id": t_nav.id, "url": u.as_str() }),
             );
             matches!(u.scheme(), "http" | "https" | "about" | "blob" | "data")
         })
         .on_document_title_changed(move |_wv, title| {
             emit_ui(
                 &a_title,
+                &t_title.ui,
                 "tab-title",
-                serde_json::json!({ "id": id, "title": title }),
+                serde_json::json!({ "id": t_title.id, "title": title }),
             );
         })
         .on_new_window(move |u, _features| {
             emit_ui(
                 &a_new,
+                &t_new.ui,
                 "tab-open-request",
                 serde_json::json!({ "url": u.as_str() }),
             );
@@ -142,18 +168,15 @@ fn create_tab_webview(app: &AppHandle, id: u32, url: Url) -> Result<(), String> 
             LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0)),
         )
         .map_err(|e| e.to_string())?;
-    blocker::install(app, id, &webview);
-    Ok(())
+    blocker::install(app, &tab, &webview);
+    Ok(webview)
 }
 
-/// Hide every tab webview except `keep` (if any).
-fn show_only(app: &AppHandle, keep: Option<u32>) {
-    let keep_label = keep.map(tab_label);
+/// Hide every tab webview of the window except `keep` (if any).
+pub(crate) fn show_only(app: &AppHandle, ctx: &WinCtx, keep: Option<u32>) {
     for (label, wv) in app.webviews() {
-        if !is_tab_label(&label) {
-            continue;
-        }
-        if Some(&label) == keep_label.as_ref() {
+        let Some(id) = ctx.tab_id(&label) else { continue };
+        if Some(id) == keep {
             let _ = wv.show();
         } else {
             let _ = wv.hide();
@@ -162,84 +185,101 @@ fn show_only(app: &AppHandle, keep: Option<u32>) {
 }
 
 #[tauri::command]
-fn tab_create(app: AppHandle, id: u32, url: String) -> Result<(), String> {
+fn tab_create(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
     if url.is_empty() || url == "popbro://newtab" {
         return Ok(()); // start page is rendered by the UI itself
     }
     let u = parse_web_url(&url)?;
-    create_tab_webview(&app, id, u)?;
-    show_only(&app, Some(id));
+    if ctx.private.is_some() {
+        return private::navigate_tab(&app, &ctx, id, u);
+    }
+    create_tab_webview(&app, &ctx, id, u)?;
+    show_only(&app, &ctx, Some(id));
     Ok(())
 }
 
 #[tauri::command]
-fn tab_navigate(app: AppHandle, id: u32, url: String) -> Result<(), String> {
+fn tab_navigate(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
     let u = parse_web_url(&url)?;
-    match app.get_webview(&tab_label(id)) {
-        Some(wv) => wv.navigate(u).map_err(|e| e.to_string())?,
-        None => create_tab_webview(&app, id, u)?,
+    if ctx.private.is_some() {
+        return private::navigate_tab(&app, &ctx, id, u);
     }
-    show_only(&app, Some(id));
+    match app.get_webview(&ctx.tab_label(id)) {
+        Some(wv) => wv.navigate(u).map_err(|e| e.to_string())?,
+        None => {
+            create_tab_webview(&app, &ctx, id, u)?;
+        }
+    }
+    show_only(&app, &ctx, Some(id));
     Ok(())
 }
 
-fn with_tab<F: FnOnce(&tauri::Webview) -> tauri::Result<()>>(
+fn with_tab<F: FnOnce(&Webview) -> tauri::Result<()>>(
     app: &AppHandle,
+    webview: &Webview,
     id: u32,
     f: F,
 ) -> Result<(), String> {
-    match app.get_webview(&tab_label(id)) {
+    let ctx = ctx_of(webview)?;
+    match app.get_webview(&ctx.tab_label(id)) {
         Some(wv) => f(&wv).map_err(|e| e.to_string()),
         None => Ok(()),
     }
 }
 
 #[tauri::command]
-fn tab_back(app: AppHandle, id: u32) -> Result<(), String> {
-    with_tab(&app, id, |wv| wv.eval("history.back()"))
+fn tab_back(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    with_tab(&app, &webview, id, |wv| wv.eval("history.back()"))
 }
 
 #[tauri::command]
-fn tab_forward(app: AppHandle, id: u32) -> Result<(), String> {
-    with_tab(&app, id, |wv| wv.eval("history.forward()"))
+fn tab_forward(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    with_tab(&app, &webview, id, |wv| wv.eval("history.forward()"))
 }
 
 #[tauri::command]
-fn tab_reload(app: AppHandle, id: u32) -> Result<(), String> {
-    with_tab(&app, id, |wv| wv.reload())
+fn tab_reload(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    with_tab(&app, &webview, id, |wv| wv.reload())
 }
 
 #[tauri::command]
-fn tab_show(app: AppHandle, id: u32) {
-    show_only(&app, Some(id));
+fn tab_show(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    show_only(&app, &ctx_of(&webview)?, Some(id));
+    Ok(())
 }
 
 #[tauri::command]
-fn tab_hide_all(app: AppHandle) {
-    show_only(&app, None);
+fn tab_hide_all(app: AppHandle, webview: Webview) -> Result<(), String> {
+    show_only(&app, &ctx_of(&webview)?, None);
+    Ok(())
 }
 
 #[tauri::command]
-fn tab_close(app: AppHandle, id: u32) -> Result<(), String> {
-    blocker::forget_tab(&app, id);
-    scriptguard::forget_tab(&app, id);
-    with_tab(&app, id, |wv| wv.close())
+fn tab_close(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
+    let tab = ctx.tab(id);
+    blocker::forget_tab(&app, &tab);
+    scriptguard::forget_tab(&app, &tab);
+    private::forget_tab(&app, &tab);
+    with_tab(&app, &webview, id, |wv| wv.close())
 }
 
 #[tauri::command]
-fn set_viewport(app: AppHandle, x: f64, y: f64, width: f64, height: f64) {
-    *app.state::<ViewportState>().0.lock().unwrap() = Viewport {
-        x,
-        y,
-        w: width,
-        h: height,
-    };
+fn set_viewport(app: AppHandle, webview: Webview, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
+    app.state::<ViewportState>().0.lock().unwrap().insert(
+        ctx.window.clone(),
+        Viewport { x, y, w: width, h: height },
+    );
     for (label, wv) in app.webviews() {
-        if is_tab_label(&label) {
+        if ctx.tab_id(&label).is_some() {
             let _ = wv.set_position(LogicalPosition::new(x, y));
             let _ = wv.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)));
         }
     }
+    Ok(())
 }
 
 /// One tab webview rect (logical px) of a split layout.
@@ -255,12 +295,11 @@ struct PaneRect {
 /// Show exactly the listed tab webviews at the given rects and hide all
 /// others. An empty list hides every tab (the UI shows a placeholder).
 #[tauri::command]
-fn set_layout(app: AppHandle, panes: Vec<PaneRect>) {
+fn set_layout(app: AppHandle, webview: Webview, panes: Vec<PaneRect>) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
     for (label, wv) in app.webviews() {
-        if !is_tab_label(&label) {
-            continue;
-        }
-        match panes.iter().find(|p| tab_label(p.id) == label) {
+        let Some(id) = ctx.tab_id(&label) else { continue };
+        match panes.iter().find(|p| p.id == id) {
             Some(p) => {
                 let _ = wv.set_position(LogicalPosition::new(p.x, p.y));
                 let _ = wv.set_size(LogicalSize::new(p.width.max(1.0), p.height.max(1.0)));
@@ -271,6 +310,7 @@ fn set_layout(app: AppHandle, panes: Vec<PaneRect>) {
             }
         }
     }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -281,6 +321,8 @@ pub fn run() {
         .manage(blocker::BlockerState::default())
         .manage(scriptguard::GuardState::default())
         .manage(ai::AiState::default())
+        .manage(private::PrivateState::default())
+        .manage(private_net::NetState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             tab_create,
@@ -293,6 +335,13 @@ pub fn run() {
             tab_close,
             set_viewport,
             set_layout,
+            private::private_open,
+            private::private_status,
+            private::private_set_doh,
+            private::private_cookie_decide,
+            private::private_cookie_cancel,
+            private::private_https_allow,
+            private::private_https_back,
             ai::ai_get_config,
             ai::ai_set_config,
             ai::ai_set_key,
@@ -315,16 +364,20 @@ pub fn run() {
             vault::bookmark_remove,
             vault::bookmark_is
         ])
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // Encrypt the profile before the main window goes away.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "main" && vault::begin_exit(window.app_handle()) {
                     api.prevent_close();
                 }
             }
+            // Private window gone: forget its state, wipe its profile.
+            WindowEvent::Destroyed => private::on_window_destroyed(window.app_handle(), window.label()),
+            _ => {}
         })
         .setup(|app| {
             vault::init(app.handle());
+            private::wipe_leftovers(app.handle());
             let window = WindowBuilder::new(app, "main")
                 .title("PopBro")
                 .inner_size(1280.0, 800.0)
@@ -352,11 +405,13 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building PopBro")
-        .run(|app, event| {
-            if let RunEvent::ExitRequested { api, .. } = event {
+        .run(|app, event| match event {
+            RunEvent::ExitRequested { api, .. } => {
                 if vault::begin_exit(app) {
                     api.prevent_exit();
                 }
             }
+            RunEvent::Exit => private::wipe_all_now(app),
+            _ => {}
         });
 }
