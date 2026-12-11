@@ -62,10 +62,8 @@ function reportError(what, err) {
 }
 window.addEventListener('error', (e) => reportError('JS', e.message));
 window.addEventListener('unhandledrejection', (e) => reportError('JS', e.reason));
+/* F12 / Ctrl+Shift+I: PopBro DevTools (js/devtools.js); Ctrl+Shift+Alt+I: the UI's own WebView2 tools. */
 document.addEventListener('keydown', (e) => {
-  if (TAURI && (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')))) {
-    e.preventDefault(); TAURI.core.invoke('ui_devtools');
-  }
   if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) setAppFullscreen(!appFs); }
   // Esc leaves fullscreen unless it is closing a popover first
   else if (e.key === 'Escape' && appFs && !pickerOpen) setAppFullscreen(false);

@@ -168,13 +168,14 @@ pub async fn private_open(app: AppHandle) -> Result<(), String> {
             .build()?;
         crate::backdrop::keep_glass(&window);
         let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
-        window.add_child(
+        let ui = window.add_child(
             crate::shared_env(WebviewBuilder::new(format!("pui-{n}"), WebviewUrl::App("index.html?private=1".into())), &app)
                 .transparent(true)
                 .auto_resize(),
             LogicalPosition::new(0.0, 0.0),
             size,
         )?;
+        crate::ctxmenu::install(&app, &WinCtx::private(n), None, &ui);
         let _ = window.set_focus();
         Ok(())
     };
