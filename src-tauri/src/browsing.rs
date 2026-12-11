@@ -92,6 +92,22 @@ fn validate(key: &str, v: &Value) -> Result<Value, String> {
             }
             _ => bad(),
         },
+        // Performance limiter (perf.js): sleep_min, ram_mb, cpu, fps, eco
+        "perf" => match v.as_object() {
+            Some(m)
+                if m.iter().all(|(k, x)| match k.as_str() {
+                    "sleep_min" => x.as_u64().is_some_and(|n| n <= 240),
+                    "ram_mb" => x.as_u64().is_some_and(|n| n <= 262_144),
+                    "cpu" => x.as_u64().is_some_and(|n| n <= 100),
+                    "fps" => x.as_u64().is_some_and(|n| n <= 240),
+                    "eco" | "island_perf" => x.is_boolean(),
+                    _ => false,
+                }) =>
+            {
+                Ok(v.clone())
+            }
+            _ => bad(),
+        },
         _ => Err(format!("Unbekannte Einstellung: {key}")),
     }
 }

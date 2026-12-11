@@ -199,7 +199,7 @@ function setFavicon(el, t) {
 
 function renderTabs() {
   const box = document.getElementById('tabs');
-  const existing = new Map([...box.children].map((el) => [Number(el.dataset.id), el]));
+  const existing = new Map([...box.querySelectorAll('.tab')].map((el) => [Number(el.dataset.id), el]));
   tabs.forEach((t) => {
     let el = existing.get(t.id);
     if (!el) {
@@ -229,6 +229,7 @@ function renderTabs() {
   });
   document.getElementById('tile-tabs').textContent = tabs.length;
   if (typeof splitDecorate === 'function') splitDecorate();
+  if (typeof tabsAfterRender === 'function') tabsAfterRender();
   if (typeof aiSyncContext === 'function') aiSyncContext();
   if (typeof rememberSession === 'function' && tabs.length) rememberSession();
 }
@@ -274,6 +275,7 @@ function newTab(url = '') {
 
 function activateTab(id) {
   activeId = id;
+  if (typeof perfOnActivate === 'function') perfOnActivate(id);
   if (typeof splitOnActivate === 'function') splitOnActivate(id);
   syncChrome();
   renderTabs();
@@ -283,7 +285,8 @@ function activateTab(id) {
 function closeTab(id) {
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
-  tabs.splice(i, 1);
+  const [gone] = tabs.splice(i, 1);
+  if (typeof tgRememberClosed === 'function') tgRememberClosed(gone);
   invoke('tab_close', { id });
   const partner = typeof splitOnClose === 'function' ? splitOnClose(id) : null;
   if (!tabs.length) return newTab();
@@ -408,8 +411,9 @@ function watchPicker() {
   const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
   const sitePop = document.getElementById('site-pop'); // lock icon: site info
   const permPop = document.getElementById('perm-pop'); // permission prompt
+  const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden;
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden || !sitePop.hidden || !permPop.hidden || extra.some((p) => !p.hidden);
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -420,6 +424,7 @@ function watchPicker() {
   new MutationObserver(update).observe(omniPop, opts);
   new MutationObserver(update).observe(sitePop, opts);
   new MutationObserver(update).observe(permPop, opts);
+  extra.forEach((p) => new MutationObserver(update).observe(p, opts));
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -711,6 +716,7 @@ function setupLockScreen() {
 
 function resetTabs() {
   if (typeof splitReset === 'function') splitReset();
+  if (typeof tabsReset === 'function') tabsReset();
   tabs = [];
   activeId = null;
   starUrl = null;
@@ -791,6 +797,7 @@ async function toggleBookmark() {
     $star.classList.remove('pop');
     void $star.offsetWidth;
     $star.classList.add('pop');
+    if (typeof bmbarRefresh === 'function') bmbarRefresh();
   } catch (err) {
     console.warn('bookmark', err);
   }

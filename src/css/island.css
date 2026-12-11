@@ -1,0 +1,231 @@
+/* Dynamic Island extras (island.js) and the performance panel (perf.js). */
+
+/* ---------- Expanded island: tiles, media row, quick actions, clock ---------- */
+.dynamic-island:hover,
+.dynamic-island:focus-visible { width: 620px; height: 186px; }
+.dynamic-island.has-media:hover,
+.dynamic-island.has-media:focus-visible { height: 234px; }
+.island-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.island-tiles {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.island-tile.island-action { cursor: pointer; transition: background 0.18s, transform 0.18s; }
+.island-tile.island-action:hover { background: color-mix(in srgb, var(--accent) 22%, var(--island-tile)); transform: translateY(-1px); }
+.island-actions { display: flex; justify-content: center; gap: 6px; }
+.island-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: 13px;
+  background: var(--island-tile);
+  color: var(--island-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.18s, transform 0.18s;
+}
+.island-pill:hover { background: color-mix(in srgb, var(--accent) 26%, var(--island-tile)); }
+.island-pill:active { transform: scale(0.95); }
+.island-pill > span[data-icon] { display: grid; font-size: 14px; color: var(--accent); }
+.island-clock { flex: none; }
+
+/* media row (a tab plays audio) */
+.island-media {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 30%, var(--island-tile)), var(--island-tile));
+}
+.island-media[hidden] { display: none; }
+.im-text { flex: 1; min-width: 0; }
+.im-text b, .im-text small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.im-text b { font-size: 12px; }
+.im-text small { font-size: 10px; color: var(--island-text-dim); }
+
+/* equalizer bars (compact island + media row) */
+.island-eq, .im-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.island-eq[hidden] { display: none; }
+.im-eq { height: 18px; }
+.island-eq i, .im-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite;
+}
+.island-eq i:nth-child(2), .im-eq i:nth-child(2) { animation-delay: -0.3s; }
+.island-eq i:nth-child(3), .im-eq i:nth-child(3) { animation-delay: -0.6s; }
+.island-eq i:nth-child(4), .im-eq i:nth-child(4) { animation-delay: -0.15s; }
+.island-media.muted .im-eq i { animation: none; transform: scaleY(0.25); opacity: 0.5; }
+@keyframes eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+
+/* loading bar along the bottom edge of the compact island */
+.island-progress {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 27px;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.island-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+  animation: isl-load 1.1s ease-in-out infinite;
+}
+.dynamic-island.loading .island-progress { opacity: 1; }
+.dynamic-island:hover .island-progress { opacity: 0; }
+@keyframes isl-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* ---------- Live activity: the island grows down with a short notice ---------- */
+.island-activity {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 32px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 0 8px;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.2s, transform 0.3s;
+  pointer-events: none;
+}
+.dynamic-island.activity:not(:hover):not(:focus-visible) { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
+.dynamic-island.activity:not(:hover):not(:focus-visible) .island-activity { opacity: 1; transform: none; transition-delay: 0.1s; pointer-events: auto; }
+.dynamic-island.activity .island-compact { opacity: 0.55; }
+.ia-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 15px;
+  color: var(--ia);
+  background: color-mix(in srgb, var(--ia) 22%, transparent);
+  box-shadow: 0 0 14px -2px color-mix(in srgb, var(--ia) 60%, transparent);
+}
+.ia-icon svg { width: 1em; height: 1em; }
+.ia-text { flex: 1; min-width: 0; }
+.ia-text b, .ia-text small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ia-text b { font-size: 12px; }
+.ia-text small { font-size: 10px; color: var(--island-text-dim); }
+.ia-text small[hidden] { display: none; }
+.ia-action {
+  height: 24px;
+  padding: 0 9px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ia-action[hidden] { display: none; }
+
+/* ---------- Performance panel ---------- */
+.perf-pop { width: 340px; padding: 10px; }
+.perf-live { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 4px; }
+.perf-meter {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--island-tile);
+}
+.perf-meter small { font-size: 10px; color: var(--island-text-dim); }
+.perf-meter b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.perf-bar { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--glass-border); overflow: hidden; }
+.perf-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.6s ease; }
+.perf-bar i.hot { background: linear-gradient(90deg, var(--accent-2), var(--danger)); }
+.perf-spark { width: 100%; height: 18px; margin-top: 1px; overflow: visible; }
+.perf-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.perf-note { min-height: 0; padding: 0 4px 2px; font-size: 11px; color: var(--accent); }
+.perf-note:empty { display: none; }
+.perf-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 4px; }
+.perf-row > span[data-icon] { display: grid; font-size: 17px; color: var(--accent); flex-shrink: 0; }
+.perf-row > div { flex: 1; min-width: 0; }
+.perf-row b { display: block; font-size: 12.5px; }
+.perf-row small { display: block; font-size: 10.5px; color: var(--island-text-dim); }
+.perf-seg {
+  display: flex;
+  gap: 2px;
+  margin: 0 6px 6px 33px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--island-tile);
+}
+.perf-seg button {
+  flex: 1;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--island-text-dim);
+  transition: background 0.18s, color 0.18s;
+}
+.perf-seg button:hover { color: var(--island-text); }
+.perf-seg button.on { background: var(--accent); color: var(--on-accent); }
+.perf-toggle { cursor: pointer; }
+.perf-toggle input { display: none; }
+.perf-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--island-tile);
+  border: 1px solid var(--glass-border);
+  transition: background 0.2s;
+}
+.perf-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--island-text);
+  transition: transform 0.2s cubic-bezier(0.32, 1.4, 0.4, 1);
+}
+.perf-toggle input:checked + .perf-switch { background: var(--accent); }
+.perf-toggle input:checked + .perf-switch::after { transform: translateX(14px); background: var(--on-accent); }
+
+/* ---------- Eco mode: no live blur, no decorative animation ---------- */
+html.eco *,
+html.eco *::before,
+html.eco *::after { backdrop-filter: none !important; }
+html.eco .backdrop { filter: none !important; animation: none !important; }
+html.eco .tab,
+html.eco .tab-group,
+html.eco .menu-pop { animation-duration: 0.01s !important; }
+html.eco .island-eq i,
+html.eco .im-eq i { animation: none; }
