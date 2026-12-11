@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="pop-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PopBro</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/themes/themes.css" />
+  <link rel="stylesheet" href="css/chrome.css" />
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- Custom topbar: drag area + Dynamic Island -->
+    <header class="topbar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <span class="brand-dot"></span><span data-tauri-drag-region>PopBro</span>
+      </div>
+
+      <div class="dynamic-island" id="island" tabindex="0" aria-label="Dynamic Island">
+        <div class="island-compact">
+          <span class="island-icon" data-icon="lock"></span>
+          <span class="island-text" id="island-host">Neuer Tab</span>
+          <span class="island-sep"></span>
+          <span class="island-badge" id="island-trackers">0</span>
+        </div>
+        <div class="island-expanded">
+          <div class="island-tile">
+            <span class="tile-icon" data-icon="shield"></span>
+            <div><b id="tile-trackers">0</b><small>Tracker blockiert</small></div>
+          </div>
+          <div class="island-tile">
+            <span class="tile-icon" data-icon="lock"></span>
+            <div><b id="tile-conn">Sicher</b><small>Verbindung</small></div>
+          </div>
+          <div class="island-tile">
+            <span class="tile-icon" data-icon="vault"></span>
+            <div><b>Verschlüsselt</b><small>Browser-Tresor</small></div>
+          </div>
+          <div class="island-tile">
+            <span class="tile-icon" data-icon="tabs"></span>
+            <div><b id="tile-tabs">1</b><small>Tabs offen</small></div>
+          </div>
+          <div class="island-clock" id="island-clock">--:--</div>
+        </div>
+      </div>
+
+      <div class="topbar-right" data-tauri-drag-region>
+        <button class="theme-btn" id="theme-btn" title="Design wechseln"><span data-icon="palette"></span></button>
+      </div>
+    </header>
+
+    <!-- The glass island: every control lives here -->
+    <nav class="glass-island" data-tauri-drag-region>
+      <div class="group">
+        <button class="ico" id="btn-back" title="Zurück"><span data-icon="back"></span></button>
+        <button class="ico" id="btn-forward" title="Vor"><span data-icon="forward"></span></button>
+        <button class="ico" id="btn-reload" title="Neu laden"><span data-icon="reload"></span></button>
+      </div>
+
+      <label class="urlbar">
+        <span class="url-icon" data-icon="lock"></span>
+        <input id="url" type="text" spellcheck="false" placeholder="Suchen oder Adresse eingeben" autocomplete="off" />
+        <button class="ico small" id="btn-bookmark" title="Lesezeichen"><span data-icon="bookmark"></span></button>
+      </label>
+
+      <div class="group">
+        <button class="ico" id="btn-ext" title="Erweiterungen"><span data-icon="puzzle"></span></button>
+        <button class="ico" id="btn-sidebar" title="Seitenleiste"><span data-icon="sidebar"></span></button>
+        <button class="ico accent" id="btn-shield" title="Privatsphäre-Schild"><span data-icon="shield"></span></button>
+        <button class="ico" id="btn-menu" title="Menü"><span data-icon="menu"></span></button>
+      </div>
+
+      <div class="group window-controls">
+        <button class="ico win" id="win-min" title="Minimieren"><span data-icon="min"></span></button>
+        <button class="ico win" id="win-max" title="Maximieren"><span data-icon="max"></span></button>
+        <button class="ico win close" id="win-close" title="Schließen"><span data-icon="close"></span></button>
+      </div>
+    </nav>
+
+    <!-- Tabs -->
+    <div class="tabstrip" id="tabstrip" data-tauri-drag-region>
+      <div class="tabs" id="tabs"></div>
+      <button class="ico small new-tab" id="btn-newtab" title="Neuer Tab"><span data-icon="plus"></span></button>
+    </div>
+
+    <!-- Page area (Phase 2: real WebView2 tab views are placed here) -->
+    <main class="viewport" id="viewport">
+      <section class="startpage">
+        <div class="start-clock" id="start-clock">--:--</div>
+        <div class="start-date" id="start-date"></div>
+        <label class="start-search">
+          <span data-icon="search"></span>
+          <input type="text" placeholder="Privat suchen …" />
+        </label>
+        <div class="start-note"><span data-icon="shield"></span> Tracker-Schutz aktiv · Daten verschlüsselt</div>
+      </section>
+    </main>
+  </div>
+
+  <div class="theme-picker" id="theme-picker" hidden></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/themes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

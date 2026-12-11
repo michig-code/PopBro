@@ -1,0 +1,387 @@
+/* PopBro browser chrome: topbar, Dynamic Island, glass island, tabs, page area. */
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 34px auto auto 1fr;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+/* ---------- Liquid glass surfaces ---------- */
+.glass-island,
+.tab,
+.dynamic-island,
+.viewport,
+.theme-picker {
+  position: relative;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-lowlight),
+    0 12px 32px -12px var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+}
+/* specular sheen across the top half = the "liquid" part */
+.glass-island::before,
+.tab::before,
+.dynamic-island::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--sheen) 0%, transparent 55%);
+  pointer-events: none;
+}
+
+/* ---------- Topbar ---------- */
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-top: 8px;
+  z-index: 20;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-dim);
+}
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.topbar-right { padding-right: 4px; }
+.theme-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--text-dim);
+  transition: background 0.2s, color 0.2s;
+}
+.theme-btn:hover { background: var(--hover); color: var(--text); }
+
+/* ---------- Dynamic Island ---------- */
+.dynamic-island {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 30px;
+  border-radius: 0 0 18px 18px;
+  border-top: 0;
+  background: var(--island-bg);
+  color: var(--island-text);
+  overflow: hidden;
+  cursor: default;
+  transition:
+    width 0.45s cubic-bezier(0.32, 1.4, 0.4, 1),
+    height 0.45s cubic-bezier(0.32, 1.4, 0.4, 1),
+    border-radius 0.45s ease;
+}
+.dynamic-island:hover,
+.dynamic-island:focus-visible {
+  width: 460px;
+  height: 132px;
+  border-radius: 0 0 28px 28px;
+  outline: none;
+}
+.island-compact {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: opacity 0.2s;
+}
+.island-icon { display: grid; color: var(--ok); font-size: 14px; }
+.island-sep { width: 1px; height: 12px; background: var(--glass-border); }
+.island-badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.island-expanded {
+  position: absolute;
+  inset: 34px 14px 12px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transition: opacity 0.25s ease, transform 0.35s ease;
+  pointer-events: none;
+}
+.dynamic-island:hover .island-expanded,
+.dynamic-island:focus-visible .island-expanded {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.12s;
+  pointer-events: auto;
+}
+.island-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--island-tile);
+  text-align: center;
+}
+.island-tile b { display: block; font-size: 13px; }
+.island-tile small { display: block; font-size: 10px; color: var(--island-text-dim); }
+.tile-icon { font-size: 18px; color: var(--accent); display: grid; }
+.island-clock {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 11px;
+  color: var(--island-text-dim);
+  letter-spacing: 0.5px;
+}
+
+/* ---------- The glass island (all controls) ---------- */
+.glass-island {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: var(--island-radius);
+  z-index: 10;
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ico {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  font-size: 19px;
+  color: var(--icon);
+  transition: background 0.18s, color 0.18s, transform 0.18s;
+}
+.ico:hover { background: var(--hover); color: var(--text); }
+.ico:active { transform: scale(0.9); }
+.ico.small { width: 28px; height: 28px; font-size: 16px; border-radius: 9px; }
+.ico.accent { color: var(--accent); }
+#btn-reload:active span { transition: transform 0.4s; transform: rotate(180deg); }
+
+.window-controls {
+  padding-left: 8px;
+  margin-left: 2px;
+  border-left: 1px solid var(--glass-border);
+}
+.ico.win { font-size: 16px; }
+.ico.win.close:hover { background: var(--danger); color: #fff; }
+
+.urlbar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 12px;
+  background: var(--field-bg);
+  border: 1px solid transparent;
+  cursor: text;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.urlbar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  background: var(--field-bg-focus);
+}
+.url-icon { display: grid; color: var(--ok); font-size: 15px; }
+.urlbar input { flex: 1; user-select: text; }
+.urlbar input::placeholder { color: var(--text-dim); }
+
+/* ---------- Tabs ---------- */
+.tabstrip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 2px;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 190px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: 12px;
+  background: var(--tab-bg);
+  color: var(--text-dim);
+  cursor: pointer;
+  animation: tab-in 0.35s cubic-bezier(0.32, 1.4, 0.4, 1);
+  transition: background 0.2s, color 0.2s, width 0.3s, box-shadow 0.25s;
+  flex-shrink: 0;
+}
+.tab:hover { background: var(--tab-bg-hover); color: var(--text); }
+.tab.active {
+  background: var(--tab-bg-active);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px var(--accent-soft),
+    0 6px 20px -6px var(--accent-glow);
+}
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.tab .favicon { display: grid; font-size: 14px; color: var(--accent); }
+.tab .title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
+}
+.tab .tab-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.tab:hover .tab-close,
+.tab.active .tab-close { opacity: 0.8; }
+.tab .tab-close:hover { background: var(--hover); opacity: 1; }
+.tab.closing { animation: tab-out 0.22s ease forwards; }
+.new-tab { color: var(--text-dim); }
+
+@keyframes tab-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tab-out {
+  to { opacity: 0; transform: scale(0.85); width: 0; padding: 0; margin-left: -6px; }
+}
+
+/* ---------- Page area ---------- */
+.viewport {
+  border-radius: var(--viewport-radius);
+  overflow: hidden;
+  background: var(--page-bg);
+}
+.startpage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.start-clock {
+  font-size: 84px;
+  font-weight: 200;
+  letter-spacing: -2px;
+  background: linear-gradient(135deg, var(--text), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.start-date { color: var(--text-dim); font-size: 15px; margin-bottom: 18px; }
+.start-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, 80%);
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: var(--field-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 12px 30px -14px var(--glass-shadow);
+  font-size: 15px;
+  cursor: text;
+}
+.start-search span { display: grid; font-size: 18px; color: var(--text-dim); }
+.start-search input { flex: 1; user-select: text; }
+.start-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
+.start-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.start-note span { display: grid; color: var(--ok); font-size: 15px; }
+
+/* ---------- Theme picker ---------- */
+.theme-picker {
+  position: fixed;
+  top: 40px;
+  right: 14px;
+  width: 250px;
+  padding: 8px;
+  border-radius: 18px;
+  display: grid;
+  gap: 4px;
+  z-index: 50;
+  background: var(--island-bg);
+  animation: tab-in 0.25s ease;
+}
+.theme-picker[hidden] { display: none; }
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--island-text);
+}
+.theme-option:hover { background: var(--hover); }
+.theme-option.selected { background: var(--island-tile); }
+.theme-swatch {
+  width: 30px;
+  height: 20px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
