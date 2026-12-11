@@ -239,3 +239,7 @@ html.elem-fs .bmbar { display: none; }
 .bm-edit button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; font-size: 13px; color: var(--text-dim); }
 .bm-edit .bm-ok { background: var(--accent); color: var(--on-accent); }
 .bm-edit button:hover { filter: brightness(1.15); color: var(--text); }
+
+/* bookmarks bar: drag & drop sorting */
+.bm-bubble.bm-dragging { z-index: 2; cursor: grabbing; color: var(--text); border-color: var(--accent-soft); box-shadow: 0 10px 24px -10px var(--glass-shadow), 0 0 0 2px var(--accent-glow); transition: none; animation: none; }
+.bmbar.bm-sorting .bm-bubble:not(.bm-dragging) { transition: transform 0.18s ease; }
