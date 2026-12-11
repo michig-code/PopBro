@@ -40,6 +40,8 @@ registerStrings('fr', {
   'menu.noBookmarks': 'Aucun favori pour l’instant. Touchez l’icône de favori dans la barre d’adresse.',
   'menu.lock': 'Verrouiller maintenant',
   'menu.logs': 'Ouvrir le dossier des journaux',
+  'menu.fullscreen': 'Plein écran',
+  'fs.hint': 'Appuyez sur F11 ou Échap pour quitter',
   'menu.lockKbd': 'Ctrl+Maj+L',
   'menu.changePw': 'Changer le mot de passe',
   'menu.lockFailed': 'Échec du verrouillage : {err}',

@@ -40,6 +40,8 @@ registerStrings('ja', {
   'menu.noBookmarks': 'ブックマークはまだありません。アドレスバーのブックマークアイコンをタップしてください。',
   'menu.lock': '今すぐロック',
   'menu.logs': 'ログフォルダーを開く',
+  'menu.fullscreen': '全画面表示',
+  'fs.hint': 'F11 または Esc で終了',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'パスワードを変更',
   'menu.lockFailed': 'ロックに失敗しました：{err}',

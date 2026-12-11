@@ -40,6 +40,8 @@ registerStrings('ru', {
   'menu.noBookmarks': 'Закладок пока нет. Нажмите на значок закладки в адресной строке.',
   'menu.lock': 'Заблокировать',
   'menu.logs': 'Открыть папку журнала',
+  'menu.fullscreen': 'Полноэкранный режим',
+  'fs.hint': 'Нажмите F11 или Esc для выхода',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Сменить пароль',
   'menu.lockFailed': 'Не удалось заблокировать: {err}',

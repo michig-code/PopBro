@@ -40,6 +40,8 @@ registerStrings('it', {
   'menu.noBookmarks': 'Ancora nessun segnalibro. Tocca l’icona del segnalibro nella barra degli indirizzi.',
   'menu.lock': 'Blocca ora',
   'menu.logs': 'Apri cartella dei log',
+  'menu.fullscreen': 'Schermo intero',
+  'fs.hint': 'Premi F11 o Esc per uscire',
   'menu.lockKbd': 'Ctrl+Maiusc+L',
   'menu.changePw': 'Cambia password',
   'menu.lockFailed': 'Blocco non riuscito: {err}',

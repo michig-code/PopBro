@@ -40,6 +40,8 @@ registerStrings('pt', {
   'menu.noBookmarks': 'Ainda não há favoritos. Toque no ícone de favorito na barra de endereços.',
   'menu.lock': 'Bloquear agora',
   'menu.logs': 'Abrir pasta de registos',
+  'menu.fullscreen': 'Tela cheia',
+  'fs.hint': 'Pressione F11 ou Esc para sair',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Alterar senha',
   'menu.lockFailed': 'Falha ao bloquear: {err}',

@@ -40,6 +40,8 @@ registerStrings('zh', {
   'menu.noBookmarks': '还没有书签。点按地址栏中的书签图标即可添加。',
   'menu.lock': '立即锁定',
   'menu.logs': '打开日志文件夹',
+  'menu.fullscreen': '全屏',
+  'fs.hint': '按 F11 或 Esc 退出',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': '更改密码',
   'menu.lockFailed': '锁定失败：{err}',

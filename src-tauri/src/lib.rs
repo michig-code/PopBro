@@ -10,6 +10,7 @@ mod diag;
 mod dpapi;
 mod ext;
 mod extmanifest;
+mod frame;
 mod netchain;
 mod omni;
 mod paths;
@@ -61,6 +62,8 @@ struct Viewport {
     y: f64,
     w: f64,
     h: f64,
+    /// Corner radius (logical px) of the page frame, from the UI's CSS.
+    r: f64,
 }
 
 /// What the UI last asked to be visible in a window. Tab webviews are created
@@ -292,6 +295,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
             LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0)),
         )
         .map_err(|e| e.to_string())?;
+    frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
     browsing::on_tab_created(app, &webview);
     Ok(webview)
@@ -313,8 +317,7 @@ pub(crate) fn show_only(app: &AppHandle, ctx: &WinCtx, keep: Option<u32>) {
         if Some(id) == keep {
             if let Some(v) = vp {
                 if v.w > 1.0 && v.h > 1.0 {
-                    let _ = wv.set_position(LogicalPosition::new(v.x, v.y));
-                    let _ = wv.set_size(LogicalSize::new(v.w, v.h));
+                    frame::place(app, &wv, v.x, v.y, v.w, v.h, v.r);
                 }
             }
             let _ = wv.show();
@@ -322,6 +325,7 @@ pub(crate) fn show_only(app: &AppHandle, ctx: &WinCtx, keep: Option<u32>) {
             let _ = wv.hide();
         }
     }
+    frame::enforce(app, &ctx.window);
 }
 
 /// Apply the panes of a split layout to the window's tab webviews.
@@ -330,8 +334,7 @@ fn apply_panes(app: &AppHandle, ctx: &WinCtx, panes: &[PaneRect]) {
         let Some(id) = ctx.tab_id(&label) else { continue };
         match panes.iter().find(|p| p.id == id) {
             Some(p) => {
-                let _ = wv.set_position(LogicalPosition::new(p.x, p.y));
-                let _ = wv.set_size(LogicalSize::new(p.width.max(1.0), p.height.max(1.0)));
+                frame::place(app, &wv, p.x, p.y, p.width, p.height, frame::radius(p.radius));
                 let _ = wv.show();
             }
             None => {
@@ -339,6 +342,7 @@ fn apply_panes(app: &AppHandle, ctx: &WinCtx, panes: &[PaneRect]) {
             }
         }
     }
+    frame::enforce(app, &ctx.window);
 }
 
 /// A tab webview was just created: show/hide according to what the UI
@@ -349,6 +353,35 @@ fn apply_desired(app: &AppHandle, ctx: &WinCtx, fallback: u32) {
         Some(Desired::Panes(p)) => apply_panes(app, ctx, &p),
         Some(Desired::Only(keep)) => show_only(app, ctx, keep),
         None => show_only(app, ctx, Some(fallback)),
+    }
+}
+
+/// Element fullscreen ended in `window`: put the tab views back where the UI
+/// laid them out (viewport rect / split panes).
+pub(crate) fn relayout(app: &AppHandle, window: &str) {
+    let ctx = if window == "main" {
+        WinCtx::main()
+    } else {
+        match window.strip_prefix("private-").and_then(|n| n.parse().ok()) {
+            Some(n) => WinCtx::private(n),
+            None => return,
+        }
+    };
+    let (vp, d) = {
+        let s = app.state::<ViewportState>();
+        let s = s.0.lock().unwrap();
+        let w = s.get(window);
+        (w.map(|w| w.viewport).unwrap_or_default(), w.and_then(|w| w.desired.clone()))
+    };
+    for (label, wv) in app.webviews() {
+        if ctx.tab_id(&label).is_some() {
+            frame::place(app, &wv, vp.x, vp.y, vp.w, vp.h, vp.r);
+        }
+    }
+    match d {
+        Some(Desired::Panes(p)) => apply_panes(app, &ctx, &p),
+        Some(Desired::Only(keep)) => show_only(app, &ctx, keep),
+        None => {}
     }
 }
 
@@ -443,20 +476,30 @@ fn tab_close(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
     blocker::forget_tab(&app, &tab);
     scriptguard::forget_tab(&app, &tab);
     private::forget_tab(&app, &tab);
+    frame::forget(&app, &tab.label);
     with_tab(&app, &webview, id, |wv| wv.close())
 }
 
 #[tauri::command]
-fn set_viewport(app: AppHandle, webview: Webview, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+fn set_viewport(
+    app: AppHandle,
+    webview: Webview,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    radius: Option<f64>,
+) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
+    let r = frame::radius(radius);
     app.state::<ViewportState>().0.lock().unwrap().entry(ctx.window.clone()).or_default().viewport =
-        Viewport { x, y, w: width, h: height };
+        Viewport { x, y, w: width, h: height, r };
     for (label, wv) in app.webviews() {
         if ctx.tab_id(&label).is_some() {
-            let _ = wv.set_position(LogicalPosition::new(x, y));
-            let _ = wv.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)));
+            frame::place(&app, &wv, x, y, width, height, r);
         }
     }
+    frame::enforce(&app, &ctx.window);
     Ok(())
 }
 
@@ -468,6 +511,9 @@ struct PaneRect {
     y: f64,
     width: f64,
     height: f64,
+    /// Corner radius (logical px) of the pane body.
+    #[serde(default)]
+    radius: Option<f64>,
 }
 
 /// Show exactly the listed tab webviews at the given rects and hide all
@@ -526,6 +572,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         win_close,
         win_start_drag,
         ui_devtools,
+        frame::win_set_fullscreen,
         tab_create,
         tab_navigate,
         tab_back,
@@ -618,6 +665,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ViewportState::default())
         .manage(CreateLock::default())
+        .manage(frame::FrameState::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
         .manage(scriptguard::GuardState::default())
@@ -647,6 +695,8 @@ pub fn run() {
             }
             // Private window gone: forget its state, wipe its profile.
             WindowEvent::Destroyed => private::on_window_destroyed(window.app_handle(), window.label()),
+            // A fullscreen video follows the window size.
+            WindowEvent::Resized(_) => frame::on_window_resized(window.app_handle(), window.label()),
             _ => {}
         })
         .setup(|app| {
