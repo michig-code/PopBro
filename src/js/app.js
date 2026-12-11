@@ -806,6 +806,8 @@ async function initVault() {
   if (!TAURI && params.get('lock') === 'off') { hideLock(); startBrowsing(); return; }
   if (!TAURI && params.get('onboarding') === '1') demo.initialized = false;
   try {
+    // dev builds (npm run dev): separate test vault, opened without a password
+    if (TAURI) await call('vault_dev_unlock').catch(() => false);
     const st = await call('vault_status');
     if (st.unlocked) { hideLock(); startBrowsing(); playAssemble(); }
     else if (!st.initialized && typeof startOnboarding === 'function') startOnboarding();
