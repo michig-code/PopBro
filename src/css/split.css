@@ -91,6 +91,8 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
 .split-drag[data-zone="top"] .dz-hint-text, .split-drag[data-zone="bottom"] .dz-hint-text { opacity: 0; }
 
 /* ---------- Pane layer ---------- */
+/* Pane corner radius; the native page views are rounded to match. */
+:root { --pane-radius: 14px; }
 .viewport.split-on .startpage { visibility: hidden; }
 .split-layer {
   position: absolute; inset: 0; z-index: 5; display: flex; background: var(--page-bg);
@@ -103,7 +105,7 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
 @keyframes sp-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 .split-pane {
   flex: var(--r, 0.5) 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column;
-  padding: 0 2px 2px; border-radius: 14px; overflow: hidden;
+  padding: 0 2px 2px; border-radius: var(--pane-radius); overflow: hidden;
   position: relative; background: var(--page-bg); transition: box-shadow 0.25s;
 }
 .split-pane::after {
@@ -136,6 +138,8 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
 .sp-body {
   flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden;
   background: var(--page-bg);
+  /* the native page view clips to this radius (read by splitSendLayout) */
+  border-radius: calc(var(--pane-radius) - 2px);
 }
 /* placeholder (preview mode, blank tabs, and under the drag blur) */
 .sp-card {

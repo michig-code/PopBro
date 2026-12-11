@@ -40,6 +40,8 @@ registerStrings('pl', {
   'menu.noBookmarks': 'Brak zakładek. Kliknij ikonę zakładki na pasku adresu.',
   'menu.lock': 'Zablokuj teraz',
   'menu.logs': 'Otwórz folder dziennika',
+  'menu.fullscreen': 'Pełny ekran',
+  'fs.hint': 'Naciśnij F11 lub Esc, aby wyjść',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Zmień hasło',
   'menu.lockFailed': 'Nie udało się zablokować: {err}',

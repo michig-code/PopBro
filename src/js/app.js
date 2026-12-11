@@ -66,7 +66,83 @@ document.addEventListener('keydown', (e) => {
   if (TAURI && (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')))) {
     e.preventDefault(); TAURI.core.invoke('ui_devtools');
   }
+  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) setAppFullscreen(!appFs); }
+  // Esc leaves fullscreen unless it is closing a popover first
+  else if (e.key === 'Escape' && appFs && !pickerOpen) setAppFullscreen(false);
 });
+
+/* ---------- Fullscreen ----------
+   App fullscreen (F11 / menu): the window goes fullscreen and the chrome
+   hides (html.fullscreen); the page view follows via set_viewport. A video's
+   own fullscreen button is handled natively ("tab-fullscreen"): that page
+   view covers the whole window until the video leaves fullscreen. While the
+   keyboard focus is inside a page, F11 / Esc arrive as "fs-key". */
+let appFs = false;
+let elemFs = false;
+
+function applyFsClass() {
+  const root = document.documentElement;
+  root.classList.toggle('fullscreen', appFs || elemFs);
+  root.classList.toggle('elem-fs', elemFs);
+  if (!appFs) root.classList.remove('fs-peek');
+  // the radius changes with the class even when the size does not
+  requestAnimationFrame(() => { if (typeof syncViewport === 'function') syncViewport(); });
+}
+
+function setAppFullscreen(on) {
+  on = !!on;
+  if (on === appFs) return;
+  appFs = on;
+  applyFsClass();
+  if (TAURI) TAURI.core.invoke('win_set_fullscreen', { on }).catch((e) => reportError('win_set_fullscreen', e));
+  if (on) fsHint();
+  else { clearTimeout(fsHint.t); document.getElementById('fs-hint')?.remove(); document.documentElement.classList.remove('fs-hinting'); }
+}
+
+function fsHint() {
+  let el = document.getElementById('fs-hint');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fs-hint';
+    el.className = 'fs-hint';
+    document.body.appendChild(el);
+  }
+  el.textContent = tr('fs.hint');
+  el.classList.remove('out');
+  // the native page view covers the UI: a short band above the page holds the hint
+  const root = document.documentElement;
+  root.classList.add('fs-hinting');
+  clearTimeout(fsHint.t);
+  fsHint.t = setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => { el.remove(); root.classList.remove('fs-hinting'); }, 350);
+  }, 2000);
+}
+
+/* Mouse at the top edge in app fullscreen: show the chrome again (it pushes
+   the page down) until the pointer goes back into the page. */
+function setupFullscreenPeek() {
+  const root = document.documentElement;
+  let hideT = 0;
+  const hideSoon = () => {
+    clearTimeout(hideT);
+    hideT = setTimeout(() => {
+      if (pickerOpen || document.activeElement === $url) return;
+      root.classList.remove('fs-peek');
+    }, 700);
+  };
+  document.addEventListener('mousemove', (e) => {
+    if (!appFs || elemFs) return;
+    if (!root.classList.contains('fs-peek')) {
+      if (e.clientY <= 2) { clearTimeout(hideT); root.classList.add('fs-peek'); }
+      return;
+    }
+    const top = $viewport.getBoundingClientRect().top;
+    if (e.clientY > top + 4) hideSoon(); else clearTimeout(hideT);
+  });
+  // the pointer moved into the native page view
+  document.documentElement.addEventListener('mouseleave', () => { if (appFs && root.classList.contains('fs-peek')) hideSoon(); });
+}
 
 /* ---------- Native bridge (no-op in browser preview) ---------- */
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args).catch((e) => { console.warn(cmd, e); if (/^(tab_|set_layout|aiweb_|ext_|private_|guard_proceed)/.test(cmd)) reportError(cmd, e); }) : Promise.resolve());
@@ -232,7 +308,9 @@ function navigate(raw) {
 /* ---------- Viewport sync ---------- */
 function syncViewport() {
   const r = $viewport.getBoundingClientRect();
-  invoke('set_viewport', { x: r.x, y: r.y, width: r.width, height: r.height });
+  // the native page view gets the same rounded corners as the glass frame
+  const radius = parseFloat(getComputedStyle($viewport).borderTopLeftRadius) || 0;
+  invoke('set_viewport', { x: r.x, y: r.y, width: r.width, height: r.height, radius });
   if (typeof splitRelayout === 'function') splitRelayout();
 }
 
@@ -273,6 +351,11 @@ function listenNative() {
     if (id === activeId) syncShield();
   });
   listen('tab-open-request', ({ payload: { url } }) => newTab(url));
+  listen('tab-fullscreen', ({ payload: { on } }) => { elemFs = !!on; applyFsClass(); });
+  listen('fs-key', ({ payload: { key } }) => {
+    if (key === 'F11') setAppFullscreen(!appFs);
+    else if (key === 'Escape' && appFs) setAppFullscreen(false);
+  });
 }
 
 /* ---------- Popovers: native webviews would cover them, so hide tabs ----------
@@ -748,6 +831,7 @@ function setupMenu() {
   $('#menu-lock').onclick = () => { closeMenu(); lockNow(); };
   $('#menu-private').onclick = () => { closeMenu(); openPrivateWindow(); };
   $('#menu-logs').onclick = () => { closeMenu(); invoke('open_log_folder'); };
+  $('#menu-fullscreen').onclick = () => { closeMenu(); setAppFullscreen(!appFs); };
   $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
   $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
   $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
@@ -945,6 +1029,7 @@ document.addEventListener('keydown', (e) => {
 const toggleLangPanel = buildLangPicker();
 document.addEventListener('popbro-lang-change', refreshDynamicTexts);
 setupMenu();
+setupFullscreenPeek();
 setupShield();
 setupLockScreen();
 document.getElementById('btn-bookmark').onclick = (e) => { e.preventDefault(); toggleBookmark(); };

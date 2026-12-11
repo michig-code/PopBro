@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de" data-theme="pop-dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>PopBro</title>
+  <link rel="stylesheet" href="shared/themes.css" />
+  <link rel="stylesheet" href="css/mobile.css" />
+</head>
+<body>
+  <div class="backdrop"></div>
+
+  <div id="app" aria-hidden="true">
+    <!-- Dynamic Island: page status, tap to expand -->
+    <header id="top">
+      <button id="island" class="island" aria-label="Status">
+        <span class="isl-row">
+          <span id="isl-icon" class="isl-icon" data-icon="shield"></span>
+          <span id="isl-text" class="isl-text">PopBro</span>
+          <span id="isl-badge" class="isl-badge" hidden>0</span>
+        </span>
+        <span class="isl-more">
+          <span class="isl-tiles">
+            <span class="isl-tile"><b id="isl-trackers">0</b><small data-i18n="island.trackersShort"></small></span>
+            <span class="isl-tile"><b id="isl-scripts">0</b><small data-i18n="island.scripts"></small></span>
+            <span class="isl-tile"><b id="isl-tabs">1</b><small data-i18n="island.tabs"></small></span>
+          </span>
+          <span class="isl-lines">
+            <span><span data-icon="lock"></span><span id="isl-conn"></span></span>
+            <span><span data-icon="vault"></span><span data-i18n="island.vault"></span>&nbsp;<span data-i18n="island.vaultOn"></span></span>
+            <span id="isl-clock"></span>
+          </span>
+        </span>
+      </button>
+    </header>
+
+    <main id="viewport">
+      <div id="snapshot"></div>
+      <section id="start">
+        <div class="start-inner">
+          <img class="start-logo" src="shared/logo.svg" alt="" />
+          <div class="start-word">Pop<span>Bro</span></div>
+          <button id="start-search" class="start-search glass">
+            <span data-icon="search"></span><span data-i18n="start.search"></span>
+          </button>
+          <div class="start-favs-title" data-i18n="start.favorites"></div>
+          <div id="start-favs" class="start-favs"></div>
+          <div class="start-note"><span data-icon="shield"></span><span data-i18n="start.note"></span></div>
+        </div>
+      </section>
+      <div id="progress"><i></i></div>
+    </main>
+
+    <footer id="bar" class="glass">
+      <button id="address" class="address">
+        <span id="addr-icon" class="addr-icon" data-icon="search"></span>
+        <span id="addr-text" class="addr-text" data-i18n="addr.placeholder"></span>
+        <span id="addr-action" class="addr-action" data-icon="reload" role="button" data-i18n-aria="nav.reload"></span>
+      </button>
+      <nav class="tools">
+        <button id="btn-back" class="tool" data-icon="back" data-i18n-aria="nav.back"></button>
+        <button id="btn-forward" class="tool" data-icon="forward" data-i18n-aria="nav.forward"></button>
+        <button id="btn-tabs" class="tool tabs-btn" data-i18n-aria="nav.tabs"><span id="tab-count">1</span></button>
+        <button id="btn-ai" class="tool" data-icon="spark" data-i18n-aria="nav.ai"></button>
+        <button id="btn-menu" class="tool" data-icon="menu" data-i18n-aria="nav.menu"></button>
+      </nav>
+    </footer>
+  </div>
+
+  <!-- address editor -->
+  <section id="edit" class="overlay" hidden>
+    <div class="edit-bar glass">
+      <span data-icon="search" class="edit-icon"></span>
+      <input id="edit-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-i18n-placeholder="addr.placeholder" />
+      <button id="edit-clear" class="edit-clear" data-icon="close" aria-label="clear"></button>
+    </div>
+    <div id="suggest" class="suggest"></div>
+  </section>
+
+  <div id="scrim"></div>
+
+  <!-- tabs overview -->
+  <section id="sheet-tabs" class="sheet sheet-tall glass">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <div class="seg" id="tabs-seg">
+        <button data-mode="normal" class="on"><span data-icon="tabs"></span><span data-i18n="tabs.normal"></span></button>
+        <button data-mode="private"><span data-icon="mask"></span><span data-i18n="tabs.private"></span></button>
+      </div>
+    </div>
+    <div id="tab-grid" class="tab-grid"></div>
+    <div class="sheet-foot">
+      <button id="tabs-close-all" class="link" data-i18n="tabs.closeAll"></button>
+      <button id="tabs-new" class="fab" data-icon="plus" data-i18n-aria="tabs.new"></button>
+      <button id="tabs-done" class="link" data-i18n="common.done"></button>
+    </div>
+  </section>
+
+  <!-- main menu -->
+  <section id="sheet-menu" class="sheet glass">
+    <div class="grip"></div>
+    <div class="menu-grid">
+      <button data-act="new"><span data-icon="plus"></span><span data-i18n="menu.newTab"></span></button>
+      <button data-act="new-private"><span data-icon="mask"></span><span data-i18n="menu.newPrivate"></span></button>
+      <button data-act="bookmark" id="menu-bookmark"><span data-icon="bookmark"></span><span data-i18n="menu.addBookmark"></span></button>
+      <button data-act="share"><span data-icon="share"></span><span data-i18n="menu.share"></span></button>
+      <button data-act="bookmarks"><span data-icon="star"></span><span data-i18n="menu.bookmarks"></span></button>
+      <button data-act="history"><span data-icon="clock"></span><span data-i18n="menu.history"></span></button>
+      <button data-act="desktop" id="menu-desktop"><span data-icon="monitor"></span><span data-i18n="menu.desktop"></span></button>
+      <button data-act="shield"><span data-icon="shield"></span><span data-i18n="menu.shield"></span></button>
+    </div>
+    <div class="menu-sub" data-i18n="menu.themes"></div>
+    <div id="theme-picker" class="theme-picker"></div>
+    <div class="menu-row">
+      <button data-act="settings"><span data-icon="gear"></span><span data-i18n="menu.settings"></span></button>
+      <button data-act="lock"><span data-icon="lock"></span><span data-i18n="menu.lock"></span></button>
+    </div>
+  </section>
+
+  <!-- protection -->
+  <section id="sheet-shield" class="sheet glass">
+    <div class="grip"></div>
+    <h2 data-i18n="shield.title"></h2>
+    <div id="shield-host" class="shield-host"></div>
+    <div class="stat-row">
+      <div class="stat"><b id="sh-trackers">0</b><span data-i18n="shield.trackers"></span></div>
+      <div class="stat"><b id="sh-scripts">0</b><span data-i18n="shield.scripts"></span></div>
+    </div>
+    <label class="switch-row"><span><b data-i18n="shield.blocker"></b><small data-i18n="shield.blockerSub"></small></span><input type="checkbox" id="sw-blocker" checked /><i></i></label>
+    <label class="switch-row"><span><b data-i18n="shield.guard"></b><small data-i18n="shield.guardSub"></small></span><input type="checkbox" id="sw-guard" checked /><i></i></label>
+  </section>
+
+  <!-- bookmarks / history -->
+  <section id="sheet-list" class="sheet sheet-tall glass">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2 id="list-title"></h2><button id="list-clear" class="link" data-i18n="list.clearHistory" hidden></button></div>
+    <div id="list" class="list"></div>
+  </section>
+
+  <!-- AI -->
+  <section id="sheet-ai" class="sheet sheet-tall glass">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2><span data-icon="spark"></span> <span data-i18n="ai.title"></span></h2><button id="ai-clear" class="link" data-i18n="ai.clear"></button></div>
+    <div id="ai-log" class="ai-log"></div>
+    <div class="ai-chips">
+      <button data-prompt="ai.summarizePrompt" data-i18n="ai.summarize"></button>
+      <button data-prompt="ai.keyPointsPrompt" data-i18n="ai.keyPoints"></button>
+      <button data-prompt="ai.explainPrompt" data-i18n="ai.explain"></button>
+    </div>
+    <form id="ai-form" class="ai-form">
+      <label class="ai-page"><input type="checkbox" id="ai-page" checked /><span data-icon="doc"></span></label>
+      <input id="ai-input" autocomplete="off" data-i18n-placeholder="ai.placeholder" />
+      <button id="ai-send" class="ai-send" data-icon="send" type="submit"></button>
+    </form>
+  </section>
+
+  <!-- settings -->
+  <section id="sheet-settings" class="sheet sheet-tall glass">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2 data-i18n="settings.title"></h2></div>
+    <div class="settings">
+      <div class="set-group" data-i18n="settings.general"></div>
+      <div class="set-row"><span data-i18n="settings.language"></span><select id="set-lang"></select></div>
+      <div class="set-row"><span data-i18n="settings.engine"></span><select id="set-engine"></select></div>
+      <div class="set-group" data-i18n="settings.privacy"></div>
+      <label class="switch-row"><span><b data-i18n="settings.history"></b></span><input type="checkbox" id="set-history" checked /><i></i></label>
+      <div class="set-row"><span data-i18n="settings.autolock"></span><select id="set-autolock"></select></div>
+      <button class="set-btn" id="set-pin"><span data-icon="key"></span><span data-i18n="settings.changePin"></span></button>
+      <button class="set-btn danger" id="set-clear"><span data-icon="trash"></span><span><span data-i18n="settings.clearData"></span><small data-i18n="settings.clearDataSub"></small></span></button>
+      <div class="set-group" data-i18n="settings.ai"></div>
+      <div class="set-row"><span data-i18n="settings.aiProvider"></span><select id="set-ai-provider"></select></div>
+      <div class="set-row"><span data-i18n="settings.aiModel"></span><input id="set-ai-model" autocomplete="off" spellcheck="false" /></div>
+      <div class="set-row col"><span><span data-i18n="settings.aiKey"></span> · <small id="set-ai-keystate"></small></span>
+        <div class="key-row"><input id="set-ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" /><button id="set-ai-save" class="pill" data-i18n="settings.aiKeySave"></button><button id="set-ai-del" class="pill ghost" data-i18n="settings.aiKeyClear"></button></div>
+      </div>
+      <div class="set-group" data-i18n="settings.about"></div>
+      <div class="about"><img src="shared/logo.svg" alt="" /><span id="set-version"></span></div>
+    </div>
+  </section>
+
+  <!-- script guard warning -->
+  <section id="guard" class="overlay guard" hidden>
+    <div class="guard-card glass">
+      <div class="guard-icon" data-icon="warn"></div>
+      <h2 data-i18n="guard.warnTitle"></h2>
+      <p data-i18n="guard.warnSub"></p>
+      <div class="guard-host" id="guard-host"></div>
+      <div class="guard-why" data-i18n="guard.reasons"></div>
+      <ul id="guard-reasons"></ul>
+      <button id="guard-back" class="pill big" data-i18n="guard.back"></button>
+      <button id="guard-go" class="link" data-i18n="guard.proceed"></button>
+      <small data-i18n="guard.note"></small>
+    </div>
+  </section>
+
+  <!-- lock screen / onboarding -->
+  <section id="lock" class="overlay lock">
+    <div class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="lock-body" class="lock-body"></div>
+  </section>
+
+  <div id="toast" class="toast glass" hidden></div>
+
+  <script src="shared/icons.js"></script>
+  <script src="js/strings.js"></script>
+  <script src="shared/themes.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/lock.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>

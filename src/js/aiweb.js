@@ -47,7 +47,8 @@ function aiwebSync(delay) {
   if (r.width < 40 || r.height < 40) return;
   const rect = [r.left, r.top, r.width, r.height].map(Math.round).join(',');
   if (aiwebShown === aiMode && rect === aiwebRect) return;
-  const args = { service: aiMode, x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+  const radius = parseFloat(getComputedStyle(body).borderTopLeftRadius) || 0;
+  const args = { service: aiMode, x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), radius };
   aiwebCall(aiwebShown === aiMode ? 'aiweb_set_bounds' : 'aiweb_show', args);
   aiwebShown = aiMode;
   aiwebRect = rect;
