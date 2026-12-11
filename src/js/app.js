@@ -392,6 +392,10 @@ async function setPickerOpen(open, allowSnap = true) {
         if (seq !== pickerSeq) return;
         snap.hidden = false;
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // rAF only means "frame committed"; WebView2 presents it to the screen
+        // a little later. Hiding the native view right away let the start page
+        // flash for a frame on Windows, so give the compositor a moment.
+        await new Promise((r) => setTimeout(r, 70));
         if (seq !== pickerSeq) return;
       }
     }
