@@ -1,6 +1,7 @@
 // Bookmarks bar: every bookmark is its own little glass bubble in a row under
 // the address bar. Hidden while there are no bookmarks (and in private windows).
 let bmbarSeq = 0;
+let bmbarSig = '';
 
 async function bmbarRefresh() {
   const bar = document.getElementById('bmbar');
@@ -9,6 +10,13 @@ async function bmbarRefresh() {
   const seq = ++bmbarSeq;
   const list = await call('bookmarks_list').catch(() => []);
   if (seq !== bmbarSeq) return;
+  // Unchanged list: keep the bubbles. Rebuilding them here would swallow a
+  // click: the UI regains focus on mousedown (refresh on 'focus'), and the
+  // bubble under the pointer would be replaced before the click lands.
+  const sig = JSON.stringify((list || []).map((b) => [b.url, b.title]));
+  if (sig === bmbarSig && bar.children.length && !bar.querySelector('.bm-edit')) return;
+  if (bmbarDragged || bar.querySelector('.bm-edit')) return;
+  bmbarSig = sig;
   bar.innerHTML = '';
   (list || []).forEach((b) => {
     const el = document.createElement('button');
@@ -80,6 +88,7 @@ function bmbarEdit(url) {
     const target = /^https?:\/\//i.test(addr.value.trim()) ? addr.value.trim() : 'https://' + addr.value.trim();
     try {
       await call('bookmark_update', { oldUrl: url, title: name.value, url: target });
+      form.remove();
       document.dispatchEvent(new Event('popbro-bookmarks-changed'));
       if (typeof syncBookmarkStar === 'function') { starUrl = null; syncBookmarkStar(); }
     } catch (err) { shake(form); return; }
@@ -149,6 +158,7 @@ function bmbarDragSetup(bar) {
 
 function bmbarClear() {
   const bar = document.getElementById('bmbar');
+  bmbarSig = '';
   bar.innerHTML = '';
   bar.hidden = true;
   document.querySelector('.app').classList.remove('has-bm');
