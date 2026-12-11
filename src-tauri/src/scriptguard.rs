@@ -575,6 +575,11 @@ pub fn reset_tab(app: &AppHandle, tab: &TabRef) {
     emit_raw(app, tab, stats);
 }
 
+/// (scanned, blocked) scripts on the current page of a tab (site info popover).
+pub fn tab_counts(app: &AppHandle, label: &str) -> (u32, u32) {
+    app.state::<GuardState>().tabs.lock().unwrap().get(label).map_or((0, 0), |t| (t.scanned, t.blocked))
+}
+
 pub fn forget_tab(app: &AppHandle, tab: &TabRef) {
     app.state::<GuardState>().tabs.lock().unwrap().remove(&tab.label);
 }
