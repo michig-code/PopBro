@@ -310,6 +310,14 @@ function setupExt() {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') extClose(); });
   document.addEventListener('popbro-lang-change', () => { if (!$extPop.hidden) extRender(); });
+  // "Add to PopBro" button on a Chrome Web Store page: open the panel with the install preview.
+  if (typeof onNative === 'function') {
+    onNative('ext-store-install', ({ payload: { id } }) => {
+      if (ext.busy) return;
+      if ($extPop.hidden) extOpen();
+      extStage('ext_install_store', { idOrUrl: id }, 'download');
+    });
+  }
 }
 
 setupExt();
