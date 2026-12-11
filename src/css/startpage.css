@@ -159,3 +159,8 @@ html.private .stp-fab, html.private .stp-panel { display: none !important; }
 .stp-form { display: grid; gap: 8px; margin-top: 4px; }
 .stp-form-btns { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-height: 560px) { .stp-dial { margin-top: 12px; } .startpage.stp-top { padding-top: 4vh; } }
+
+/* the still image of a web page (shown while ☰/shield/extensions are open)
+   must not get start-page controls floating over it */
+.viewport:has(> .page-snap:not([hidden])) .stp-fab,
+.viewport:has(> .page-snap:not([hidden])) .stp-panel { visibility: hidden; }
