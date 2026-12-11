@@ -34,7 +34,22 @@ async function bmbarRefresh() {
   const show = bar.children.length > 0;
   bar.hidden = !show;
   app.classList.toggle('has-bm', show);
-  requestAnimationFrame(() => { if (typeof syncViewport === 'function') syncViewport(); });
+  bmbarResync();
+}
+
+/* The bar changes the page area's height. During the start-up animation the
+   viewport is transformed (its rect is scaled), so measure again once it ends. */
+function bmbarResync() {
+  if (typeof syncViewport !== 'function') return;
+  const root = document.documentElement;
+  const settled = () => !root.classList.contains('assembling') && !root.classList.contains('locked');
+  if (settled()) { requestAnimationFrame(syncViewport); return; }
+  const mo = new MutationObserver(() => {
+    if (!settled()) return;
+    mo.disconnect();
+    setTimeout(syncViewport, 600);
+  });
+  mo.observe(root, { attributes: true, attributeFilter: ['class'] });
 }
 
 function bmbarClear() {

@@ -280,7 +280,11 @@ function setupPerf() {
 }
 
 setupPerf();
-// icons registered by tabs.js / island.js / perf.js came after the first hydrate pass
+// strings and icons registered by tabs.js / island.js / perf.js came after the first pass
+applyI18n(document.getElementById('island'));
+applyI18n(document.getElementById('tg-pop'));
+applyI18n(document.getElementById('perf-pop'));
+applyI18n(document.getElementById('menu'));
 ['group', 'ungroup', 'undo', 'volume', 'mute', 'moon', 'gauge', 'memory', 'film', 'leaf', 'check'].forEach((n) => {
   document.querySelectorAll(`[data-icon="${n}"]`).forEach((el) => { el.innerHTML = popbroIcon(n); });
 });
