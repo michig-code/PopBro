@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PopBro</title>
+  <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
   <script>
     /* private window: no lock screen, dark ink look from the first frame */
     if (/^pui-/.test(((window.__TAURI_INTERNALS__ || {}).metadata || {}).currentWebview?.label || '') || /[?&]private=1/.test(location.search)) {
@@ -27,7 +28,7 @@
     <!-- Custom topbar: drag area + Dynamic Island -->
     <header class="topbar" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
-        <span class="brand-dot"></span><span data-tauri-drag-region>PopBro</span>
+        <span class="brand-word" data-tauri-drag-region aria-label="PopBro"><img class="brand-logo" src="img/logo-p.svg" alt="" draggable="false" data-tauri-drag-region /><span data-tauri-drag-region>opBro</span></span>
         <button class="private-badge" id="private-badge" type="button" data-i18n-title="private.settings">
           <span class="pb-mask" data-icon="mask"></span><span data-i18n="private.badge">Privat</span>
         </button>
