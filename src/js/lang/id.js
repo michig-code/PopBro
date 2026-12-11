@@ -584,3 +584,16 @@ registerStrings("id", {
   "pin.locked": "Terlalu banyak percobaan salah. PIN dihapus – silakan buka kunci dengan kata sandi.",
   "pin.invalid": "PIN tidak lagi valid – silakan buka kunci dengan kata sandi.",
 });
+/* Omnibox: suggestions */
+registerStrings('id', {
+  "omni.sec.suggest": "Saran",
+  "omni.sec.history": "Riwayat",
+  "omni.sec.bookmarks": "Markah",
+  "omni.sec.tabs": "Tab terbuka",
+  "omni.switchTab": "Beralih ke tab",
+  "omni.openUrl": "Buka alamat",
+  "omni.searchWith": "Cari dengan {name}",
+  "omni.remove": "Hapus dari riwayat (Shift+Del)",
+  "set.suggestWeb": "Saran pencarian dari internet",
+  "set.suggestWebSub": "Saat Anda mengetik di bilah alamat, teks dikirim ke DuckDuckGo untuk mendapatkan saran. Tidak pernah di jendela pribadi.",
+});

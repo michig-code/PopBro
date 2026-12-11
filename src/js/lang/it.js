@@ -584,3 +584,16 @@ registerStrings("it", {
   "pin.locked": "Troppi tentativi errati. Il PIN è stato eliminato – sblocca con la password.",
   "pin.invalid": "Il PIN non è più valido – sblocca con la password.",
 });
+/* Omnibox: suggestions */
+registerStrings('it', {
+  "omni.sec.suggest": "Suggerimenti",
+  "omni.sec.history": "Cronologia",
+  "omni.sec.bookmarks": "Segnalibri",
+  "omni.sec.tabs": "Schede aperte",
+  "omni.switchTab": "Passa alla scheda",
+  "omni.openUrl": "Apri indirizzo",
+  "omni.searchWith": "Cerca con {name}",
+  "omni.remove": "Rimuovi dalla cronologia (Maiusc+Canc)",
+  "set.suggestWeb": "Suggerimenti di ricerca da internet",
+  "set.suggestWebSub": "Mentre scrivi nella barra degli indirizzi, il testo viene inviato a DuckDuckGo per ottenere suggerimenti. Mai nelle finestre private.",
+});

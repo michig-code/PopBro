@@ -536,3 +536,16 @@ registerStrings("en", {
   "pin.locked": "Too many wrong attempts. The PIN was deleted – please unlock with your password.",
   "pin.invalid": "The PIN is no longer valid – please unlock with your password.",
 });
+/* Omnibox: suggestions */
+registerStrings('en', {
+  "omni.sec.suggest": "Suggestions",
+  "omni.sec.history": "History",
+  "omni.sec.bookmarks": "Bookmarks",
+  "omni.sec.tabs": "Open tabs",
+  "omni.switchTab": "Switch to tab",
+  "omni.openUrl": "Open address",
+  "omni.searchWith": "Search with {name}",
+  "omni.remove": "Remove from history (Shift+Del)",
+  "set.suggestWeb": "Search suggestions from the internet",
+  "set.suggestWebSub": "While you type in the address bar, the text is sent to DuckDuckGo to get suggestions. Never in private windows.",
+});

@@ -423,7 +423,14 @@ pub(crate) async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<Page
     crate::ai_stream::parse_page_result(&raw)
 }
 
-#[cfg(not(windows))]
+/// Android build (mobile/src-tauri): the tab is a native WebView behind the
+/// popbro-tabs plugin.
+#[cfg(target_os = "android")]
+pub(crate) async fn fetch_page_text(app: &AppHandle, tab_id: u32) -> Option<PageText> {
+    crate::tabs::page_text(app, tab_id).await
+}
+
+#[cfg(not(any(windows, target_os = "android")))]
 pub(crate) async fn fetch_page_text(_app: &AppHandle, _tab_id: u32) -> Option<PageText> {
     None
 }

@@ -11,6 +11,7 @@ mod dpapi;
 mod ext;
 mod extmanifest;
 mod netchain;
+mod omni;
 mod paths;
 mod private;
 mod private_net;
@@ -605,6 +606,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         import::import_pick_file,
         import::import_csv,
         import::import_html,
+        omni::omni_suggest,
         diag::open_log_folder
     ]
 }

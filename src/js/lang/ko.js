@@ -584,3 +584,16 @@ registerStrings("ko", {
   "pin.locked": "잘못된 시도가 너무 많습니다. PIN이 삭제되었습니다 – 비밀번호로 잠금을 해제하세요.",
   "pin.invalid": "PIN이 더 이상 유효하지 않습니다 – 비밀번호로 잠금을 해제하세요.",
 });
+/* Omnibox: suggestions */
+registerStrings('ko', {
+  "omni.sec.suggest": "추천",
+  "omni.sec.history": "방문 기록",
+  "omni.sec.bookmarks": "북마크",
+  "omni.sec.tabs": "열린 탭",
+  "omni.switchTab": "탭으로 전환",
+  "omni.openUrl": "주소 열기",
+  "omni.searchWith": "{name}(으)로 검색",
+  "omni.remove": "방문 기록에서 삭제 (Shift+Del)",
+  "set.suggestWeb": "인터넷 검색어 추천",
+  "set.suggestWebSub": "주소창에 입력하는 동안 추천을 받기 위해 텍스트가 DuckDuckGo로 전송됩니다. 비공개 창에서는 절대 전송되지 않습니다.",
+});

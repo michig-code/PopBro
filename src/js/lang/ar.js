@@ -584,3 +584,16 @@ registerStrings("ar", {
   "pin.locked": "محاولات خاطئة كثيرة جداً. تم حذف رمز PIN – يرجى فتح القفل بكلمة المرور.",
   "pin.invalid": "رمز PIN لم يعد صالحاً – يرجى فتح القفل بكلمة المرور.",
 });
+/* Omnibox: suggestions */
+registerStrings('ar', {
+  "omni.sec.suggest": "اقتراحات",
+  "omni.sec.history": "السجل",
+  "omni.sec.bookmarks": "الإشارات المرجعية",
+  "omni.sec.tabs": "علامات التبويب المفتوحة",
+  "omni.switchTab": "التبديل إلى علامة التبويب",
+  "omni.openUrl": "فتح العنوان",
+  "omni.searchWith": "البحث باستخدام {name}",
+  "omni.remove": "إزالة من السجل (Shift+Del)",
+  "set.suggestWeb": "اقتراحات البحث من الإنترنت",
+  "set.suggestWebSub": "أثناء الكتابة في شريط العنوان، يُرسل النص إلى DuckDuckGo للحصول على اقتراحات. أبدًا في النوافذ الخاصة.",
+});

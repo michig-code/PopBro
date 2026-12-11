@@ -584,3 +584,16 @@ registerStrings("hi", {
   "pin.locked": "बहुत अधिक गलत प्रयास। PIN हटा दिया गया – कृपया पासवर्ड से अनलॉक करें।",
   "pin.invalid": "PIN अब मान्य नहीं है – कृपया पासवर्ड से अनलॉक करें।",
 });
+/* Omnibox: suggestions */
+registerStrings('hi', {
+  "omni.sec.suggest": "सुझाव",
+  "omni.sec.history": "इतिहास",
+  "omni.sec.bookmarks": "बुकमार्क",
+  "omni.sec.tabs": "खुले टैब",
+  "omni.switchTab": "टैब पर जाएँ",
+  "omni.openUrl": "पता खोलें",
+  "omni.searchWith": "{name} से खोजें",
+  "omni.remove": "इतिहास से हटाएँ (Shift+Del)",
+  "set.suggestWeb": "इंटरनेट से खोज सुझाव",
+  "set.suggestWebSub": "एड्रेस बार में टाइप करते समय सुझाव पाने के लिए टेक्स्ट DuckDuckGo को भेजा जाता है। निजी विंडो में कभी नहीं।",
+});

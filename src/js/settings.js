@@ -218,6 +218,7 @@ function sectionHtml(id) {
         ${row('set.guard', 'set.guardSub', `<label class="set-switch"><input type="checkbox" id="set-guard" ${typeof guard === 'undefined' || guard.on ? 'checked' : ''}/><i class="switch"></i></label>`)}
       </div><div class="set-card">
         ${row('set.historyOn', 'set.historyOnSub', toggle('history_enabled'))}
+        ${row('set.suggestWeb', 'set.suggestWebSub', `<label class="set-switch"><input type="checkbox" data-local="popbro.suggestWeb" ${localStorage.getItem('popbro.suggestWeb') !== '0' ? 'checked' : ''}/><i class="switch"></i></label>`)}
         ${row('set.clearOnExit', 'set.clearOnExitSub', toggle('clear_history_on_exit'))}
         ${row('set.autolock', 'set.autolockSub', select('autolock_min', [[0, 'set.autolock.off'], [5, '5 min', true], [10, '10 min', true], [15, '15 min', true], [30, '30 min', true], [60, '60 min', true]]))}
       </div><div class="set-card">
@@ -335,6 +336,9 @@ function wireSection(main) {
   });
   main.querySelectorAll('input[data-pref]').forEach((inp) => {
     inp.addEventListener('change', () => savePrefs({ [inp.dataset.pref]: inp.checked }));
+  });
+  main.querySelectorAll('input[data-local]').forEach((inp) => { // plain on/off UI preferences kept on this device
+    inp.addEventListener('change', () => { localStorage.setItem(inp.dataset.local, inp.checked ? '1' : '0'); setToast(tr('set.saved')); });
   });
   main.querySelectorAll('input[data-pref-text]').forEach((inp) => {
     const save = async () => {

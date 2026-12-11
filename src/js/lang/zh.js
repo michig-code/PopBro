@@ -584,3 +584,16 @@ registerStrings("zh", {
   "pin.locked": "错误次数过多。PIN 已被删除，请使用密码解锁。",
   "pin.invalid": "PIN 已失效，请使用密码解锁。",
 });
+/* Omnibox: suggestions */
+registerStrings('zh', {
+  "omni.sec.suggest": "建议",
+  "omni.sec.history": "历史记录",
+  "omni.sec.bookmarks": "书签",
+  "omni.sec.tabs": "已打开的标签页",
+  "omni.switchTab": "切换到标签页",
+  "omni.openUrl": "打开网址",
+  "omni.searchWith": "使用 {name} 搜索",
+  "omni.remove": "从历史记录中删除 (Shift+Del)",
+  "set.suggestWeb": "来自互联网的搜索建议",
+  "set.suggestWebSub": "在地址栏输入时，文字会发送到 DuckDuckGo 以获取建议。私密窗口中绝不会发送。",
+});

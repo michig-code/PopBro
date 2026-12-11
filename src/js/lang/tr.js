@@ -584,3 +584,16 @@ registerStrings("tr", {
   "pin.locked": "Çok fazla yanlış deneme. PIN silindi – lütfen şifrenizle kilidi açın.",
   "pin.invalid": "PIN artık geçerli değil – lütfen şifrenizle kilidi açın.",
 });
+/* Omnibox: suggestions */
+registerStrings('tr', {
+  "omni.sec.suggest": "Öneriler",
+  "omni.sec.history": "Geçmiş",
+  "omni.sec.bookmarks": "Yer imleri",
+  "omni.sec.tabs": "Açık sekmeler",
+  "omni.switchTab": "Sekmeye geç",
+  "omni.openUrl": "Adresi aç",
+  "omni.searchWith": "{name} ile ara",
+  "omni.remove": "Geçmişten kaldır (Shift+Del)",
+  "set.suggestWeb": "İnternetten arama önerileri",
+  "set.suggestWebSub": "Adres çubuğuna yazarken metin, öneri almak için DuckDuckGo'ya gönderilir. Gizli pencerelerde asla.",
+});

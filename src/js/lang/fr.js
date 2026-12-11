@@ -584,3 +584,16 @@ registerStrings("fr", {
   "pin.locked": "Trop de tentatives erronées. Le code PIN a été supprimé – veuillez déverrouiller avec votre mot de passe.",
   "pin.invalid": "Le code PIN n'est plus valide – veuillez déverrouiller avec votre mot de passe.",
 });
+/* Omnibox: suggestions */
+registerStrings('fr', {
+  "omni.sec.suggest": "Suggestions",
+  "omni.sec.history": "Historique",
+  "omni.sec.bookmarks": "Signets",
+  "omni.sec.tabs": "Onglets ouverts",
+  "omni.switchTab": "Passer à l'onglet",
+  "omni.openUrl": "Ouvrir l'adresse",
+  "omni.searchWith": "Rechercher avec {name}",
+  "omni.remove": "Supprimer de l'historique (Maj+Suppr)",
+  "set.suggestWeb": "Suggestions de recherche depuis Internet",
+  "set.suggestWebSub": "Pendant la saisie dans la barre d'adresse, le texte est envoyé à DuckDuckGo pour obtenir des suggestions. Jamais dans les fenêtres privées.",
+});

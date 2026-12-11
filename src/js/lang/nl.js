@@ -584,3 +584,16 @@ registerStrings("nl", {
   "pin.locked": "Te veel foute pogingen. De pincode is verwijderd – ontgrendel met je wachtwoord.",
   "pin.invalid": "De pincode is niet meer geldig – ontgrendel met je wachtwoord.",
 });
+/* Omnibox: suggestions */
+registerStrings('nl', {
+  "omni.sec.suggest": "Suggesties",
+  "omni.sec.history": "Geschiedenis",
+  "omni.sec.bookmarks": "Bladwijzers",
+  "omni.sec.tabs": "Open tabbladen",
+  "omni.switchTab": "Naar tabblad",
+  "omni.openUrl": "Adres openen",
+  "omni.searchWith": "Zoeken met {name}",
+  "omni.remove": "Verwijderen uit geschiedenis (Shift+Del)",
+  "set.suggestWeb": "Zoeksuggesties van internet",
+  "set.suggestWebSub": "Terwijl je in de adresbalk typt, wordt de tekst naar DuckDuckGo gestuurd voor suggesties. Nooit in privévensters.",
+});
