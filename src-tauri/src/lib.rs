@@ -701,7 +701,8 @@ pub fn run() {
                     api.prevent_close();
                 }
             }
-            // The own right-click menu does not follow the window around.
+            // A fullscreen video follows the window size; the own
+            // right-click menu does not follow the window around (closes).
             WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
                 if matches!(event, WindowEvent::Resized(_)) {
                     frame::on_window_resized(window.app_handle(), window.label());
@@ -711,7 +712,6 @@ pub fn run() {
             }
             // Private window gone: forget its state, wipe its profile.
             WindowEvent::Destroyed => private::on_window_destroyed(window.app_handle(), window.label()),
-            // A fullscreen video follows the window size.
             _ => {}
         })
         .setup(|app| {
