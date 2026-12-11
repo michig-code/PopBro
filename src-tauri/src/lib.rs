@@ -229,6 +229,13 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         .on_navigation(move |u| {
             diag::main_op("on_navigation");
             diag::log(format!("navigate {} -> {}", t_nav.label, diag::url_kind(u.as_str())));
+            // "Add to PopBro" button on Chrome Web Store pages (normal windows only).
+            if t_nav.private.is_none() {
+                if let Some(id) = crx::store_button_id(u.host_str(), u.path()) {
+                    emit_ui(&a_nav, &t_nav.ui, "ext-store-install", serde_json::json!({ "id": id }));
+                    return false;
+                }
+            }
             // Private windows: HTTPS-only upgrade + cookie question first.
             if t_nav.private.is_some() && !private::on_navigation(&a_nav, &t_nav, u) {
                 return false;
@@ -300,6 +307,11 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
 
     // Performance limiter: frame-rate cap for page animations (off = untouched).
     let builder = builder.initialization_script(perf::fps_script());
+    let builder = if ctx.private.is_none() {
+        builder.initialization_script(crx::STORE_BUTTON_JS)
+    } else {
+        builder
+    };
 
     // Tor-mode private windows: no WebRTC in any frame.
     let builder = match ctx.private.and_then(|n| private::tab_init_script(app, n)) {

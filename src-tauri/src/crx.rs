@@ -109,6 +109,33 @@ pub fn parse_store_id(input: &str) -> Result<String, String> {
         .ok_or_else(|| "store_input".to_string())
 }
 
+/// Path prefix the Web Store button navigates to; the tab's on_navigation
+/// cancels it and asks the UI to stage the install (user still confirms).
+pub const STORE_INSTALL_PATH: &str = "/__popbro_install__/";
+
+/// The id from a store-button navigation (`https://chromewebstore.google.com/__popbro_install__/<id>`).
+pub fn store_button_id(host: Option<&str>, path: &str) -> Option<String> {
+    if host != Some("chromewebstore.google.com") {
+        return None;
+    }
+    let id = path.strip_prefix(STORE_INSTALL_PATH)?;
+    is_store_id(id).then(|| id.to_string())
+}
+
+/// Init script for normal tabs: on Chrome Web Store detail pages, adds an
+/// "Add to PopBro" button (the store's own button only works in Chrome).
+pub const STORE_BUTTON_JS: &str = r#"(()=>{if(location.hostname!=='chromewebstore.google.com'||window.top!==window)return;
+const de=(navigator.language||'').toLowerCase().startsWith('de');
+const label=de?'Zu PopBro hinzufügen':'Add to PopBro';
+function idOf(){const m=location.pathname.match(/\/detail\/(?:[^/]+\/)?([a-p]{32})(?:[/?#]|$)/);return m&&m[1];}
+function sync(){let b=document.getElementById('__popbro_add');const id=idOf();
+if(!id){if(b)b.remove();return;}
+if(!b){b=document.createElement('button');b.id='__popbro_add';b.type='button';b.textContent='＋ '+label;
+b.style.cssText='position:fixed;right:24px;bottom:24px;z-index:2147483647;padding:12px 20px;border:0;border-radius:999px;font:600 15px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#2bb5b5,#8a5cf6 60%,#f08a4b);box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer';
+b.addEventListener('click',()=>{const i=idOf();if(i)location.href='https://chromewebstore.google.com/__popbro_install__/'+i;});
+(document.body||document.documentElement).appendChild(b);}}
+setInterval(sync,800);document.addEventListener('DOMContentLoaded',sync);})();"#;
+
 pub fn store_download_url(id: &str) -> String {
     format!(
         "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=120.0&acceptformat=crx3&x=id%3D{id}%26installsource%3Dondemand%26uc"
