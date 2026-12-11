@@ -78,7 +78,7 @@ function renderTabs() {
       el.className = 'tab';
       el.dataset.id = t.id;
       el.innerHTML = `<span class="favicon" data-icon="globe"></span><span class="title"></span>
-        <button class="tab-close" title="Tab schließen"><span data-icon="close"></span></button>`;
+        <button class="tab-close" title="${tr('tab.close')}"><span data-icon="close"></span></button>`;
       hydrateIcons(el);
       el.addEventListener('click', (e) => {
         if (e.target.closest('.tab-close')) closeTab(t.id);
@@ -87,7 +87,8 @@ function renderTabs() {
       el.addEventListener('auxclick', (e) => { if (e.button === 1) closeTab(t.id); });
       box.appendChild(el);
     }
-    el.querySelector('.title').textContent = t.title;
+    el.querySelector('.title').textContent = t.title || tr('tab.new');
+    el.querySelector('.tab-close').title = tr('tab.close');
     el.classList.toggle('active', t.id === activeId);
     el.classList.toggle('loading', !!t.loading);
     setFavicon(el, t);
@@ -107,7 +108,7 @@ function syncChrome() {
   if (!t) return;
   syncBookmarkStar();
   if (document.activeElement !== $url) $url.value = t.url;
-  document.getElementById('island-host').textContent = hostOf(t.url) || 'Neuer Tab';
+  document.getElementById('island-host').textContent = hostOf(t.url) || tr('tab.new');
   document.getElementById('btn-reload').classList.toggle('loading', !!t.loading);
   $viewport.classList.toggle('has-page', !!t.url);
   syncShield();
@@ -123,7 +124,7 @@ function showActiveNative() {
 }
 
 function newTab(url = '') {
-  const tab = { id: nextId++, url: '', title: 'Neuer Tab', loading: false };
+  const tab = { id: nextId++, url: '', title: '', loading: false };
   tabs.push(tab);
   activeId = tab.id;
   if (url) { tab.url = url; tab.title = hostOf(url) || url; tab.loading = true; }
@@ -211,7 +212,7 @@ function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
   const update = () => {
-    const open = !menu.hidden || !shield.hidden || isLocked();
+    const open = !menu.hidden || !shield.hidden || isLocked() || isAssembling();
     if (open === pickerOpen) return;
     pickerOpen = open;
     showActiveNative();
@@ -225,11 +226,22 @@ function watchPicker() {
 /* ---------- Clocks ---------- */
 function tick() {
   const now = new Date();
-  const time = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  document.getElementById('start-clock').textContent = time;
-  document.getElementById('island-clock').textContent =
-    `${time} · PopBro schützt deine Privatsphäre`;
-  document.getElementById('start-date').textContent = now.toLocaleDateString('de-DE', {
+  const locale = currentLocale();
+  const fmt = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const time = fmt.format(now);
+  // big start clock: AM/PM marker (12-hour locales) drawn small
+  const clock = document.getElementById('start-clock');
+  clock.replaceChildren();
+  fmt.formatToParts(now).forEach((p) => {
+    if (p.type === 'dayPeriod') {
+      const s = document.createElement('small');
+      s.className = 'day-period';
+      s.textContent = p.value;
+      clock.append(s);
+    } else if (!(p.type === 'literal' && !p.value.trim())) clock.append(p.value);
+  });
+  document.getElementById('island-clock').textContent = tr('island.clock', { time });
+  document.getElementById('start-date').textContent = now.toLocaleDateString(locale, {
     weekday: 'long', day: 'numeric', month: 'long',
   });
 }
@@ -267,36 +279,28 @@ const $lockBtn = $('#lock-btn');
 let lockMode = 'unlock';
 
 const LOCK_TEXT = {
-  unlock: {
-    title: 'PopBro ist gesperrt',
-    sub: 'Gib dein Browser-Passwort ein, um deine verschlüsselten Daten zu öffnen.',
-    btn: 'Entsperren',
-    busy: 'Entschlüssele …',
-  },
-  setup: {
-    title: 'Browser-Passwort festlegen',
-    sub: 'Damit werden Lesezeichen, Cookies, Verlauf und alle Website-Daten auf diesem Gerät verschlüsselt.',
-    btn: 'Passwort festlegen',
-    busy: 'Verschlüssele …',
-  },
+  unlock: { title: 'lock.title', sub: 'lock.sub', btn: 'lock.btn', busy: 'lock.busyUnlock' },
+  setup: { title: 'lock.setupTitle', sub: 'lock.setupSub', btn: 'lock.setupBtn', busy: 'lock.busyEnc' },
 };
 
 function isLocked() { return document.documentElement.classList.contains('locked'); }
+/* Start-up animation running (onboarding.js): native tab views stay hidden meanwhile */
+function isAssembling() { return document.documentElement.classList.contains('assembling'); }
 
-function showLock(mode, busyText = 'Verschlüssele …') {
+function showLock(mode, busyText = tr('lock.busyEnc')) {
   document.documentElement.classList.add('locked');
   closeMenu();
   if (mode === 'busy') {
-    $('#lock-title').textContent = 'PopBro wird gesperrt';
-    $('#lock-sub').textContent = 'Deine Browserdaten werden verschlüsselt und vom Datenträger entfernt.';
+    $('#lock-title').textContent = tr('lock.lockingTitle');
+    $('#lock-sub').textContent = tr('lock.lockingSub');
     $('#lock-busy-text').textContent = busyText;
   } else {
     lockMode = mode;
-    const t = LOCK_TEXT[mode];
-    $('#lock-title').textContent = t.title;
-    $('#lock-sub').textContent = t.sub;
-    $('#lock-btn-text').textContent = t.btn;
-    $pw.placeholder = mode === 'setup' ? 'Neues Browser-Passwort' : 'Browser-Passwort';
+    const k = LOCK_TEXT[mode];
+    $('#lock-title').textContent = tr(k.title);
+    $('#lock-sub').textContent = tr(k.sub);
+    $('#lock-btn-text').textContent = tr(k.btn);
+    $pw.placeholder = tr(mode === 'setup' ? 'lock.pwNew' : 'lock.pw');
     $pw.value = $pw2.value = '';
     $lockErr.textContent = '';
     updateMeter();
@@ -329,7 +333,7 @@ function setLockBusy(on) {
   $lockBtn.classList.toggle('busy', on);
   $lockBtn.disabled = on;
   $pw.disabled = $pw2.disabled = on;
-  $('#lock-btn-text').textContent = on ? LOCK_TEXT[lockMode].busy : LOCK_TEXT[lockMode].btn;
+  $('#lock-btn-text').textContent = tr(on ? LOCK_TEXT[lockMode].busy : LOCK_TEXT[lockMode].btn);
 }
 
 function strength(pw) {
@@ -339,23 +343,27 @@ function strength(pw) {
   return Math.min(4, Math.round(s));
 }
 
-function updateMeter() {
-  const lvl = strength($pw.value);
-  const meter = $('#lock-meter');
+/* Shared by the lock card and the onboarding password step */
+function paintMeter(meter, label, pw) {
+  const lvl = strength(pw);
   const colors = ['var(--danger)', 'var(--danger)', 'var(--accent-2)', 'var(--accent)', 'var(--ok)'];
-  meter.style.setProperty('--strength', `${$pw.value ? Math.max(8, lvl * 25) : 0}%`);
+  meter.style.setProperty('--strength', `${pw ? Math.max(8, lvl * 25) : 0}%`);
   meter.style.setProperty('--meter', colors[lvl]);
-  $('#lock-meter-text').textContent = $pw.value ? ['Sehr schwach', 'Schwach', 'Okay', 'Gut', 'Stark'][lvl] : '';
+  label.textContent = pw ? tr(`strength.${lvl}`) : '';
+}
+
+function updateMeter() {
+  paintMeter($('#lock-meter'), $('#lock-meter-text'), $pw.value);
 }
 
 async function submitLock(e) {
   e.preventDefault();
   if ($lockBtn.disabled) return;
   const pw = $pw.value;
-  if (!pw) return lockError('Bitte gib ein Passwort ein.');
+  if (!pw) return lockError(tr('lock.errEmpty'));
   if (lockMode === 'setup') {
-    if ([...pw].length < 8) return lockError('Mindestens 8 Zeichen.');
-    if (pw !== $pw2.value) return lockError('Die Passwörter stimmen nicht überein.');
+    if ([...pw].length < 8) return lockError(tr('lock.errLen'));
+    if (pw !== $pw2.value) return lockError(tr('lock.errMatch'));
   }
   $lockErr.textContent = '';
   setLockBusy(true);
@@ -363,9 +371,10 @@ async function submitLock(e) {
     await call(lockMode === 'setup' ? 'vault_setup' : 'vault_unlock', { password: pw });
     hideLock();
     startBrowsing();
+    playAssemble();
   } catch (err) {
     setLockBusy(false);
-    lockError(String(err));
+    lockError(localizeError(err));
     return;
   }
   setLockBusy(false);
@@ -414,19 +423,21 @@ async function lockNow() {
     hideLock();
     startBrowsing();
     openMenu();
-    $('#menu-msg').textContent = `Sperren fehlgeschlagen: ${err}`;
+    $('#menu-msg').textContent = tr('menu.lockFailed', { err: localizeError(err) });
   }
 }
 
 async function initVault() {
   if (!TAURI && params.get('lock') === 'off') { hideLock(); startBrowsing(); return; }
+  if (!TAURI && params.get('onboarding') === '1') demo.initialized = false;
   try {
     const st = await call('vault_status');
-    if (st.unlocked) { hideLock(); startBrowsing(); }
+    if (st.unlocked) { hideLock(); startBrowsing(); playAssemble(); }
+    else if (!st.initialized && typeof startOnboarding === 'function') startOnboarding();
     else showLock(st.initialized ? 'unlock' : 'setup');
   } catch (err) {
     showLock('unlock');
-    lockError(String(err));
+    lockError(localizeError(err));
   }
 }
 
@@ -465,7 +476,11 @@ async function renderBookmarks() {
   const list = await call('bookmarks_list').catch(() => []);
   box.innerHTML = '';
   if (!list.length) {
-    box.innerHTML = '<div class="menu-empty">Noch keine Lesezeichen. Tippe auf das Lesezeichen-Symbol in der Adressleiste.</div>';
+    box.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'menu-empty';
+    empty.textContent = tr('menu.noBookmarks');
+    box.append(empty);
     return;
   }
   list.slice().sort((a, b) => b.added - a.added).slice(0, 12).forEach((b) => {
@@ -489,11 +504,22 @@ async function renderBookmarks() {
 /* ---------- Main menu ---------- */
 const $menu = $('#menu');
 
+/* Popover under its button; in right-to-left layouts the buttons sit on the left */
+function placePopover(pop, btn) {
+  const r = btn.getBoundingClientRect();
+  pop.style.top = `${r.bottom + 10}px`;
+  if (document.documentElement.dir === 'rtl') {
+    pop.style.left = `${Math.max(8, r.left - 6)}px`;
+    pop.style.right = 'auto';
+  } else {
+    pop.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
+    pop.style.left = 'auto';
+  }
+}
+
 function openMenu() {
   closeShield();
-  const r = $('#btn-menu').getBoundingClientRect();
-  $menu.style.top = `${r.bottom + 10}px`;
-  $menu.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
+  placePopover($menu, $('#btn-menu'));
   $menu.hidden = false;
   renderBookmarks();
 }
@@ -503,6 +529,7 @@ function closeMenu() {
   $menu.hidden = true;
   $('#menu-msg').textContent = '';
   togglePwForm(false);
+  if (typeof toggleLangPanel === 'function') toggleLangPanel(false);
 }
 
 function togglePwForm(show) {
@@ -523,10 +550,10 @@ async function changePassword(e) {
   if (btn.disabled) return;
   const old = $('#pw-old').value;
   const next = $('#pw-new').value;
-  const fail = (t) => { msg.className = 'menu-msg'; msg.textContent = t; shake(form); };
-  if (!old) return fail('Bitte aktuelles Passwort eingeben.');
-  if ([...next].length < 8) return fail('Neues Passwort: mindestens 8 Zeichen.');
-  if (next !== $('#pw-new2').value) return fail('Die neuen Passwörter stimmen nicht überein.');
+  const fail = (text) => { msg.className = 'menu-msg'; msg.textContent = text; shake(form); };
+  if (!old) return fail(tr('pw.errOld'));
+  if ([...next].length < 8) return fail(tr('pw.errLen'));
+  if (next !== $('#pw-new2').value) return fail(tr('pw.errMatch'));
   msg.textContent = '';
   btn.disabled = true;
   btn.classList.add('busy');
@@ -534,10 +561,10 @@ async function changePassword(e) {
     await call('vault_change_password', { old, new: next });
     form.querySelectorAll('input').forEach((i) => { i.value = ''; });
     msg.className = 'menu-msg ok';
-    msg.textContent = 'Passwort geändert. Alle Daten wurden neu verschlüsselt.';
+    msg.textContent = tr('pw.done');
     setTimeout(() => togglePwForm(false), 1800);
   } catch (err) {
-    fail(String(err));
+    fail(localizeError(err));
   } finally {
     btn.disabled = false;
     btn.classList.remove('busy');
@@ -586,24 +613,22 @@ function syncShield() {
   $('#tile-trackers').textContent = count;
   $('#island-trackers').classList.toggle('off', !shieldOn);
   $('#shield-count').textContent = count;
-  $('#shield-host').textContent = host ? `auf ${host}` : 'Öffne eine Seite, um Tracker zu sehen';
+  $('#shield-host').textContent = host ? tr('shield.onHost', { host }) : tr('shield.openPage');
   const list = $('#shield-list');
   list.innerHTML = '';
   if (!recent.length) {
     const e = document.createElement('div');
     e.className = 'menu-empty';
-    e.textContent = shieldOn ? 'Noch nichts blockiert.' : 'Schutz ist ausgeschaltet.';
+    e.textContent = tr(shieldOn ? 'shield.none' : 'shield.disabled');
     list.append(e);
   }
   recent.slice(0, 5).forEach((h) => { const d = document.createElement('div'); d.textContent = h; d.title = h; list.append(d); });
   $('#shield-switch').checked = shieldOn;
-  $('#shield-state').textContent = shieldOn ? 'Aktiv auf allen Seiten' : 'Ausgeschaltet';
+  $('#shield-state').textContent = tr(shieldOn ? 'shield.on' : 'shield.off');
 }
 
 function openShield() {
-  const r = $('#btn-shield').getBoundingClientRect();
-  $shield.style.top = `${r.bottom + 10}px`;
-  $shield.style.right = `${Math.max(8, innerWidth - r.right - 6)}px`;
+  placePopover($shield, $('#btn-shield'));
   syncShield();
   $shield.hidden = false;
 }
@@ -628,7 +653,69 @@ async function setupShield() {
   });
 }
 
+/* ---------- Language: menu picker + refresh of dynamic texts ---------- */
+function buildLangPicker() {
+  const row = $('#menu-lang');
+  const panel = $('#lang-panel');
+  const list = $('#lang-list');
+  const filter = $('#lang-filter');
+  const render = () => {
+    const q = filter.value.trim().toLowerCase();
+    const cur = currentLang();
+    list.replaceChildren();
+    POPBRO_LANGS.filter((l) => !q || `${l.name} ${l.en} ${l.code}`.toLowerCase().includes(q)).forEach((l) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lang-opt' + (l.code === cur ? ' selected' : '');
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', l.code === cur);
+      b.lang = l.code;
+      if (l.dir) b.dir = l.dir;
+      const n = document.createElement('span');
+      n.textContent = l.name;
+      const sub = document.createElement('small');
+      sub.textContent = l.en;
+      b.append(n, sub);
+      b.onclick = (e) => { e.stopPropagation(); setLang(l.code); toggle(false); };
+      list.append(b);
+    });
+  };
+  const toggle = (open = panel.hidden) => {
+    panel.hidden = !open;
+    row.classList.toggle('open', open);
+    row.setAttribute('aria-expanded', open);
+    if (open) { filter.value = ''; render(); setTimeout(() => filter.focus(), 30); }
+  };
+  row.onclick = (e) => { e.stopPropagation(); toggle(); };
+  filter.addEventListener('input', render);
+  filter.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const first = list.querySelector('.lang-opt'); if (first) first.click(); }
+    if (e.key === 'Escape') { e.stopPropagation(); toggle(false); }
+  });
+  const syncLabel = () => { $('#lang-current').textContent = (langInfo(currentLang()) || {}).name || ''; };
+  syncLabel();
+  document.addEventListener('popbro-lang-change', syncLabel);
+  return toggle;
+}
+
+function refreshDynamicTexts() {
+  tick();
+  renderTabs();
+  syncChrome();
+  syncShield();
+  buildThemePicker();
+  if (isLocked() && $lock.dataset.mode !== 'busy') {
+    const k = LOCK_TEXT[lockMode];
+    $('#lock-title').textContent = tr(k.title);
+    $('#lock-sub').textContent = tr(k.sub);
+    $('#lock-btn-text').textContent = tr(k.btn);
+    $pw.placeholder = tr(lockMode === 'setup' ? 'lock.pwNew' : 'lock.pw');
+  }
+  updateMeter();
+}
+
 /* ---------- Boot ---------- */
+applyI18n();
 hydrateIcons();
 buildThemePicker();
 setupWindowControls();
@@ -668,10 +755,14 @@ document.addEventListener('keydown', (e) => {
   else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); invoke('tab_forward', { id: activeId }); }
   else if (e.key === 'F5' || (e.ctrlKey && k === 'r')) { e.preventDefault(); reload(); }
 });
+const toggleLangPanel = buildLangPicker();
+document.addEventListener('popbro-lang-change', refreshDynamicTexts);
 setupMenu();
 setupShield();
 setupLockScreen();
 document.getElementById('btn-bookmark').onclick = (e) => { e.preventDefault(); toggleBookmark(); };
 tick();
 setInterval(tick, 10_000);
-initVault();
+// after every script (ai.js, onboarding.js) has loaded
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initVault);
+else initVault();

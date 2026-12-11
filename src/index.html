@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="pop-dark" class="locked">
+<html lang="en" data-theme="pop-dark" class="locked">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/ai.css" />
   <link rel="stylesheet" href="css/guard.css" />
   <link rel="stylesheet" href="css/split.css" />
+  <link rel="stylesheet" href="css/onboarding.css" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -31,19 +32,19 @@
         <div class="island-expanded">
           <div class="island-tile">
             <span class="tile-icon" data-icon="shield"></span>
-            <div><b id="tile-trackers">0</b><small>Tracker blockiert</small></div>
+            <div><b id="tile-trackers">0</b><small data-i18n="island.trackers">Tracker blockiert</small></div>
           </div>
           <div class="island-tile">
             <span class="tile-icon" data-icon="lock"></span>
-            <div><b id="tile-conn">Sicher</b><small>Verbindung</small></div>
+            <div><b id="tile-conn" data-i18n="island.secure">Sicher</b><small data-i18n="island.connection">Verbindung</small></div>
           </div>
           <div class="island-tile">
             <span class="tile-icon" data-icon="vault"></span>
-            <div><b>Verschlüsselt</b><small>Browser-Tresor</small></div>
+            <div><b data-i18n="island.encrypted">Verschlüsselt</b><small data-i18n="island.vault">Browser-Tresor</small></div>
           </div>
           <div class="island-tile">
             <span class="tile-icon" data-icon="tabs"></span>
-            <div><b id="tile-tabs">1</b><small>Tabs offen</small></div>
+            <div><b id="tile-tabs">1</b><small data-i18n="island.tabsOpen">Tabs offen</small></div>
           </div>
           <button class="island-tile island-action" id="tile-summary" type="button">
             <span class="tile-icon" data-icon="spark"></span>
@@ -55,9 +56,9 @@
 
       <div class="topbar-right" data-tauri-drag-region>
         <div class="win-bubble">
-          <button class="ico win" id="win-min" title="Minimieren"><span data-icon="min"></span></button>
-          <button class="ico win" id="win-max" title="Maximieren"><span data-icon="max"></span></button>
-          <button class="ico win close" id="win-close" title="Schließen"><span data-icon="close"></span></button>
+          <button class="ico win" id="win-min" title="Minimieren" data-i18n-title="win.min"><span data-icon="min"></span></button>
+          <button class="ico win" id="win-max" title="Maximieren" data-i18n-title="win.max"><span data-icon="max"></span></button>
+          <button class="ico win close" id="win-close" title="Schließen" data-i18n-title="win.close"><span data-icon="close"></span></button>
         </div>
       </div>
     </header>
@@ -65,22 +66,22 @@
     <!-- The glass island: navigation, address bar and tools -->
     <nav class="glass-island" data-tauri-drag-region>
       <div class="group">
-        <button class="ico" id="btn-back" title="Zurück"><span data-icon="back"></span></button>
-        <button class="ico" id="btn-forward" title="Vor"><span data-icon="forward"></span></button>
-        <button class="ico" id="btn-reload" title="Neu laden"><span data-icon="reload"></span></button>
+        <button class="ico" id="btn-back" title="Zurück" data-i18n-title="nav.back"><span data-icon="back"></span></button>
+        <button class="ico" id="btn-forward" title="Vor" data-i18n-title="nav.forward"><span data-icon="forward"></span></button>
+        <button class="ico" id="btn-reload" title="Neu laden" data-i18n-title="nav.reload"><span data-icon="reload"></span></button>
       </div>
 
       <label class="urlbar">
         <span class="url-icon" data-icon="lock"></span>
         <input id="url" type="text" spellcheck="false" placeholder="Suchen oder Adresse eingeben" data-i18n-placeholder="ai.urlPlaceholder" autocomplete="off" />
-        <button class="ico small" id="btn-bookmark" title="Lesezeichen"><span data-icon="bookmark"></span></button>
+        <button class="ico small" id="btn-bookmark" title="Lesezeichen" data-i18n-title="nav.bookmark"><span data-icon="bookmark"></span></button>
       </label>
 
       <div class="group">
-        <button class="ico" id="btn-ext" title="Erweiterungen"><span data-icon="puzzle"></span></button>
+        <button class="ico" id="btn-ext" title="Erweiterungen" data-i18n-title="nav.ext"><span data-icon="puzzle"></span></button>
         <button class="ico" id="btn-sidebar" title="Seitenleiste" data-i18n-title="ai.sidebarToggle"><span data-icon="sidebar"></span></button>
-        <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
-        <button class="ico" id="btn-menu" title="Menü"><span data-icon="menu"></span></button>
+        <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild" data-i18n-title="nav.shield"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
+        <button class="ico" id="btn-menu" title="Menü" data-i18n-title="nav.menu"><span data-icon="menu"></span></button>
       </div>
 
     </nav>
@@ -88,7 +89,7 @@
     <!-- Tabs -->
     <div class="tabstrip" id="tabstrip" data-tauri-drag-region>
       <div class="tabs" id="tabs"></div>
-      <button class="ico small new-tab" id="btn-newtab" title="Neuer Tab"><span data-icon="plus"></span></button>
+      <button class="ico small new-tab" id="btn-newtab" title="Neuer Tab" data-i18n-title="tab.new"><span data-icon="plus"></span></button>
     </div>
 
     <!-- Page area (Phase 2: real WebView2 tab views are placed here) -->
@@ -99,9 +100,9 @@
         <div class="start-date" id="start-date"></div>
         <label class="start-search">
           <span data-icon="search"></span>
-          <input type="text" placeholder="Privat suchen …" />
+          <input type="text" placeholder="Privat suchen …" data-i18n-placeholder="start.search" />
         </label>
-        <div class="start-note"><span data-icon="shield"></span> Tracker-Schutz aktiv · Daten verschlüsselt</div>
+        <div class="start-note"><span data-icon="shield"></span> <span data-i18n="start.note">Tracker-Schutz aktiv · Daten verschlüsselt</span></div>
       </section>
     </main>
 
@@ -152,7 +153,7 @@
                 <option value="anthropic">Anthropic Claude</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Google Gemini</option>
-                <option value="ollama">Ollama (lokal)</option>
+                <option value="ollama" data-i18n="ai.providerOllama">Ollama (lokal)</option>
                 <option value="compatible" data-i18n="ai.providerCompatible"></option>
               </select></span>
             </label>
@@ -200,14 +201,14 @@
   <div class="menu-pop shield-pop" id="shield-pop" hidden>
     <div class="shield-hero">
       <b id="shield-count">0</b>
-      <small id="shield-label">Tracker blockiert</small>
+      <small id="shield-label" data-i18n="island.trackers">Tracker blockiert</small>
       <em id="shield-host"></em>
     </div>
-    <div class="menu-head"><span data-icon="shield"></span>Zuletzt blockiert</div>
+    <div class="menu-head"><span data-icon="shield"></span><span data-i18n="shield.recent">Zuletzt blockiert</span></div>
     <div class="shield-list" id="shield-list"></div>
     <div class="menu-sep"></div>
     <label class="shield-toggle">
-      <span class="shield-toggle-text"><b>Tracker-Schutz</b><small id="shield-state">Aktiv auf allen Seiten</small></span>
+      <span class="shield-toggle-text"><b data-i18n="shield.title">Tracker-Schutz</b><small id="shield-state">Aktiv auf allen Seiten</small></span>
       <input type="checkbox" id="shield-switch" checked />
       <i class="switch" aria-hidden="true"></i>
     </label>
@@ -217,32 +218,41 @@
 
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
-    <div class="menu-head"><span data-icon="palette"></span>Design</div>
+    <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
     <div class="menu-themes" id="theme-picker"></div>
+    <button class="menu-item lang-row" id="menu-lang" type="button" aria-expanded="false">
+      <span data-icon="globe"></span><span data-i18n="menu.language">Sprache</span>
+      <span class="lang-current" id="lang-current"></span><span class="lang-chev" data-icon="forward"></span>
+    </button>
+    <div class="lang-panel" id="lang-panel" hidden>
+      <label class="lang-search"><span data-icon="search"></span><input id="lang-filter" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="menu.langSearch" /></label>
+      <div class="lang-list" id="lang-list" role="listbox"></div>
+    </div>
     <div class="menu-sep"></div>
-    <div class="menu-head"><span data-icon="bookmark"></span>Lesezeichen</div>
+    <div class="menu-head"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
     <div class="menu-bookmarks" id="menu-bookmarks"></div>
     <div class="menu-sep"></div>
-    <button class="menu-item" id="menu-lock"><span data-icon="lock"></span>Jetzt sperren<kbd>Strg+Shift+L</kbd></button>
+    <button class="menu-item" id="menu-lock"><span data-icon="lock"></span><span data-i18n="menu.lock">Jetzt sperren</span><kbd data-i18n="menu.lockKbd">Strg+Shift+L</kbd></button>
     <div class="menu-msg menu-note" id="menu-msg" role="status"></div>
-    <button class="menu-item" id="menu-pw"><span data-icon="key"></span>Passwort ändern</button>
+    <button class="menu-item" id="menu-pw"><span data-icon="key"></span><span data-i18n="menu.changePw">Passwort ändern</span></button>
     <form class="menu-form" id="pw-form" hidden>
-      <input type="password" id="pw-old" placeholder="Aktuelles Passwort" autocomplete="off" />
-      <input type="password" id="pw-new" placeholder="Neues Passwort (min. 8 Zeichen)" autocomplete="off" />
-      <input type="password" id="pw-new2" placeholder="Neues Passwort wiederholen" autocomplete="off" />
+      <input type="password" id="pw-old" placeholder="Aktuelles Passwort" data-i18n-placeholder="pw.old" autocomplete="off" />
+      <input type="password" id="pw-new" placeholder="Neues Passwort (min. 8 Zeichen)" data-i18n-placeholder="pw.new" autocomplete="off" />
+      <input type="password" id="pw-new2" placeholder="Neues Passwort wiederholen" data-i18n-placeholder="pw.new2" autocomplete="off" />
       <div class="menu-msg" id="pw-msg" role="status"></div>
       <div class="menu-form-actions">
-        <button type="button" class="menu-btn ghost" id="pw-cancel">Abbrechen</button>
-        <button type="submit" class="menu-btn" id="pw-submit"><span class="btn-text">Ändern</span><span class="spinner"></span></button>
+        <button type="button" class="menu-btn ghost" id="pw-cancel" data-i18n="pw.cancel">Abbrechen</button>
+        <button type="submit" class="menu-btn" id="pw-submit"><span class="btn-text" data-i18n="pw.submit">Ändern</span><span class="spinner"></span></button>
       </div>
     </form>
   </div>
 
   <!-- Lock screen: shown before anything else until the vault is unlocked -->
   <div class="lock-screen" id="lock" data-tauri-drag-region>
+    <div class="pb-bubbles" aria-hidden="true"></div>
     <div class="lock-wincontrols">
-      <button class="ico win" id="lock-min" title="Minimieren"><span data-icon="min"></span></button>
-      <button class="ico win close" id="lock-close" title="Schließen"><span data-icon="close"></span></button>
+      <button class="ico win" id="lock-min" title="Minimieren" data-i18n-title="win.min"><span data-icon="min"></span></button>
+      <button class="ico win close" id="lock-close" title="Schließen" data-i18n-title="win.close"><span data-icon="close"></span></button>
     </div>
 
     <div class="lock-card pending" id="lock-card" data-mode="unlock">
@@ -254,12 +264,12 @@
         <label class="lock-field">
           <span data-icon="key"></span>
           <input id="lock-pw" type="password" placeholder="Browser-Passwort" spellcheck="false" />
-          <button type="button" class="lock-eye" id="lock-eye" title="Passwort anzeigen" tabindex="-1"><span data-icon="eye"></span></button>
+          <button type="button" class="lock-eye" id="lock-eye" title="Passwort anzeigen" data-i18n-title="lock.showPw" tabindex="-1"><span data-icon="eye"></span></button>
         </label>
         <div class="lock-meter" id="lock-meter"><i></i><small id="lock-meter-text"></small></div>
         <label class="lock-field setup-only">
           <span data-icon="check"></span>
-          <input id="lock-pw2" type="password" placeholder="Passwort wiederholen" spellcheck="false" />
+          <input id="lock-pw2" type="password" placeholder="Passwort wiederholen" data-i18n-placeholder="lock.pwRepeat" spellcheck="false" />
         </label>
         <div class="lock-error" id="lock-error" role="alert"></div>
         <button class="lock-btn" id="lock-btn" type="submit">
@@ -272,19 +282,141 @@
 
       <p class="lock-note setup-only">
         <span data-icon="warn"></span>
-        <span>Das Passwort kann <b>nicht wiederhergestellt</b> werden. Ohne es sind deine Lesezeichen, Cookies und Website-Daten verloren.</span>
+        <span data-i18n-html="lock.warn"></span>
       </p>
     </div>
 
-    <div class="lock-foot"><span data-icon="shield"></span>Lokal verschlüsselt · AES-256-GCM · Argon2id</div>
+    <div class="lock-foot"><span data-icon="shield"></span><span data-i18n="lock.foot">Lokal verschlüsselt · AES-256-GCM · Argon2id</span></div>
+  </div>
+
+  <!-- First-run onboarding: replaces the plain setup card while the vault is not initialized -->
+  <div class="onboarding" id="onboarding" hidden data-tauri-drag-region>
+    <div class="pb-bubbles" aria-hidden="true"></div>
+    <div class="lock-wincontrols">
+      <button class="ico win" id="onb-min" data-i18n-title="win.min"><span data-icon="min"></span></button>
+      <button class="ico win close" id="onb-close" data-i18n-title="win.close"><span data-icon="close"></span></button>
+    </div>
+
+    <div class="onb-stage" id="onb-stage">
+      <!-- 1: welcome -->
+      <section class="onb-step" data-step="1">
+        <div class="onb-orb" aria-hidden="true">
+          <i class="orb-ring"></i><i class="orb-ring r2"></i>
+          <span class="orb-core"><span class="orb-mark"></span></span>
+          <i class="orb-sat s1"></i><i class="orb-sat s2"></i><i class="orb-sat s3"></i>
+        </div>
+        <h1 class="onb-title onb-hero" data-i18n="onb.welcome"></h1>
+        <p class="onb-sub" data-i18n="onb.welcomeSub"></p>
+        <div class="onb-pills">
+          <span class="onb-pill"><span data-icon="shield"></span><span data-i18n="onb.feat1"></span></span>
+          <span class="onb-pill"><span data-icon="vault"></span><span data-i18n="onb.feat2"></span></span>
+          <span class="onb-pill"><span data-icon="spark"></span><span data-i18n="onb.feat3"></span></span>
+        </div>
+        <button class="onb-btn" type="button" data-go="next"><span data-i18n="onb.start"></span><span class="onb-arrow" data-icon="forward"></span></button>
+      </section>
+
+      <!-- 2: language -->
+      <section class="onb-step" data-step="2">
+        <div class="onb-icon"><span data-icon="globe"></span></div>
+        <h2 class="onb-title" data-i18n="onb.langTitle"></h2>
+        <p class="onb-sub" data-i18n="onb.langSub"></p>
+        <div class="onb-langs" id="onb-langs" role="listbox"></div>
+        <button class="onb-btn" type="button" data-go="next"><span data-i18n="onb.next"></span><span class="onb-arrow" data-icon="forward"></span></button>
+      </section>
+
+      <!-- 3: design -->
+      <section class="onb-step" data-step="3">
+        <div class="onb-icon"><span data-icon="palette"></span></div>
+        <h2 class="onb-title" data-i18n="onb.themeTitle"></h2>
+        <p class="onb-sub" data-i18n="onb.themeSub"></p>
+        <div class="onb-themes" id="onb-themes" role="listbox"></div>
+        <button class="onb-btn" type="button" data-go="next"><span data-i18n="onb.next"></span><span class="onb-arrow" data-icon="forward"></span></button>
+      </section>
+
+      <!-- 4: browser password (vault_setup) -->
+      <section class="onb-step" data-step="4">
+        <div class="onb-icon"><span data-icon="key"></span></div>
+        <h2 class="onb-title" data-i18n="onb.pwTitle"></h2>
+        <p class="onb-sub" data-i18n="onb.pwSub"></p>
+        <form class="onb-form" id="onb-pw-form" autocomplete="off">
+          <label class="lock-field">
+            <span data-icon="key"></span>
+            <input id="onb-pw" type="password" spellcheck="false" data-i18n-placeholder="lock.pwNew" />
+            <button type="button" class="lock-eye" id="onb-eye" data-i18n-title="lock.showPw" tabindex="-1"><span data-icon="eye"></span></button>
+          </label>
+          <div class="lock-meter onb-meter" id="onb-meter"><i></i><small id="onb-meter-text"></small></div>
+          <label class="lock-field">
+            <span data-icon="check"></span>
+            <input id="onb-pw2" type="password" spellcheck="false" data-i18n-placeholder="lock.pwRepeat" />
+          </label>
+          <div class="lock-error" id="onb-pw-error" role="alert"></div>
+          <p class="lock-note onb-note"><span data-icon="warn"></span><span data-i18n-html="lock.warn"></span></p>
+          <button class="lock-btn onb-btn wide" id="onb-pw-btn" type="submit">
+            <span class="btn-text" id="onb-pw-btn-text" data-i18n="lock.setupBtn"></span>
+            <span class="spinner"></span>
+          </button>
+        </form>
+      </section>
+
+      <!-- 5: optional AI -->
+      <section class="onb-step" data-step="5">
+        <div class="onb-icon ai"><span data-icon="spark"></span></div>
+        <h2 class="onb-title" data-i18n="onb.aiTitle"></h2>
+        <p class="onb-sub" data-i18n="onb.aiSub"></p>
+        <div class="onb-providers" id="onb-providers" role="radiogroup"></div>
+        <label class="lock-field onb-key" id="onb-key-field">
+          <span data-icon="key"></span>
+          <input id="onb-key" type="password" spellcheck="false" autocomplete="off" data-i18n-placeholder="ai.keyPlaceholder" />
+        </label>
+        <div class="onb-local" id="onb-local" hidden><span data-icon="check"></span><span data-i18n="ai.noKeyNeeded"></span></div>
+        <div class="lock-error" id="onb-ai-error" role="alert"></div>
+        <div class="onb-actions">
+          <button class="onb-btn ghost" type="button" id="onb-ai-later" data-i18n="onb.later"></button>
+          <button class="onb-btn" type="button" id="onb-ai-save"><span class="btn-text" data-i18n="onb.aiSave"></span><span class="spinner"></span></button>
+        </div>
+      </section>
+
+      <!-- 6: done -->
+      <section class="onb-step" data-step="6">
+        <div class="onb-done-orb" aria-hidden="true"><span data-icon="check"></span></div>
+        <h1 class="onb-title onb-hero" data-i18n="onb.doneTitle"></h1>
+        <p class="onb-sub" data-i18n="onb.doneSub"></p>
+        <div class="onb-pills" id="onb-summary"></div>
+        <button class="onb-btn" type="button" id="onb-launch"><span data-i18n="onb.launch"></span><span class="onb-arrow" data-icon="forward"></span></button>
+      </section>
+    </div>
+
+    <footer class="onb-foot">
+      <button class="onb-back" type="button" id="onb-back"><span data-icon="back"></span><span data-i18n="nav.back"></span></button>
+      <div class="onb-dots" id="onb-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="onb-count" id="onb-count"></span>
+    </footer>
   </div>
 
   <script src="js/i18n.js"></script>
+  <script src="js/lang/de.js"></script>
+  <script src="js/lang/en.js"></script>
+  <script src="js/lang/es.js"></script>
+  <script src="js/lang/fr.js"></script>
+  <script src="js/lang/pt.js"></script>
+  <script src="js/lang/it.js"></script>
+  <script src="js/lang/nl.js"></script>
+  <script src="js/lang/pl.js"></script>
+  <script src="js/lang/tr.js"></script>
+  <script src="js/lang/ru.js"></script>
+  <script src="js/lang/uk.js"></script>
+  <script src="js/lang/ar.js"></script>
+  <script src="js/lang/hi.js"></script>
+  <script src="js/lang/zh.js"></script>
+  <script src="js/lang/ja.js"></script>
+  <script src="js/lang/ko.js"></script>
+  <script src="js/lang/id.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/themes.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/guard.js"></script>
   <script src="js/split.js"></script>
+  <script src="js/onboarding.js"></script>
 </body>
 </html>

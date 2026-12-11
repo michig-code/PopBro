@@ -3,63 +3,7 @@
 // file only talks to it through invoke() and the "ai-delta"/"ai-done" events.
 // Depends on app.js globals: TAURI, tabs, activeId, getTab, hostOf, $url.
 
-/* ---------- Strings (every visible text, keyed; translate by adding a language) ---------- */
-const I18N_AI = {
-  de: {
-    'ai.title': 'KI-Assistent',
-    'ai.sidebarToggle': 'KI-Assistent (Strg+Shift+A)',
-    'ai.urlPlaceholder': 'Suchen, Adresse eingeben oder mit ? die KI fragen',
-    'ai.islandSummary': 'Zusammenfassen',
-    'ai.islandSummarySub': 'mit KI',
-    'ai.chipTitle': 'Anbieter und Modell ändern',
-    'ai.newChat': 'Neuer Chat',
-    'ai.settings': 'KI-Einstellungen',
-    'ai.close': 'Schließen',
-    'ai.emptyTitle': 'Wie kann ich helfen?',
-    'ai.emptySub': 'Frag mich zur aktuellen Seite oder zu allem anderen. Deine Schlüssel bleiben verschlüsselt auf diesem Gerät.',
-    'ai.summarize': 'Seite zusammenfassen',
-    'ai.summaryPrompt': 'Fasse diese Seite zusammen: erst ein kurzer Überblick in 2–3 Sätzen, dann die wichtigsten Punkte als Liste.',
-    'ai.suggest1': 'Erkläre es mir einfach',
-    'ai.suggest1Prompt': 'Erkläre den Inhalt dieser Seite in einfachen Worten.',
-    'ai.suggest2': 'Wichtigste Fakten',
-    'ai.suggest2Prompt': 'Welche Fakten, Zahlen und Namen sind auf dieser Seite am wichtigsten?',
-    'ai.suggest3': 'Auf Englisch übersetzen',
-    'ai.suggest3Prompt': 'Übersetze die Kernaussagen dieser Seite ins Englische.',
-    'ai.inputPlaceholder': 'Frag etwas …',
-    'ai.send': 'Senden',
-    'ai.stop': 'Stopp',
-    'ai.pageChip': 'Seite: {title}',
-    'ai.pageUsed': 'Seite gelesen: {title}',
-    'ai.pageUnread': 'Seiteninhalt konnte nicht gelesen werden',
-    'ai.copy': 'Kopieren',
-    'ai.copied': 'Kopiert',
-    'ai.you': 'Du',
-    'ai.stopped': 'Abgebrochen',
-    'ai.errorPrefix': 'Fehler: {msg}',
-    'ai.needKey': 'Für {provider} fehlt noch ein API-Schlüssel. Trage ihn unten ein, er wird nur verschlüsselt im Tresor gespeichert.',
-    'ai.locked': 'Der Tresor ist gesperrt.',
-    'ai.provider': 'Anbieter',
-    'ai.providerCompatible': 'OpenAI-kompatibel (eigene URL)',
-    'ai.model': 'Modell',
-    'ai.baseUrl': 'Basis-URL',
-    'ai.apiKey': 'API-Schlüssel',
-    'ai.keyPlaceholder': 'Schlüssel einfügen …',
-    'ai.keyNone': 'Kein Schlüssel gespeichert',
-    'ai.keySet': 'Gespeichert',
-    'ai.keyOptional': 'Optional bei lokalen Servern',
-    'ai.keyHint': 'Wird nur verschlüsselt im Browser-Tresor gespeichert und nie an die Oberfläche zurückgegeben.',
-    'ai.save': 'Speichern',
-    'ai.remove': 'Entfernen',
-    'ai.keySaved': 'Schlüssel gespeichert.',
-    'ai.keyRemoved': 'Schlüssel entfernt.',
-    'ai.includePage': 'Seiteninhalt automatisch mitsenden',
-    'ai.includePageSub': 'Titel, Adresse und Text der aktiven Seite (bis ca. 15.000 Zeichen) gehen mit jeder Frage an den gewählten Anbieter.',
-    'ai.done': 'Fertig',
-    'ai.noKeyNeeded': 'Läuft lokal, kein Schlüssel nötig',
-    'ai.modelSuggestions': 'Vorschläge',
-  },
-};
-Object.keys(I18N_AI).forEach((lang) => registerStrings(lang, I18N_AI[lang]));
+/* ---------- Strings: keys "ai.*" live in js/lang/<code>.js (one file per language) ---------- */
 
 /* ---------- Provider names ---------- */
 const AI_PROVIDERS = {
@@ -245,7 +189,7 @@ let aiMessages = []; // {role, content}
 let aiJob = null; // {id, bubble, body, text, raf}
 
 const aiOpen = () => $stage.classList.contains('ai-open');
-const aiProviderName = (p) => (AI_PROVIDERS[p] || {}).name || p;
+const aiProviderName = (p) => (p === 'compatible' ? t('ai.providerCompatible') : (AI_PROVIDERS[p] || {}).name || p);
 
 function aiTabId() {
   const tab = getTab(activeId);
