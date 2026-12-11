@@ -93,6 +93,11 @@ pub fn reset_tab(app: &AppHandle, tab: &TabRef) {
     emit(app, tab, 0, String::new(), Vec::new());
 }
 
+/// Trackers blocked on the current page of a tab (site info popover).
+pub fn tab_count(app: &AppHandle, label: &str) -> u32 {
+    app.state::<BlockerState>().tabs.lock().unwrap().get(label).map_or(0, |t| t.count)
+}
+
 pub fn forget_tab(app: &AppHandle, tab: &TabRef) {
     app.state::<BlockerState>().tabs.lock().unwrap().remove(&tab.label);
 }

@@ -4,7 +4,7 @@
 //! `settings["prefs"]`, plus `history` and `logins`. Private windows read the
 //! preferences (search engine, zoom) but never write history.
 //!
-//! Hooks used by lib.rs: `on_tab_created` (zoom + site permissions),
+//! Hooks used by lib.rs: `on_tab_created` (zoom; permissions live in siteinfo.rs),
 //! `download_target` (download folder), `start_autolock` (idle lock) and
 //! `on_exit` (clear history on exit).
 
@@ -433,19 +433,6 @@ pub fn on_tab_created(app: &AppHandle, webview: &Webview) {
             let _ = webview.set_zoom(z);
         }
     }
-    #[cfg(windows)]
-    {
-        let app = app.clone();
-        let label = webview.label().to_string();
-        let res = webview.with_webview(move |w| {
-            if let Err(e) = win::hook_permissions(&app, &w) {
-                crate::diag::log(format!("permissions hook failed for {label}: {e}"));
-            }
-        });
-        if let Err(e) = res {
-            crate::diag::log(format!("permissions: with_webview failed: {e}"));
-        }
-    }
 }
 
 /// Permission policy for one kind ("ask" = WebView2's own prompt).
@@ -521,41 +508,10 @@ pub fn on_exit(app: &AppHandle) {
 mod win {
     use std::sync::{Arc, Mutex};
 
-    use tauri::webview::PlatformWebview;
-    use tauri::{AppHandle, Webview};
+    use tauri::Webview;
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
-    use webview2_com::{ClearBrowsingDataCompletedHandler, PermissionRequestedEventHandler};
+    use webview2_com::ClearBrowsingDataCompletedHandler;
     use windows::core::Interface;
-
-    pub fn hook_permissions(app: &AppHandle, w: &PlatformWebview) -> windows::core::Result<()> {
-        unsafe {
-            let core = w.controller().CoreWebView2()?;
-            let app = app.clone();
-            let handler = PermissionRequestedEventHandler::create(Box::new(move |_sender, args| {
-                crate::diag::main_op("PermissionRequested");
-                let Some(args) = args else { return Ok(()) };
-                let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
-                args.PermissionKind(&mut kind)?;
-                let key = match kind {
-                    COREWEBVIEW2_PERMISSION_KIND_CAMERA => "perm_camera",
-                    COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => "perm_microphone",
-                    COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => "perm_geolocation",
-                    COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS => "perm_notifications",
-                    COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ => "perm_clipboard",
-                    _ => return Ok(()),
-                };
-                let state = match super::permission_policy(&app, key).as_str() {
-                    "allow" => COREWEBVIEW2_PERMISSION_STATE_ALLOW,
-                    "block" => COREWEBVIEW2_PERMISSION_STATE_DENY,
-                    _ => return Ok(()), // WebView2 asks the user
-                };
-                args.SetState(state)
-            }));
-            let mut token = 0i64;
-            core.add_PermissionRequested(&handler, &mut token)?;
-        }
-        Ok(())
-    }
 
     pub async fn clear(wv: &Webview, cookies: bool, cache: bool, since: f64) -> Result<(), String> {
         let mut kinds = COREWEBVIEW2_BROWSING_DATA_KINDS(0);

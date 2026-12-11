@@ -1,0 +1,155 @@
+/* Site info popover (lock icon) + permission prompt. Logic: js/siteinfo.js */
+
+.url-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -7px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ok);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.2s, transform 0.12s;
+}
+.url-icon:hover { background: var(--hover); }
+.url-icon:active { transform: scale(0.9); }
+.url-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.url-icon[data-kind="insecure"] { color: var(--danger); }
+.url-icon[data-kind="internal"], .url-icon[data-kind="none"] { color: var(--text-dim); }
+.url-icon[data-kind="internal"] { color: var(--accent); }
+
+.site-pop {
+  width: 360px;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: hidden;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.si-head { display: flex; align-items: center; gap: 12px; padding: 8px 10px 6px; }
+.si-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 21px;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.si-head.insecure .si-badge { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.si-head.internal .si-badge { color: var(--accent); background: var(--island-tile); }
+.si-title { display: grid; min-width: 0; }
+.si-title b { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-title span { font-size: 12px; font-weight: 600; color: var(--ok); }
+.si-head.insecure .si-title span { color: var(--danger); }
+.si-head.internal .si-title span { color: var(--island-text-dim); }
+.si-sub { padding: 0 12px 6px; font-size: 12px; line-height: 1.4; color: var(--island-text-dim); }
+.si-via {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 6px 4px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--island-tile);
+}
+.si-via span { display: grid; color: var(--accent); font-size: 14px; }
+
+.si-sec { display: grid; gap: 1px; }
+.si-sec .menu-head { justify-content: flex-start; }
+.si-link {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  text-transform: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.si-link:hover { background: var(--island-tile); }
+.si-rows { display: grid; gap: 1px; padding: 0 4px; }
+.si-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.si-row > span:first-child { color: var(--island-text-dim); flex: none; }
+.si-row > b, .si-row > span:last-child:not(:first-child) { font-weight: 500; text-align: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.si-row > b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.si-row .si-val { text-align: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-row .bad { color: var(--danger); font-weight: 600; }
+.si-note { margin: 0 8px; padding: 4px 4px 6px; font-size: 12px; line-height: 1.4; color: var(--island-text-dim); }
+.si-skel { height: 12px; margin: 8px 12px; border-radius: 6px; background: var(--island-tile); animation: si-pulse 1.1s ease-in-out infinite; }
+@keyframes si-pulse { 50% { opacity: 0.45; } }
+
+.si-btn {
+  margin: 4px 8px 2px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--island-text);
+  background: var(--island-tile);
+  border: 1px solid var(--glass-border);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.si-btn:hover { background: var(--hover); }
+.si-btn:active { transform: scale(0.98); }
+.si-btn[disabled] { opacity: 0.55; pointer-events: none; }
+.si-btn.sure { background: var(--danger); border-color: transparent; color: #fff; animation: shake 0.42s; }
+.si-btn.ghost { background: transparent; border-color: transparent; color: var(--island-text-dim); }
+.si-btn.ghost:hover { background: var(--island-tile); color: var(--island-text); }
+.si-msg { min-height: 0; padding: 2px 12px; font-size: 12px; color: var(--ok); }
+.si-msg.err { color: var(--danger); }
+.si-msg:empty { display: none; }
+
+.si-perm { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 9px; padding: 2px 8px; font-size: 12.5px; }
+.si-perm > i { display: grid; font-size: 15px; color: var(--accent); font-style: normal; }
+.si-perm.off > i { color: var(--island-text-dim); }
+.si-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--island-tile); gap: 1px; }
+.si-seg button {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--island-text-dim);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.si-seg button:hover { color: var(--island-text); }
+.si-seg button.on { background: var(--accent); color: var(--on-accent); }
+.si-seg button.on[data-v="block"] { background: var(--danger); color: #fff; }
+.si-seg.ro { opacity: 0.7; pointer-events: none; }
+.site-pop .menu-sep { margin: 2px 6px; }
+.site-pop .menu-head { padding-top: 4px; padding-bottom: 2px; }
+
+/* permission prompt: a small bubble under the address bar */
+.perm-pop { width: 330px; gap: 10px; padding: 14px; }
+.pp-ask { display: flex; align-items: center; gap: 12px; }
+.pp-ask .si-badge { color: var(--accent); background: var(--island-tile); }
+.pp-ask p { margin: 0; font-size: 13.5px; line-height: 1.35; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pp-ask p small { display: block; font-size: 11px; font-weight: 500; color: var(--island-text-dim); margin-top: 2px; }
+.pp-btns { display: flex; gap: 8px; }
+.pp-btns .si-btn { flex: 1; margin: 0; }
+.pp-btns .si-btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.pp-btns .si-btn.primary:hover { filter: brightness(1.08); }
+.pp-remember { display: flex; align-items: center; gap: 9px; font-size: 12px; cursor: pointer; color: var(--island-text); }
+.pp-remember input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.pp-more { font-size: 11px; color: var(--island-text-dim); }
