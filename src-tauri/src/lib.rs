@@ -2,6 +2,8 @@ mod ai;
 mod ai_stream;
 mod aiweb;
 mod blocker;
+mod browsing;
+mod import;
 mod blocker_rules;
 mod crx;
 mod diag;
@@ -178,6 +180,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     let (a_nav, t_nav) = (app.clone(), tab.clone());
     let (a_title, t_title) = (app.clone(), tab.clone());
     let (a_new, t_new) = (app.clone(), tab.clone());
+    let (a_dl, t_dl) = (app.clone(), tab.clone());
 
     let builder = WebviewBuilder::new(tab.label.clone(), WebviewUrl::External(url));
     // Normal tabs share the extension-enabled environment; private ones have their own.
@@ -247,6 +250,31 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
                 serde_json::json!({ "url": u.as_str() }),
             );
             NewWindowResponse::Deny
+        })
+        .on_download(move |_wv, event| {
+            diag::main_op("on_download");
+            match event {
+                tauri::webview::DownloadEvent::Requested { destination, .. } => {
+                    if let Some(target) = browsing::download_target(&a_dl, destination) {
+                        *destination = target;
+                    }
+                }
+                tauri::webview::DownloadEvent::Finished { path, success, .. } => {
+                    let name = path
+                        .as_ref()
+                        .and_then(|p| p.file_name())
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    emit_ui(
+                        &a_dl,
+                        &t_dl.ui,
+                        "download-done",
+                        serde_json::json!({ "name": name, "path": path, "success": success }),
+                    );
+                }
+                _ => {}
+            }
+            true
         });
 
     // Tor-mode private windows: no WebRTC in any frame.
@@ -263,6 +291,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         )
         .map_err(|e| e.to_string())?;
     blocker::install(app, &tab, &webview);
+    browsing::on_tab_created(app, &webview);
     Ok(webview)
 }
 
@@ -539,6 +568,24 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::bookmark_add,
         vault::bookmark_remove,
         vault::bookmark_is,
+        browsing::settings_get,
+        browsing::settings_set,
+        browsing::settings_pick_folder,
+        browsing::settings_default_download_dir,
+        browsing::history_add,
+        browsing::history_list,
+        browsing::history_remove,
+        browsing::suggest,
+        browsing::browsing_clear,
+        browsing::logins_list,
+        browsing::login_save,
+        browsing::login_remove,
+        browsing::download_show,
+        import::import_detect,
+        import::import_run,
+        import::import_pick_file,
+        import::import_csv,
+        import::import_html,
         diag::open_log_folder
     ]
 }
@@ -593,6 +640,7 @@ pub fn run() {
             vault::init(app.handle());
             private::wipe_leftovers(app.handle());
             ext::init(app.handle());
+            browsing::start_autolock(app.handle());
             let window = WindowBuilder::new(app, "main")
                 .title("PopBro")
                 .inner_size(1280.0, 800.0)
