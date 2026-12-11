@@ -21,6 +21,7 @@ const AI_DEMO = {
     models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5', gemini: 'gemini-2.5-flash', ollama: 'llama3.2', compatible: '' },
     base_urls: { anthropic: '', openai: '', gemini: '', ollama: 'http://localhost:11434', compatible: 'https://openrouter.ai/api/v1' },
     include_page: true,
+    default_mode: 'api',
     keys: { anthropic: { set: true, last4: 'x7Qa' }, openai: { set: false, last4: '' }, gemini: { set: false, last4: '' }, ollama: { set: false, last4: '' }, compatible: { set: false, last4: '' } },
     model_suggestions: { anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'] },
     defaults: {
@@ -46,6 +47,7 @@ function aiCall(cmd, args) {
       Object.assign(c.models, p.models || {});
       Object.assign(c.base_urls, p.base_urls || {});
       if (typeof p.include_page === 'boolean') c.include_page = p.include_page;
+      if (p.default_mode) c.default_mode = p.default_mode;
       return Promise.resolve();
     }
     case 'ai_set_key': c.keys[args.provider] = { set: true, last4: args.key.slice(-4) }; return Promise.resolve();
@@ -186,6 +188,7 @@ const $aiInput = document.getElementById('ai-input');
 const $aiSend = document.getElementById('ai-send');
 let aiCfg = null;
 let aiMessages = []; // {role, content}
+let aiMode = 'api'; // 'api' or a web service id (see aiweb.js)
 let aiJob = null; // {id, bubble, body, text, raf}
 
 const aiOpen = () => $stage.classList.contains('ai-open');
@@ -209,9 +212,11 @@ function aiSetOpen(open) {
   $stage.classList.toggle('ai-open', open);
   $aiPanel.inert = !open;
   document.getElementById('btn-sidebar').classList.toggle('active', open);
+  if (typeof aiwebSync === 'function') aiwebSync(open ? 700 : 0);
   if (open) {
     aiLoadConfig().then(() => {
-      if (aiCfg && !aiReady() && !aiMessages.length) aiShowSettings(true);
+      if (typeof aiwebOnOpen === 'function') aiwebOnOpen();
+      if (aiCfg && aiMode === 'api' && !aiReady() && !aiMessages.length) aiShowSettings(true);
     });
     setTimeout(() => $aiInput.focus(), 380);
   }
@@ -370,6 +375,7 @@ async function aiAsk(text, { forcePage = false } = {}) {
 }
 
 function aiSummarize() {
+  if (aiMode !== 'api') { if (typeof aiwebCopyPrompt === 'function') aiwebCopyPrompt(); return; }
   if (!aiTabId()) return;
   aiAsk(t('ai.summaryPrompt'), { forcePage: true });
 }
@@ -402,8 +408,10 @@ function aiHandleUrlInput(raw, shift) {
 /* ---------- Settings view ---------- */
 function showChatView() {
   document.getElementById('ai-settings-view').hidden = true;
-  document.getElementById('ai-chat-view').hidden = false;
+  document.getElementById('ai-chat-view').hidden = aiMode !== 'api';
+  document.getElementById('ai-web-view').hidden = aiMode === 'api';
   document.getElementById('ai-gear').classList.remove('open');
+  if (typeof aiwebSync === 'function') aiwebSync();
 }
 
 function aiShowNotice(msg) {
@@ -414,7 +422,9 @@ function aiShowNotice(msg) {
 
 function aiShowSettings(needKey) {
   document.getElementById('ai-chat-view').hidden = true;
+  document.getElementById('ai-web-view').hidden = true;
   document.getElementById('ai-settings-view').hidden = false;
+  if (typeof aiwebSync === 'function') aiwebSync();
   document.getElementById('ai-gear').classList.add('open');
   aiRenderSettings();
   aiShowNotice(needKey && aiCfg ? t('ai.needKey', { provider: aiProviderName(aiCfg.provider) }) : '');
@@ -438,6 +448,7 @@ function aiRenderSettings() {
   document.getElementById('ai-key-clear').hidden = !k.set;
   document.getElementById('ai-key').value = '';
   document.getElementById('ai-include').checked = !!aiCfg.include_page;
+  document.getElementById('ai-default-mode').value = aiCfg.default_mode || 'api';
   const sug = (aiCfg.model_suggestions || {})[p] || [];
   const chips = document.getElementById('ai-model-chips');
   chips.replaceChildren();
@@ -545,6 +556,7 @@ function setupAi() {
   document.getElementById('ai-new').onclick = aiNewChat;
   document.getElementById('ai-summarize').onclick = aiSummarize;
   document.getElementById('tile-summary').onclick = () => { aiSetOpen(true); showChatView(); aiSummarize(); };
+  // aiwebInit (aiweb.js) wires the mode switch and the web panel.
   document.getElementById('ai-gear').onclick = () => {
     if (document.getElementById('ai-settings-view').hidden) aiShowSettings(false); else showChatView();
   };
@@ -562,6 +574,7 @@ function setupAi() {
   document.getElementById('ai-baseurl').addEventListener('change', (e) => {
     aiPatch({ base_urls: { [aiCfg.provider]: e.target.value.trim() } });
   });
+  document.getElementById('ai-default-mode').addEventListener('change', (e) => aiPatch({ default_mode: e.target.value }));
   document.getElementById('ai-include').addEventListener('change', (e) => aiPatch({ include_page: e.target.checked }));
   document.getElementById('ai-key-save').onclick = aiSaveKey;
   document.getElementById('ai-key-clear').onclick = aiClearKey;

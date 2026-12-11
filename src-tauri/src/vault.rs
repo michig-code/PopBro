@@ -225,7 +225,7 @@ fn with_retries<F: FnMut(bool) -> std::io::Result<()>>(mut f: F) -> std::io::Res
 /// Tab webviews on the (encrypted) normal profile, incl. the hidden cookie
 /// source of the private mode's cookie import.
 fn on_profile(label: &str) -> bool {
-    label.starts_with("tab-") || label == crate::private::COOKIE_SOURCE_LABEL
+    label.starts_with("tab-") || label.starts_with("aiweb-") || label == crate::private::COOKIE_SOURCE_LABEL
 }
 
 fn close_tab_webviews(app: &AppHandle) {

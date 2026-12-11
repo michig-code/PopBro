@@ -1,5 +1,6 @@
 mod ai;
 mod ai_stream;
+mod aiweb;
 mod blocker;
 mod blocker_rules;
 mod paths;
@@ -348,6 +349,11 @@ pub fn run() {
             ai::ai_clear_key,
             ai::ai_chat,
             ai::ai_cancel,
+            aiweb::aiweb_show,
+            aiweb::aiweb_set_bounds,
+            aiweb::aiweb_hide_all,
+            aiweb::aiweb_reload,
+            aiweb::aiweb_page_text,
             blocker::blocker_set_enabled,
             blocker::blocker_status,
             scriptguard::guard_status,

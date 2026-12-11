@@ -131,6 +131,7 @@ function syncChrome() {
 }
 
 function showActiveNative() {
+  if (typeof aiwebSync === 'function') aiwebSync(); // AI web panels hide while popovers/animations are up
   // private window: cookie question / HTTPS interstitial hold the page back
   if (typeof privateHoldsTab === 'function' && privateHoldsTab(activeId)) { invoke('tab_hide_all'); return; }
   if (typeof splitApplyNative === 'function' && splitApplyNative()) return;
