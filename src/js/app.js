@@ -299,7 +299,16 @@ async function setPickerOpen(open, allowSnap = true) {
     if (allowSnap && t && t.url && !blocked) {
       const url = await invoke('tab_snapshot', { id: t.id });
       if (seq !== pickerSeq) return; // closed again meanwhile
-      if (url && !isLocked()) { snap.src = url; snap.hidden = false; }
+      if (url && !isLocked()) {
+        // Decode and paint the still image BEFORE the native view goes away,
+        // otherwise the start page flashes for a frame.
+        snap.src = url;
+        try { await snap.decode(); } catch { /* show anyway */ }
+        if (seq !== pickerSeq) return;
+        snap.hidden = false;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (seq !== pickerSeq) return;
+      }
     }
   }
   pickerOpen = open;
