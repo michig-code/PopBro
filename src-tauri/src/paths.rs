@@ -6,6 +6,9 @@
 //!   profile.enc        encrypted tar archive of the WebView2 tab profile
 //!   ui/                WebView2 data of the browser chrome ("ui" webview) only
 //!   private/<random>/  ephemeral profile of one private window (wiped)
+//!   extensions/<id>/   unpacked, active browser extensions (plaintext code)
+//!   extensions-disabled/<id>/  installed but switched off
+//!   extensions-staging/        pending installs (wiped at start)
 //!   session/profile/   plaintext tab profile, exists only while unlocked
 //!                      (or after a crash, see vault.rs)
 //!
@@ -58,4 +61,25 @@ pub fn profile_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
 /// window. Wiped when the window closes and on every start (leftovers).
 pub fn private_root<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     data_root(app).join("private")
+}
+
+/// Unpacked browser extensions that are active (one subdir per extension).
+/// WebView2 loads every subdir of this folder into the shared tab profile, so
+/// it must contain nothing but extension folders. Extension code is not user
+/// data, so it stays plaintext; extension *storage* lives in the (encrypted)
+/// tab profile.
+pub fn extensions_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    let dir = data_root(app).join("extensions");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// Installed but switched-off extensions (not loaded).
+pub fn extensions_off_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    data_root(app).join("extensions-disabled")
+}
+
+/// Downloaded / picked extensions waiting for the user's confirmation.
+pub fn extensions_staging_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    data_root(app).join("extensions-staging")
 }

@@ -3,6 +3,9 @@ mod ai_stream;
 mod aiweb;
 mod blocker;
 mod blocker_rules;
+mod crx;
+mod ext;
+mod extmanifest;
 mod paths;
 mod private;
 mod private_net;
@@ -68,6 +71,18 @@ fn viewport_of(app: &AppHandle, window: &str) -> Viewport {
 pub(crate) const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
 --disk-cache-size=1 --media-cache-size=1";
 
+/// Profile of the shared tab environment: data dir, args and the extension
+/// options. Every webview on `paths::profile_dir` (tabs, AI web panels, the
+/// private-window cookie importer) MUST be built through this, because
+/// webviews sharing a data dir need identical environment options.
+pub(crate) fn shared_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, app: &AppHandle) -> WebviewBuilder<R> {
+    builder
+        .data_directory(paths::profile_dir(app))
+        .additional_browser_args(TAB_BROWSER_ARGS)
+        .browser_extensions_enabled(true)
+        .extensions_path(paths::extensions_dir(app))
+}
+
 /// Event to one window's UI webview ("ui" / "pui-{n}").
 pub(crate) fn emit_ui<S: Serialize + Clone>(app: &AppHandle, ui: &str, event: &str, payload: S) {
     let _ = app.emit_to(EventTarget::webview(ui), event, payload);
@@ -83,6 +98,8 @@ fn parse_web_url(url: &str) -> Result<Url, String> {
     let u = Url::parse(url).map_err(|e| e.to_string())?;
     match u.scheme() {
         "http" | "https" => Ok(u),
+        // Options pages of installed extensions (WebView2 serves chrome-extension://<id>/…)
+        "chrome-extension" if u.host_str().is_some_and(crx::is_store_id) => Ok(u),
         s => Err(format!("scheme not allowed: {s}")),
     }
 }
@@ -94,7 +111,7 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
     let tab = ctx.tab(id);
     // Private windows: own ephemeral profile + environment (proxy / DoH args).
     let (data_dir, args, incognito) = match ctx.private {
-        None => (paths::profile_dir(app), TAB_BROWSER_ARGS.to_string(), false),
+        None => (std::path::PathBuf::new(), String::new(), false), // see shared_profile()
         Some(n) => private::webview_profile(app, n)?,
     };
 
@@ -103,10 +120,14 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
     let (a_title, t_title) = (app.clone(), tab.clone());
     let (a_new, t_new) = (app.clone(), tab.clone());
 
-    let builder = WebviewBuilder::new(tab.label.clone(), WebviewUrl::External(url))
-        .data_directory(data_dir)
-        .additional_browser_args(&args)
-        .incognito(incognito)
+    let builder = WebviewBuilder::new(tab.label.clone(), WebviewUrl::External(url));
+    // Normal tabs share the extension-enabled environment; private ones have their own.
+    let builder = if ctx.private.is_none() {
+        shared_profile(builder, app)
+    } else {
+        builder.data_directory(data_dir).additional_browser_args(&args).incognito(incognito)
+    };
+    let builder = builder
         .on_page_load(move |_wv, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             if loading {
@@ -143,6 +164,7 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
                 serde_json::json!({ "id": t_nav.id, "url": u.as_str() }),
             );
             matches!(u.scheme(), "http" | "https" | "about" | "blob" | "data")
+                || (u.scheme() == "chrome-extension" && t_nav.private.is_none())
         })
         .on_document_title_changed(move |_wv, title| {
             emit_ui(
@@ -317,6 +339,7 @@ fn set_layout(app: AppHandle, webview: Webview, panes: Vec<PaneRect>) -> Result<
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(ViewportState::default())
         .manage(vault::VaultState::default())
         .manage(blocker::BlockerState::default())
@@ -343,6 +366,15 @@ pub fn run() {
             private::private_cookie_cancel,
             private::private_https_allow,
             private::private_https_back,
+            ext::ext_list,
+            ext::ext_pick,
+            ext::ext_install_folder,
+            ext::ext_install_crx,
+            ext::ext_install_store,
+            ext::ext_install_commit,
+            ext::ext_install_cancel,
+            ext::ext_set_enabled,
+            ext::ext_remove,
             ai::ai_get_config,
             ai::ai_set_config,
             ai::ai_set_key,
@@ -384,6 +416,7 @@ pub fn run() {
         .setup(|app| {
             vault::init(app.handle());
             private::wipe_leftovers(app.handle());
+            ext::init(app.handle());
             let window = WindowBuilder::new(app, "main")
                 .title("PopBro")
                 .inner_size(1280.0, 800.0)
