@@ -557,3 +557,30 @@ registerStrings("zh", {
   "set.res.cookies": "{n} 个 Cookie",
   "set.res.cookiesSkipped": "无法导入 {n} 个 Cookie（较新的 Chrome 加密方式或无效数据）。",
 });
+
+// Settings page + data import
+registerStrings("zh", {
+  "pin.title": "PIN 解锁",
+  "pin.setSub": "与手机相同：用 4–8 位数字代替长密码",
+  "pin.on": "已开启 · {n} 位数字",
+  "pin.off": "关闭",
+  "pin.setup": "设置 PIN",
+  "pin.remove": "移除 PIN",
+  "pin.removed": "已移除 PIN",
+  "pin.saved": "PIN 已保存",
+  "pin.curPw": "浏览器密码",
+  "pin.new": "新 PIN（4–8 位数字）",
+  "pin.repeat": "重复输入 PIN",
+  "pin.save": "保存",
+  "pin.hint": "PIN 仅适用于此电脑上的 Windows 账户。连续输错 5 次后将被删除，需要重新使用密码。",
+  "pin.enter": "PIN",
+  "pin.sub": "输入 PIN 以解锁 PopBro。",
+  "pin.usePw": "改用密码",
+  "pin.usePin": "使用 PIN 解锁",
+  "pin.errShort": "PIN 太短",
+  "pin.errFormat": "PIN 必须为 4 到 8 位数字",
+  "pin.errMatch": "两次输入的 PIN 不一致",
+  "pin.wrong": "PIN 错误，还剩 {n} 次尝试机会",
+  "pin.locked": "错误次数过多。PIN 已被删除，请使用密码解锁。",
+  "pin.invalid": "PIN 已失效，请使用密码解锁。",
+});

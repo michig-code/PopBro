@@ -557,3 +557,30 @@ registerStrings("ja", {
   "set.res.cookies": "Cookie {n} 件",
   "set.res.cookiesSkipped": "{n} 件の Cookie を取り込めませんでした（新しい Chrome の暗号化方式、または無効なデータ）。",
 });
+
+// Settings page + data import
+registerStrings("ja", {
+  "pin.title": "PIN でロック解除",
+  "pin.setSub": "スマホと同じように：長いパスワードの代わりに 4～8 桁",
+  "pin.on": "オン · {n} 桁",
+  "pin.off": "オフ",
+  "pin.setup": "PIN を設定",
+  "pin.remove": "PIN を削除",
+  "pin.removed": "PIN を削除しました",
+  "pin.saved": "PIN を保存しました",
+  "pin.curPw": "ブラウザーのパスワード",
+  "pin.new": "新しい PIN（4～8 桁）",
+  "pin.repeat": "PIN を再入力",
+  "pin.save": "保存",
+  "pin.hint": "PIN は、この PC の Windows アカウントでのみ使用できます。5 回連続で間違えると削除され、再びパスワードが必要になります。",
+  "pin.enter": "PIN",
+  "pin.sub": "PIN を入力して PopBro のロックを解除します。",
+  "pin.usePw": "パスワードを使用",
+  "pin.usePin": "PIN でロック解除",
+  "pin.errShort": "PIN が短すぎます",
+  "pin.errFormat": "PIN は 4～8 桁で入力してください",
+  "pin.errMatch": "PIN が一致しません",
+  "pin.wrong": "PIN が正しくありません – 残り {n} 回",
+  "pin.locked": "間違いが多すぎます。PIN は削除されました – パスワードでロックを解除してください。",
+  "pin.invalid": "PIN は無効になりました – パスワードでロックを解除してください。",
+});

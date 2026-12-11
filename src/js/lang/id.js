@@ -557,3 +557,30 @@ registerStrings("id", {
   "set.res.cookies": "{n} cookie",
   "set.res.cookiesSkipped": "{n} cookie tidak dapat diambil (enkripsi Chrome yang lebih baru atau tidak valid).",
 });
+
+// Settings page + data import
+registerStrings("id", {
+  "pin.title": "Buka kunci PIN",
+  "pin.setSub": "Seperti di ponsel: 4–8 digit sebagai ganti kata sandi panjang",
+  "pin.on": "Aktif · {n} digit",
+  "pin.off": "Nonaktif",
+  "pin.setup": "Atur PIN",
+  "pin.remove": "Hapus PIN",
+  "pin.removed": "PIN dihapus",
+  "pin.saved": "PIN disimpan",
+  "pin.curPw": "Kata sandi browser",
+  "pin.new": "PIN baru (4–8 digit)",
+  "pin.repeat": "Ulangi PIN",
+  "pin.save": "Simpan",
+  "pin.hint": "PIN hanya berfungsi di akun Windows Anda pada PC ini. Setelah 5 percobaan salah, PIN dihapus dan Anda perlu kata sandi lagi.",
+  "pin.enter": "PIN",
+  "pin.sub": "Masukkan PIN Anda untuk membuka kunci PopBro.",
+  "pin.usePw": "Gunakan kata sandi saja",
+  "pin.usePin": "Buka kunci dengan PIN",
+  "pin.errShort": "PIN terlalu pendek",
+  "pin.errFormat": "PIN harus terdiri dari 4 sampai 8 digit",
+  "pin.errMatch": "PIN tidak cocok",
+  "pin.wrong": "PIN salah – sisa {n} percobaan",
+  "pin.locked": "Terlalu banyak percobaan salah. PIN dihapus – silakan buka kunci dengan kata sandi.",
+  "pin.invalid": "PIN tidak lagi valid – silakan buka kunci dengan kata sandi.",
+});

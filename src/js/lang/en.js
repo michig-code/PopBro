@@ -509,3 +509,30 @@ registerStrings("en", {
   "set.res.cookies": "{n} cookies",
   "set.res.cookiesSkipped": "{n} cookies could not be taken over (newer Chrome encryption or invalid).",
 });
+
+// Settings page + data import
+registerStrings("en", {
+  "pin.title": "PIN unlock",
+  "pin.setSub": "Like on your phone: 4–8 digits instead of the long password",
+  "pin.on": "On · {n} digits",
+  "pin.off": "Off",
+  "pin.setup": "Set up PIN",
+  "pin.remove": "Remove PIN",
+  "pin.removed": "PIN removed",
+  "pin.saved": "PIN saved",
+  "pin.curPw": "Browser password",
+  "pin.new": "New PIN (4–8 digits)",
+  "pin.repeat": "Repeat PIN",
+  "pin.save": "Save",
+  "pin.hint": "The PIN only works in your Windows account on this PC. After 5 wrong attempts it is deleted and you need the password again.",
+  "pin.enter": "PIN",
+  "pin.sub": "Enter your PIN to unlock PopBro.",
+  "pin.usePw": "Use password instead",
+  "pin.usePin": "Unlock with PIN",
+  "pin.errShort": "PIN is too short",
+  "pin.errFormat": "The PIN must have 4 to 8 digits",
+  "pin.errMatch": "The PINs don't match",
+  "pin.wrong": "Wrong PIN – {n} attempts left",
+  "pin.locked": "Too many wrong attempts. The PIN was deleted – please unlock with your password.",
+  "pin.invalid": "The PIN is no longer valid – please unlock with your password.",
+});

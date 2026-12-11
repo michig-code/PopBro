@@ -557,3 +557,30 @@ registerStrings("pl", {
   "set.res.cookies": "{n} ciasteczek",
   "set.res.cookiesSkipped": "Nie udało się przenieść {n} ciasteczek (nowsze szyfrowanie Chrome lub nieprawidłowe).",
 });
+
+// Settings page + data import
+registerStrings("pl", {
+  "pin.title": "Odblokowanie kodem PIN",
+  "pin.setSub": "Jak w telefonie: 4–8 cyfr zamiast długiego hasła",
+  "pin.on": "Włączone · {n} cyfr",
+  "pin.off": "Wyłączone",
+  "pin.setup": "Ustaw kod PIN",
+  "pin.remove": "Usuń kod PIN",
+  "pin.removed": "Kod PIN usunięty",
+  "pin.saved": "Kod PIN zapisany",
+  "pin.curPw": "Hasło przeglądarki",
+  "pin.new": "Nowy kod PIN (4–8 cyfr)",
+  "pin.repeat": "Powtórz kod PIN",
+  "pin.save": "Zapisz",
+  "pin.hint": "Kod PIN działa tylko na Twoim koncie Windows na tym komputerze. Po 5 błędnych próbach zostaje usunięty i potrzebne jest ponownie hasło.",
+  "pin.enter": "PIN",
+  "pin.sub": "Wpisz kod PIN, aby odblokować PopBro.",
+  "pin.usePw": "Użyj hasła",
+  "pin.usePin": "Odblokuj kodem PIN",
+  "pin.errShort": "Kod PIN jest za krótki",
+  "pin.errFormat": "Kod PIN musi mieć od 4 do 8 cyfr",
+  "pin.errMatch": "Kody PIN nie są zgodne",
+  "pin.wrong": "Błędny kod PIN – pozostało prób: {n}",
+  "pin.locked": "Zbyt wiele błędnych prób. Kod PIN został usunięty – odblokuj hasłem.",
+  "pin.invalid": "Kod PIN nie jest już ważny – odblokuj hasłem.",
+});

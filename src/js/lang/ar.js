@@ -557,3 +557,30 @@ registerStrings("ar", {
   "set.res.cookies": "{n} من ملفات تعريف الارتباط",
   "set.res.cookiesSkipped": "تعذّر نقل {n} من ملفات تعريف الارتباط (تشفير Chrome أحدث أو ملفات غير صالحة).",
 });
+
+// Settings page + data import
+registerStrings("ar", {
+  "pin.title": "فتح القفل برمز PIN",
+  "pin.setSub": "كما في الهاتف: من 4 إلى 8 أرقام بدلاً من كلمة المرور الطويلة",
+  "pin.on": "مفعّل · {n} أرقام",
+  "pin.off": "غير مفعّل",
+  "pin.setup": "إعداد رمز PIN",
+  "pin.remove": "إزالة رمز PIN",
+  "pin.removed": "تمت إزالة رمز PIN",
+  "pin.saved": "تم حفظ رمز PIN",
+  "pin.curPw": "كلمة مرور المتصفح",
+  "pin.new": "رمز PIN جديد (من 4 إلى 8 أرقام)",
+  "pin.repeat": "تكرار رمز PIN",
+  "pin.save": "حفظ",
+  "pin.hint": "يعمل رمز PIN فقط في حساب Windows الخاص بك على هذا الجهاز. بعد 5 محاولات خاطئة يتم حذفه، وستحتاج مجدداً إلى كلمة المرور.",
+  "pin.enter": "رمز PIN",
+  "pin.sub": "أدخل رمز PIN لفتح PopBro.",
+  "pin.usePw": "استخدام كلمة المرور بدلاً من ذلك",
+  "pin.usePin": "فتح القفل برمز PIN",
+  "pin.errShort": "رمز PIN قصير جداً",
+  "pin.errFormat": "يجب أن يتكون رمز PIN من 4 إلى 8 أرقام",
+  "pin.errMatch": "رمزا PIN غير متطابقين",
+  "pin.wrong": "رمز PIN خاطئ – المحاولات المتبقية: {n}",
+  "pin.locked": "محاولات خاطئة كثيرة جداً. تم حذف رمز PIN – يرجى فتح القفل بكلمة المرور.",
+  "pin.invalid": "رمز PIN لم يعد صالحاً – يرجى فتح القفل بكلمة المرور.",
+});

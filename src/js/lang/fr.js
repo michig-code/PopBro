@@ -557,3 +557,30 @@ registerStrings("fr", {
   "set.res.cookies": "{n} cookies",
   "set.res.cookiesSkipped": "{n} cookies n'ont pas pu être importés (chiffrement plus récent de Chrome ou cookies non valides).",
 });
+
+// Settings page + data import
+registerStrings("fr", {
+  "pin.title": "Déverrouillage par code PIN",
+  "pin.setSub": "Comme sur le téléphone : 4 à 8 chiffres au lieu du long mot de passe",
+  "pin.on": "Activé · {n} chiffres",
+  "pin.off": "Désactivé",
+  "pin.setup": "Configurer le code PIN",
+  "pin.remove": "Supprimer le code PIN",
+  "pin.removed": "Code PIN supprimé",
+  "pin.saved": "Code PIN enregistré",
+  "pin.curPw": "Mot de passe du navigateur",
+  "pin.new": "Nouveau code PIN (4 à 8 chiffres)",
+  "pin.repeat": "Répéter le code PIN",
+  "pin.save": "Enregistrer",
+  "pin.hint": "Le code PIN ne fonctionne que dans votre compte Windows sur ce PC. Après 5 tentatives erronées, il est supprimé et vous devez à nouveau utiliser le mot de passe.",
+  "pin.enter": "Code PIN",
+  "pin.sub": "Saisissez votre code PIN pour déverrouiller PopBro.",
+  "pin.usePw": "Utiliser le mot de passe",
+  "pin.usePin": "Déverrouiller avec le code PIN",
+  "pin.errShort": "Le code PIN est trop court",
+  "pin.errFormat": "Le code PIN doit comporter de 4 à 8 chiffres",
+  "pin.errMatch": "Les codes PIN ne correspondent pas",
+  "pin.wrong": "Code PIN incorrect – il reste {n} tentatives",
+  "pin.locked": "Trop de tentatives erronées. Le code PIN a été supprimé – veuillez déverrouiller avec votre mot de passe.",
+  "pin.invalid": "Le code PIN n'est plus valide – veuillez déverrouiller avec votre mot de passe.",
+});

@@ -358,7 +358,7 @@ function tick() {
 
 /* ---------- Demo backend (browser preview only, no real crypto) ---------- */
 const params = new URLSearchParams(location.search);
-const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true, prefs: {} };
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true, prefs: {}, pin: params.get('pin') };
 const DEMO_NOW = Math.floor(Date.now() / 1000);
 const DEMO_HISTORY = [
   ['https://github.com/michig-code/popbro', 'PopBro · GitHub', 300], ['https://www.youtube.com/', 'YouTube', 1800],
@@ -385,6 +385,10 @@ function demoBackend(cmd, a) {
     case 'vault_unlock': return wait(900).then(() => { demo.initialized = demo.unlocked = true; });
     case 'vault_lock': return wait(700).then(() => { demo.unlocked = false; });
     case 'vault_change_password': return wait(900);
+    case 'vault_pin_status': return Promise.resolve({ enabled: !!demo.pin, digits: demo.pin ? demo.pin.length : 0, supported: true });
+    case 'vault_pin_set': return wait(700).then(() => { demo.pin = a.pin; });
+    case 'vault_pin_remove': demo.pin = null; return Promise.resolve();
+    case 'vault_unlock_pin': return wait(700).then(() => { if (a.pin !== demo.pin) throw 'Falsche PIN (4)'; demo.unlocked = true; });
     case 'bookmark_add':
       if (!demo.bookmarks.some((b) => b.url === a.url)) demo.bookmarks.push({ title: a.title, url: a.url, added: Date.now() / 1000 | 0 });
       return Promise.resolve();
@@ -420,6 +424,9 @@ const $pw2 = $('#lock-pw2');
 const $lockErr = $('#lock-error');
 const $lockBtn = $('#lock-btn');
 let lockMode = 'unlock';
+/* PIN unlock (vault_pin_*): set up in Settings → Privacy */
+let pinInfo = { enabled: false, digits: 0 };
+let pinMode = false;
 
 const LOCK_TEXT = {
   unlock: { title: 'lock.title', sub: 'lock.sub', btn: 'lock.btn', busy: 'lock.busyUnlock' },
@@ -447,6 +454,8 @@ function showLock(mode, busyText = tr('lock.busyEnc')) {
     $pw.value = $pw2.value = '';
     $lockErr.textContent = '';
     updateMeter();
+    setPinMode(false);
+    if (mode === 'unlock') refreshPinInfo(true);
     setTimeout(() => $pw.focus(), 60);
   }
   $lock.dataset.mode = mode;
@@ -499,9 +508,40 @@ function updateMeter() {
   paintMeter($('#lock-meter'), $('#lock-meter-text'), $pw.value);
 }
 
+async function refreshPinInfo(usePin) {
+  if (IS_PRIVATE) return;
+  try { pinInfo = (await call('vault_pin_status')) || pinInfo; } catch { pinInfo = { enabled: false, digits: 0 }; }
+  if (isLocked() && lockMode === 'unlock' && $lock.dataset.mode === 'unlock') setPinMode(usePin && pinInfo.enabled);
+}
+
+/* Lock screen in PIN mode: digits only, dots, unlocks once all digits are in */
+function setPinMode(on) {
+  pinMode = !!on && pinInfo.enabled && lockMode === 'unlock';
+  $lock.classList.toggle('pin-mode', pinMode);
+  $pw.value = '';
+  $pw.type = 'password';
+  $pw.inputMode = pinMode ? 'numeric' : 'text';
+  $pw.maxLength = pinMode ? pinInfo.digits : 1024;
+  $pw.placeholder = tr(pinMode ? 'pin.enter' : 'lock.pw');
+  $('#lock-sub').textContent = tr(lockMode === 'setup' ? 'lock.setupSub' : pinMode ? 'pin.sub' : 'lock.sub');
+  const alt = $('#lock-alt');
+  alt.hidden = !(pinInfo.enabled && lockMode === 'unlock');
+  alt.textContent = tr(pinMode ? 'pin.usePw' : 'pin.usePin');
+  renderPinDots();
+  $lockErr.textContent = '';
+}
+
+function renderPinDots() {
+  const box = $('#pin-dots');
+  if (!pinMode) { box.innerHTML = ''; return; }
+  const n = $pw.value.length;
+  box.innerHTML = Array.from({ length: pinInfo.digits }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+}
+
 async function submitLock(e) {
   e.preventDefault();
   if ($lockBtn.disabled) return;
+  if (pinMode) return submitPin();
   const pw = $pw.value;
   if (!pw) return lockError(tr('lock.errEmpty'));
   if (lockMode === 'setup') {
@@ -523,8 +563,41 @@ async function submitLock(e) {
   setLockBusy(false);
 }
 
+async function submitPin() {
+  const pin = $pw.value;
+  if (pin.length < 4) return lockError(tr('pin.errShort'));
+  $lockErr.textContent = '';
+  setLockBusy(true);
+  try {
+    await call('vault_unlock_pin', { pin });
+    setLockBusy(false);
+    hideLock();
+    startBrowsing();
+    playAssemble();
+  } catch (err) {
+    setLockBusy(false);
+    const msg = String(err);
+    if (/^PIN (gesperrt|ungültig)/.test(msg) || msg === 'PIN ist nicht eingerichtet') {
+      pinInfo = { enabled: false, digits: 0 };
+      setPinMode(false);
+    } else {
+      $pw.value = '';
+      renderPinDots();
+    }
+    lockError(localizeError(err));
+  }
+}
+
 function setupLockScreen() {
   $('#lock-form').addEventListener('submit', submitLock);
+  $('#lock-alt').onclick = () => { setPinMode(!pinMode); $pw.focus(); };
+  $pw.addEventListener('input', () => {
+    if (!pinMode) return;
+    const digits = $pw.value.replace(/\D/g, '');
+    if (digits !== $pw.value) $pw.value = digits;
+    renderPinDots();
+    if (digits.length === pinInfo.digits) submitPin();
+  });
   $pw.addEventListener('input', () => { updateMeter(); $lockErr.textContent = ''; });
   $pw2.addEventListener('input', () => { $lockErr.textContent = ''; });
   $('#lock-eye').onclick = () => {
@@ -885,6 +958,7 @@ function refreshDynamicTexts() {
     $('#lock-sub').textContent = tr(k.sub);
     $('#lock-btn-text').textContent = tr(k.btn);
     $pw.placeholder = tr(lockMode === 'setup' ? 'lock.pwNew' : 'lock.pw');
+    if (lockMode === 'unlock' && $lock.dataset.mode === 'unlock') { const v = $pw.value; setPinMode(pinMode); $pw.value = v; renderPinDots(); }
   }
   updateMeter();
 }

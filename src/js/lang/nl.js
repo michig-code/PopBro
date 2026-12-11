@@ -557,3 +557,30 @@ registerStrings("nl", {
   "set.res.cookies": "{n} cookies",
   "set.res.cookiesSkipped": "{n} cookies konden niet worden overgenomen (nieuwere Chrome-versleuteling of ongeldig).",
 });
+
+// Settings page + data import
+registerStrings("nl", {
+  "pin.title": "Ontgrendelen met pincode",
+  "pin.setSub": "Zoals op de telefoon: 4 tot 8 cijfers in plaats van het lange wachtwoord",
+  "pin.on": "Aan · {n} cijfers",
+  "pin.off": "Uit",
+  "pin.setup": "Pincode instellen",
+  "pin.remove": "Pincode verwijderen",
+  "pin.removed": "Pincode verwijderd",
+  "pin.saved": "Pincode opgeslagen",
+  "pin.curPw": "Browserwachtwoord",
+  "pin.new": "Nieuwe pincode (4–8 cijfers)",
+  "pin.repeat": "Pincode herhalen",
+  "pin.save": "Opslaan",
+  "pin.hint": "De pincode werkt alleen in je Windows-account op deze pc. Na 5 foute pogingen wordt hij verwijderd en heb je weer het wachtwoord nodig.",
+  "pin.enter": "Pincode",
+  "pin.sub": "Voer je pincode in om PopBro te ontgrendelen.",
+  "pin.usePw": "Wachtwoord gebruiken",
+  "pin.usePin": "Ontgrendelen met pincode",
+  "pin.errShort": "De pincode is te kort",
+  "pin.errFormat": "De pincode moet uit 4 tot 8 cijfers bestaan",
+  "pin.errMatch": "De pincodes komen niet overeen",
+  "pin.wrong": "Verkeerde pincode – nog {n} pogingen",
+  "pin.locked": "Te veel foute pogingen. De pincode is verwijderd – ontgrendel met je wachtwoord.",
+  "pin.invalid": "De pincode is niet meer geldig – ontgrendel met je wachtwoord.",
+});

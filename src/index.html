@@ -398,6 +398,7 @@
         <label class="lock-field">
           <span data-icon="key"></span>
           <input id="lock-pw" type="password" placeholder="Browser-Passwort" spellcheck="false" />
+          <span class="pin-dots" id="pin-dots" aria-hidden="true"></span>
           <button type="button" class="lock-eye" id="lock-eye" title="Passwort anzeigen" data-i18n-title="lock.showPw" tabindex="-1"><span data-icon="eye"></span></button>
         </label>
         <div class="lock-meter" id="lock-meter"><i></i><small id="lock-meter-text"></small></div>
@@ -410,6 +411,7 @@
           <span class="btn-text" id="lock-btn-text">Entsperren</span>
           <span class="spinner"></span>
         </button>
+        <button type="button" class="lock-alt" id="lock-alt" hidden></button>
       </form>
 
       <div class="lock-busy" id="lock-busy"><span class="spinner big"></span><span id="lock-busy-text">Verschlüssele …</span></div>

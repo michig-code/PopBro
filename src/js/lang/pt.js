@@ -557,3 +557,30 @@ registerStrings("pt", {
   "set.res.cookies": "{n} cookies",
   "set.res.cookiesSkipped": "{n} cookies não puderam ser importados (criptografia mais recente do Chrome ou inválidos).",
 });
+
+// Settings page + data import
+registerStrings("pt", {
+  "pin.title": "Desbloqueio por PIN",
+  "pin.setSub": "Como no celular: de 4 a 8 dígitos em vez da senha longa",
+  "pin.on": "Ativado · {n} dígitos",
+  "pin.off": "Desativado",
+  "pin.setup": "Configurar PIN",
+  "pin.remove": "Remover PIN",
+  "pin.removed": "PIN removido",
+  "pin.saved": "PIN salvo",
+  "pin.curPw": "Senha do navegador",
+  "pin.new": "Novo PIN (4 a 8 dígitos)",
+  "pin.repeat": "Repetir PIN",
+  "pin.save": "Salvar",
+  "pin.hint": "O PIN só funciona na sua conta do Windows neste PC. Após 5 tentativas erradas, ele é excluído e você precisa da senha novamente.",
+  "pin.enter": "PIN",
+  "pin.sub": "Digite seu PIN para desbloquear o PopBro.",
+  "pin.usePw": "Usar senha",
+  "pin.usePin": "Desbloquear com PIN",
+  "pin.errShort": "O PIN é muito curto",
+  "pin.errFormat": "O PIN deve ter de 4 a 8 dígitos",
+  "pin.errMatch": "Os PINs não coincidem",
+  "pin.wrong": "PIN incorreto – restam {n} tentativas",
+  "pin.locked": "Muitas tentativas erradas. O PIN foi excluído – desbloqueie com sua senha.",
+  "pin.invalid": "O PIN não é mais válido – desbloqueie com sua senha.",
+});

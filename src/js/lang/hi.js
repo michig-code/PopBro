@@ -557,3 +557,30 @@ registerStrings("hi", {
   "set.res.cookies": "{n} कुकीज़",
   "set.res.cookiesSkipped": "{n} कुकीज़ नहीं लाई जा सकीं (नई Chrome एन्क्रिप्शन या अमान्य कुकीज़)।",
 });
+
+// Settings page + data import
+registerStrings("hi", {
+  "pin.title": "PIN से अनलॉक",
+  "pin.setSub": "फ़ोन की तरह: लंबे पासवर्ड की जगह 4–8 अंक",
+  "pin.on": "चालू · {n} अंक",
+  "pin.off": "बंद",
+  "pin.setup": "PIN सेट करें",
+  "pin.remove": "PIN हटाएँ",
+  "pin.removed": "PIN हटा दिया गया",
+  "pin.saved": "PIN सहेजा गया",
+  "pin.curPw": "ब्राउज़र पासवर्ड",
+  "pin.new": "नया PIN (4–8 अंक)",
+  "pin.repeat": "PIN दोबारा डालें",
+  "pin.save": "सहेजें",
+  "pin.hint": "PIN केवल इस PC पर आपके Windows खाते में काम करता है। 5 गलत प्रयासों के बाद यह हटा दिया जाता है और फिर से पासवर्ड चाहिए।",
+  "pin.enter": "PIN",
+  "pin.sub": "PopBro को अनलॉक करने के लिए अपना PIN डालें।",
+  "pin.usePw": "इसके बजाय पासवर्ड का उपयोग करें",
+  "pin.usePin": "PIN से अनलॉक करें",
+  "pin.errShort": "PIN बहुत छोटा है",
+  "pin.errFormat": "PIN में 4 से 8 अंक होने चाहिए",
+  "pin.errMatch": "PIN मेल नहीं खाते",
+  "pin.wrong": "गलत PIN – {n} प्रयास बाकी",
+  "pin.locked": "बहुत अधिक गलत प्रयास। PIN हटा दिया गया – कृपया पासवर्ड से अनलॉक करें।",
+  "pin.invalid": "PIN अब मान्य नहीं है – कृपया पासवर्ड से अनलॉक करें।",
+});

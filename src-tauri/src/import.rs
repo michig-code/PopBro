@@ -741,25 +741,7 @@ fn firefox_history(profile: &Path, now: u64) -> Result<Vec<HistoryEntry>, String
 
 #[cfg(windows)]
 fn dpapi_unprotect(data: &[u8]) -> Option<Vec<u8>> {
-    use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{CryptUnprotectData, CRYPT_INTEGER_BLOB};
-    if data.is_empty() || data.len() > u32::MAX as usize {
-        return None;
-    }
-    // SAFETY: input blob points at `data` for the call; output buffer is
-    // allocated by DPAPI, copied, wiped and released with LocalFree.
-    unsafe {
-        let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
-        let mut out = CRYPT_INTEGER_BLOB::default();
-        CryptUnprotectData(&input, None, None, None, None, 0, &mut out).ok()?;
-        if out.pbData.is_null() {
-            return None;
-        }
-        let v = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-        std::ptr::write_bytes(out.pbData, 0, out.cbData as usize);
-        let _ = LocalFree(Some(HLOCAL(out.pbData as _)));
-        Some(v)
-    }
+    crate::dpapi::unprotect(data, None)
 }
 
 #[cfg(windows)]

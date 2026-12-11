@@ -229,6 +229,15 @@ function sectionHtml(id) {
           <label><input type="checkbox" id="clr-cache" checked/><span data-i18n="set.clr.cache"></span></label>
         </div>
         <div class="set-actions"><button class="set-btn danger" id="clr-go"><span data-icon="trash"></span><span data-i18n="set.clearBtn"></span></button></div>
+      </div><div class="set-card" id="pin-card">
+        ${row('pin.title', 'pin.setSub', `<span class="set-badge" id="pin-state"></span><button class="set-btn ghost" id="pin-toggle"></button>`)}
+        <form class="set-pwform pin" id="pin-form" hidden autocomplete="off">
+          <input class="set-input" id="pf-pw" type="password" data-i18n-placeholder="pin.curPw"/>
+          <input class="set-input" id="pf-pin" type="password" inputmode="numeric" maxlength="8" data-i18n-placeholder="pin.new"/>
+          <input class="set-input" id="pf-pin2" type="password" inputmode="numeric" maxlength="8" data-i18n-placeholder="pin.repeat"/>
+          <button class="set-btn" type="submit"><span class="btn-text" data-i18n="pin.save"></span><span class="spinner"></span></button>
+        </form>
+        <p class="set-hint flush pin-hint" data-i18n="pin.hint"></p>
       </div><div class="set-card">
         ${row('set.pw', 'set.pwSub', `<button class="set-btn ghost" id="set-pw"><span data-icon="key"></span><span data-i18n="menu.changePw"></span></button>`)}
       </div>`;
@@ -358,6 +367,7 @@ function wireSection(main) {
     setToast(tr('set.saved'));
   });
   on('#clr-go', 'click', clearData);
+  if (main.querySelector('#pin-card')) wirePin(main);
   on('#set-pw', 'click', (e) => { e.stopPropagation(); openMenu(); togglePwForm(true); });
   main.querySelectorAll('.set-theme').forEach((b) => b.addEventListener('click', () => {
     applyTheme(b.dataset.themeId);
@@ -365,6 +375,48 @@ function wireSection(main) {
   }));
   on('#set-lang', 'change', (e) => setLang(e.target.value));
   on('#about-logs', 'click', () => invoke('open_log_folder'));
+}
+
+/* PIN: set up / change / remove (needs the browser password) */
+async function wirePin(main) {
+  const state = main.querySelector('#pin-state');
+  const btn = main.querySelector('#pin-toggle');
+  const form = main.querySelector('#pin-form');
+  const sync = async () => {
+    try { pinInfo = (await call('vault_pin_status')) || pinInfo; } catch {}
+    state.textContent = pinInfo.enabled ? tr('pin.on', { n: pinInfo.digits }) : tr('pin.off');
+    state.classList.toggle('on', pinInfo.enabled);
+    btn.textContent = tr(pinInfo.enabled ? 'pin.remove' : 'pin.setup');
+    btn.classList.toggle('danger', pinInfo.enabled);
+  };
+  btn.onclick = async () => {
+    if (pinInfo.enabled) {
+      if (!btn.classList.contains('confirm')) { btn.classList.add('confirm'); btn.textContent = tr('set.sure'); setTimeout(() => { btn.classList.remove('confirm'); sync(); }, 3000); return; }
+      try { await call('vault_pin_remove'); setToast(tr('pin.removed')); } catch (err) { setToast(localizeError(err), true); }
+      btn.classList.remove('confirm');
+      sync();
+      return;
+    }
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.querySelector('input').focus();
+  };
+  form.querySelectorAll('input[inputmode="numeric"]').forEach((i) => i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, ''); }));
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const sub = form.querySelector('button');
+    const pin = form.querySelector('#pf-pin').value;
+    if (!/^\d{4,8}$/.test(pin)) return setToast(tr('pin.errFormat'), true);
+    if (pin !== form.querySelector('#pf-pin2').value) return setToast(tr('pin.errMatch'), true);
+    sub.disabled = true; sub.classList.add('busy');
+    try {
+      await call('vault_pin_set', { password: form.querySelector('#pf-pw').value, pin });
+      form.reset(); form.hidden = true;
+      setToast(tr('pin.saved'));
+    } catch (err) { setToast(localizeError(err), true); }
+    sub.disabled = false; sub.classList.remove('busy');
+    sync();
+  };
+  sync();
 }
 
 async function clearData() {

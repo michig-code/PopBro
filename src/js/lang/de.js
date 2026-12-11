@@ -509,3 +509,30 @@ registerStrings("de", {
   "set.res.cookies": "{n} Cookies",
   "set.res.cookiesSkipped": "{n} Cookies konnten nicht übernommen werden (neuere Chrome-Verschlüsselung oder ungültig).",
 });
+
+// Settings page + data import
+registerStrings("de", {
+  "pin.title": "PIN zum Entsperren",
+  "pin.setSub": "Wie am Handy: 4–8 Ziffern statt des langen Passworts",
+  "pin.on": "Aktiv · {n} Ziffern",
+  "pin.off": "Aus",
+  "pin.setup": "PIN einrichten",
+  "pin.remove": "PIN entfernen",
+  "pin.removed": "PIN entfernt",
+  "pin.saved": "PIN gespeichert",
+  "pin.curPw": "Browser-Passwort",
+  "pin.new": "Neue PIN (4–8 Ziffern)",
+  "pin.repeat": "PIN wiederholen",
+  "pin.save": "Speichern",
+  "pin.hint": "Die PIN funktioniert nur in deinem Windows-Konto auf diesem PC. Nach 5 falschen Versuchen wird sie gelöscht und du brauchst wieder das Passwort.",
+  "pin.enter": "PIN",
+  "pin.sub": "Gib deine PIN ein, um PopBro zu entsperren.",
+  "pin.usePw": "Stattdessen Passwort verwenden",
+  "pin.usePin": "Mit PIN entsperren",
+  "pin.errShort": "PIN ist zu kurz",
+  "pin.errFormat": "Die PIN muss 4 bis 8 Ziffern haben",
+  "pin.errMatch": "Die PINs stimmen nicht überein",
+  "pin.wrong": "Falsche PIN – noch {n} Versuche",
+  "pin.locked": "Zu viele falsche Versuche. Die PIN wurde gelöscht – bitte mit Passwort entsperren.",
+  "pin.invalid": "Die PIN ist nicht mehr gültig – bitte mit Passwort entsperren.",
+});

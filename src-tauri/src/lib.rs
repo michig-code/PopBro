@@ -7,6 +7,7 @@ mod import;
 mod blocker_rules;
 mod crx;
 mod diag;
+mod dpapi;
 mod ext;
 mod extmanifest;
 mod netchain;
@@ -579,6 +580,10 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::vault_unlock,
         vault::vault_lock,
         vault::vault_change_password,
+        vault::vault_pin_status,
+        vault::vault_pin_set,
+        vault::vault_pin_remove,
+        vault::vault_unlock_pin,
         vault::bookmarks_list,
         vault::bookmark_add,
         vault::bookmark_remove,
