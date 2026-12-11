@@ -3,12 +3,15 @@ mod ai_stream;
 mod aiweb;
 mod blocker;
 mod blocker_rules;
+mod netchain;
 mod paths;
 mod private;
 mod private_net;
 mod private_rules;
 mod scriptguard;
 mod scriptguard_rules;
+mod tor;
+mod tor_rules;
 mod vault;
 mod vault_crypto;
 mod winctx;
@@ -161,6 +164,12 @@ pub(crate) fn create_tab_webview(app: &AppHandle, ctx: &WinCtx, id: u32, url: Ur
             );
             NewWindowResponse::Deny
         });
+
+    // Tor-mode private windows: no WebRTC in any frame.
+    let builder = match ctx.private.and_then(|n| private::tab_init_script(app, n)) {
+        Some(js) => builder.initialization_script_for_all_frames(js),
+        None => builder,
+    };
 
     let webview = window
         .add_child(
@@ -324,6 +333,7 @@ pub fn run() {
         .manage(ai::AiState::default())
         .manage(private::PrivateState::default())
         .manage(private_net::NetState::default())
+        .manage(tor::TorState::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             tab_create,
@@ -339,6 +349,12 @@ pub fn run() {
             private::private_open,
             private::private_status,
             private::private_set_doh,
+            private::private_set_mode,
+            private::private_set_proxy,
+            private::private_net_test,
+            private::private_tor_download,
+            private::private_tor_start,
+            private::private_tor_new_identity,
             private::private_cookie_decide,
             private::private_cookie_cancel,
             private::private_https_allow,
@@ -417,7 +433,10 @@ pub fn run() {
                     api.prevent_exit();
                 }
             }
-            RunEvent::Exit => private::wipe_all_now(app),
+            RunEvent::Exit => {
+                tor::stop(app);
+                private::wipe_all_now(app);
+            }
             _ => {}
         });
 }

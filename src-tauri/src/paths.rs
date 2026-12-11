@@ -6,6 +6,8 @@
 //!   profile.enc        encrypted tar archive of the WebView2 tab profile
 //!   ui/                WebView2 data of the browser chrome ("ui" webview) only
 //!   private/<random>/  ephemeral profile of one private window (wiped)
+//!   tor/               own Tor client (bin/ = verified Expert Bundle, data/ =
+//!                      Tor state, torrc), only after "Tor herunterladen"
 //!   session/profile/   plaintext tab profile, exists only while unlocked
 //!                      (or after a crash, see vault.rs)
 //!
