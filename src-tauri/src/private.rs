@@ -168,8 +168,7 @@ pub async fn private_open(app: AppHandle) -> Result<(), String> {
             .build()?;
         let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
         window.add_child(
-            WebviewBuilder::new(format!("pui-{n}"), WebviewUrl::App("index.html?private=1".into()))
-                .data_directory(paths::ui_dir(&app))
+            crate::shared_env(WebviewBuilder::new(format!("pui-{n}"), WebviewUrl::App("index.html?private=1".into())), &app)
                 .transparent(true)
                 .auto_resize(),
             LogicalPosition::new(0.0, 0.0),
