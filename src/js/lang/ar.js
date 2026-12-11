@@ -539,3 +539,17 @@ registerStrings("ar", {
   "set.aboutSub": "متصفح خاص بأسلوب Pop!_OS: جميع البيانات مشفّرة.",
   "set.open": "فتح",
 });
+
+/* Omnibox: suggestions */
+registerStrings('ar', {
+  "omni.sec.suggest": "اقتراحات",
+  "omni.sec.history": "السجل",
+  "omni.sec.bookmarks": "الإشارات المرجعية",
+  "omni.sec.tabs": "علامات التبويب المفتوحة",
+  "omni.switchTab": "التبديل إلى علامة التبويب",
+  "omni.openUrl": "فتح العنوان",
+  "omni.searchWith": "البحث باستخدام {name}",
+  "omni.remove": "إزالة من السجل (Shift+Del)",
+  "set.suggestWeb": "اقتراحات البحث من الإنترنت",
+  "set.suggestWebSub": "أثناء الكتابة في شريط العنوان، يُرسل النص إلى DuckDuckGo للحصول على اقتراحات. أبدًا في النوافذ الخاصة.",
+});

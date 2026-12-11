@@ -321,8 +321,9 @@ function watchPicker() {
   const menu = document.getElementById('menu');
   const shield = document.getElementById('shield-pop');
   const extPop = document.getElementById('ext-pop');
+  const omniPop = document.getElementById('omni'); // suggestions: the page shows as a still image meanwhile
   const update = () => {
-    const pop = !menu.hidden || !shield.hidden || !extPop.hidden;
+    const pop = !menu.hidden || !shield.hidden || !extPop.hidden || !omniPop.hidden;
     pickerSources.main = pop || isLocked() || isAssembling();
     setPickerOpen(pickerSources.main || pickerSources.private, pop && !isLocked() && !isAssembling());
   };
@@ -330,6 +331,7 @@ function watchPicker() {
   new MutationObserver(update).observe(menu, opts);
   new MutationObserver(update).observe(shield, opts);
   new MutationObserver(update).observe(extPop, opts);
+  new MutationObserver(update).observe(omniPop, opts);
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -358,9 +360,12 @@ function tick() {
 
 /* ---------- Demo backend (browser preview only, no real crypto) ---------- */
 const params = new URLSearchParams(location.search);
-const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [], shield: true, prefs: {} };
+const demo = { initialized: params.get('lock') !== 'setup', unlocked: false, bookmarks: [
+  { title: 'Google Maps', url: 'https://www.google.com/maps', added: 1700000300 }, { title: 'GitHub · PopBro', url: 'https://github.com/michig-code/popbro', added: 1700000200 },
+  { title: 'Gmail', url: 'https://mail.google.com/', added: 1700000100 }], shield: true, prefs: {} };
 const DEMO_NOW = Math.floor(Date.now() / 1000);
 const DEMO_HISTORY = [
+  ['https://www.google.com/', 'Google', 200], ['https://news.google.com/', 'Google News', 2500], ['https://www.golem.de/', 'Golem.de: IT-News für Profis', 9000],
   ['https://github.com/michig-code/popbro', 'PopBro · GitHub', 300], ['https://www.youtube.com/', 'YouTube', 1800],
   ['https://de.wikipedia.org/wiki/Pop!_OS', 'Pop!_OS – Wikipedia', 4000], ['https://system76.com/cosmic', 'COSMIC Desktop', 7200],
   ['https://tauri.app/start/', 'What is Tauri? | Tauri', 90000], ['https://developer.mozilla.org/de/', 'MDN Web Docs', 95000],
@@ -401,6 +406,7 @@ function demoBackend(cmd, a) {
     case 'logins_list': return Promise.resolve(DEMO_LOGINS.filter((l) => !a.query || l.origin.includes(a.query)));
     case 'import_detect': return wait(300).then(() => DEMO_SOURCES);
     case 'import_run': return wait(1200).then(() => ({ bookmarks: 48, history: 2311, passwords: 37, passwords_skipped: 0, errors: [] }));
+    case 'omni_suggest': return wait(180).then(() => (typeof omniDemoSuggest === 'function' ? omniDemoSuggest(a.q) : []));
     case 'blocker_status': return Promise.resolve({ enabled: demo.shield, total_blocked: 1284 });
     case 'blocker_set_enabled': demo.shield = a.enabled; return Promise.resolve();
     default: return Promise.resolve();
@@ -900,6 +906,7 @@ const reload = () => { const t = getTab(activeId); if (t && t.url) invoke('tab_r
 document.getElementById('btn-reload').onclick = reload;
 $url.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
+    if (typeof omniEnter === 'function' && omniEnter(e)) return;
     if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput($url.value, e.shiftKey)) { syncChrome(); $url.blur(); return; }
     navigate($url.value); $url.blur();
   }
@@ -908,8 +915,9 @@ $url.addEventListener('keydown', (e) => {
 $url.addEventListener('focus', () => $url.select());
 document.querySelector('.start-search input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
+    if (typeof omniEnter === 'function' && omniEnter(e)) return;
     if (!IS_PRIVATE && typeof aiHandleUrlInput === 'function' && aiHandleUrlInput(e.target.value, e.shiftKey)) { e.target.value = ''; return; }
-    navigate(e.target.value); e.target.value = '';
+    navigate(e.target.value); e.target.value = ''; $url.value = '';
   }
 });
 document.addEventListener('keydown', (e) => {

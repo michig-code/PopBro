@@ -539,3 +539,17 @@ registerStrings("pt", {
   "set.aboutSub": "Navegador privado no estilo Pop!_OS: todos os dados criptografados.",
   "set.open": "Abrir",
 });
+
+/* Omnibox: suggestions */
+registerStrings('pt', {
+  "omni.sec.suggest": "Sugestões",
+  "omni.sec.history": "Histórico",
+  "omni.sec.bookmarks": "Favoritos",
+  "omni.sec.tabs": "Abas abertas",
+  "omni.switchTab": "Ir para a aba",
+  "omni.openUrl": "Abrir endereço",
+  "omni.searchWith": "Pesquisar com {name}",
+  "omni.remove": "Remover do histórico (Shift+Del)",
+  "set.suggestWeb": "Sugestões de pesquisa da internet",
+  "set.suggestWebSub": "Enquanto você digita na barra de endereços, o texto é enviado ao DuckDuckGo para obter sugestões. Nunca em janelas privadas.",
+});

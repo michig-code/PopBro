@@ -539,3 +539,17 @@ registerStrings("uk", {
   "set.aboutSub": "Приватний браузер у стилі Pop!_OS: усі дані зашифровано.",
   "set.open": "Відкрити",
 });
+
+/* Omnibox: suggestions */
+registerStrings('uk', {
+  "omni.sec.suggest": "Підказки",
+  "omni.sec.history": "Історія",
+  "omni.sec.bookmarks": "Закладки",
+  "omni.sec.tabs": "Відкриті вкладки",
+  "omni.switchTab": "Перейти на вкладку",
+  "omni.openUrl": "Відкрити адресу",
+  "omni.searchWith": "Шукати в {name}",
+  "omni.remove": "Видалити з історії (Shift+Del)",
+  "set.suggestWeb": "Пошукові підказки з інтернету",
+  "set.suggestWebSub": "Поки ви вводите текст в адресному рядку, він надсилається до DuckDuckGo для отримання підказок. Ніколи в приватних вікнах.",
+});

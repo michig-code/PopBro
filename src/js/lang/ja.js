@@ -539,3 +539,17 @@ registerStrings("ja", {
   "set.aboutSub": "Pop!_OS 風のプライベートブラウザ。すべてのデータを暗号化。",
   "set.open": "開く",
 });
+
+/* Omnibox: suggestions */
+registerStrings('ja', {
+  "omni.sec.suggest": "候補",
+  "omni.sec.history": "履歴",
+  "omni.sec.bookmarks": "ブックマーク",
+  "omni.sec.tabs": "開いているタブ",
+  "omni.switchTab": "タブに切り替え",
+  "omni.openUrl": "アドレスを開く",
+  "omni.searchWith": "{name} で検索",
+  "omni.remove": "履歴から削除 (Shift+Del)",
+  "set.suggestWeb": "インターネットからの検索候補",
+  "set.suggestWebSub": "アドレスバーに入力すると、候補を取得するためにテキストが DuckDuckGo に送信されます。プライベートウィンドウでは送信されません。",
+});

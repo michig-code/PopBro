@@ -539,3 +539,17 @@ registerStrings("id", {
   "set.aboutSub": "Peramban privat bergaya Pop!_OS: semua data terenkripsi.",
   "set.open": "Buka",
 });
+
+/* Omnibox: suggestions */
+registerStrings('id', {
+  "omni.sec.suggest": "Saran",
+  "omni.sec.history": "Riwayat",
+  "omni.sec.bookmarks": "Markah",
+  "omni.sec.tabs": "Tab terbuka",
+  "omni.switchTab": "Beralih ke tab",
+  "omni.openUrl": "Buka alamat",
+  "omni.searchWith": "Cari dengan {name}",
+  "omni.remove": "Hapus dari riwayat (Shift+Del)",
+  "set.suggestWeb": "Saran pencarian dari internet",
+  "set.suggestWebSub": "Saat Anda mengetik di bilah alamat, teks dikirim ke DuckDuckGo untuk mendapatkan saran. Tidak pernah di jendela pribadi.",
+});
