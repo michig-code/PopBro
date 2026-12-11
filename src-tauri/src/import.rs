@@ -420,15 +420,13 @@ fn join_rel(base: &Path, rel: &str) -> PathBuf {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn is_opera(browser: &str) -> bool {
-    browser == "opera" || browser == "operagx"
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
 /// Local State (holds the DPAPI-wrapped key) for a Chromium profile.
-fn local_state_path(browser: &str, profile: &Path) -> PathBuf {
-    if is_opera(browser) {
-        profile.join("Local State")
+/// Usually it sits next to the profile folder (User Data\Default -> User Data\Local State);
+/// old Opera layouts keep the profile files directly beside Local State.
+fn local_state_path(_browser: &str, profile: &Path) -> PathBuf {
+    let own = profile.join("Local State");
+    if own.is_file() {
+        own
     } else {
         profile.parent().unwrap_or(profile).join("Local State")
     }
@@ -505,10 +503,12 @@ fn detect_sources() -> Vec<Source> {
             ("opera", "Opera", "Opera Stable"),
             ("operagx", "Opera GX", "Opera GX Stable"),
         ] {
-            let p = roaming.join("Opera Software").join(dir);
-            if p.is_dir() {
+            // Newer Opera / Opera GX keep the profile in "<dir>\\Default", older ones directly in "<dir>".
+            let root = roaming.join("Opera Software").join(dir);
+            for p in [root.join("Default"), root.clone()] {
                 if let Some(s) = chromium_source(id, name, &p, dir, name) {
                     out.push(s);
+                    break;
                 }
             }
         }
