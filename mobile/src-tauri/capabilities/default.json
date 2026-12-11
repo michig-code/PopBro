@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "PopBro UI webview. Web pages run in separate native WebViews and get no Tauri access at all.",
+  "windows": ["ui"],
+  "permissions": ["core:default"]
+}
