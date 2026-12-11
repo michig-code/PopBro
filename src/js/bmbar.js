@@ -1,6 +1,7 @@
 // Bookmarks bar: every bookmark is its own little glass bubble in a row under
 // the address bar. Hidden while there are no bookmarks (and in private windows).
 let bmbarSeq = 0;
+let bmbarSig = '';
 
 async function bmbarRefresh() {
   const bar = document.getElementById('bmbar');
@@ -9,8 +10,15 @@ async function bmbarRefresh() {
   const seq = ++bmbarSeq;
   const list = await call('bookmarks_list').catch(() => []);
   if (seq !== bmbarSeq) return;
+  // Unchanged list: keep the bubbles. Rebuilding them here would swallow a
+  // click: the UI regains focus on mousedown (refresh on 'focus'), and the
+  // bubble under the pointer would be replaced before the click lands.
+  const sig = JSON.stringify((list || []).map((b) => [b.url, b.title]));
+  if (sig === bmbarSig && bar.children.length && !bar.querySelector('.bm-edit')) return;
+  if (bmbarDragged || bar.querySelector('.bm-edit')) return;
+  bmbarSig = sig;
   bar.innerHTML = '';
-  (list || []).slice().sort((a, b) => a.added - b.added).forEach((b) => {
+  (list || []).forEach((b) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bm-bubble';
@@ -29,7 +37,7 @@ async function bmbarRefresh() {
     title.className = 'bm-name';
     title.textContent = b.title || host;
     el.append(fav, title);
-    el.addEventListener('click', () => navigate(b.url));
+    el.addEventListener('click', () => { if (!bmbarDragged) navigate(b.url); });
     el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); newTab(b.url); } });
     bar.appendChild(el);
   });
@@ -80,6 +88,7 @@ function bmbarEdit(url) {
     const target = /^https?:\/\//i.test(addr.value.trim()) ? addr.value.trim() : 'https://' + addr.value.trim();
     try {
       await call('bookmark_update', { oldUrl: url, title: name.value, url: target });
+      form.remove();
       document.dispatchEvent(new Event('popbro-bookmarks-changed'));
       if (typeof syncBookmarkStar === 'function') { starUrl = null; syncBookmarkStar(); }
     } catch (err) { shake(form); return; }
@@ -96,8 +105,60 @@ async function bmbarRemove(url) {
   if (typeof syncBookmarkStar === 'function') { starUrl = null; syncBookmarkStar(); }
 }
 
+/* Drag & drop: pull a bubble sideways between others; the new order is saved. */
+let bmbarDragged = false;
+function bmbarDragSetup(bar) {
+  bar.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.bm-bubble');
+    if (!el || e.button !== 0) return;
+    const x0 = e.clientX;
+    let on = false;
+    bmbarDragged = false;
+    const move = (ev) => {
+      if (!on) {
+        if (Math.abs(ev.clientX - x0) < 6) return;
+        on = true;
+        bmbarDragged = true;
+        el.setPointerCapture(e.pointerId);
+        el.classList.add('bm-dragging');
+        bar.classList.add('bm-sorting');
+      }
+      el.style.transform = `translateX(${ev.clientX - x0 - (el.offsetLeft - el._start)}px)`;
+      // swap with the neighbour the pointer is over
+      const others = [...bar.querySelectorAll('.bm-bubble:not(.bm-dragging):not([hidden])')];
+      for (const o of others) {
+        const r = o.getBoundingClientRect();
+        if (ev.clientX > r.left && ev.clientX < r.right) {
+          const before = ev.clientX < r.left + r.width / 2;
+          const ref = before ? o : o.nextSibling;
+          if (ref !== el && ref !== el.nextSibling) {
+            bar.insertBefore(el, ref);
+            el.style.transform = `translateX(${ev.clientX - x0 - (el.offsetLeft - el._start)}px)`;
+          }
+          break;
+        }
+      }
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      if (!on) return;
+      el.classList.remove('bm-dragging');
+      bar.classList.remove('bm-sorting');
+      el.style.transform = '';
+      const urls = [...bar.querySelectorAll('.bm-bubble')].map((b) => b.dataset.url);
+      call('bookmarks_reorder', { urls }).catch((err) => console.warn('reorder', err));
+      setTimeout(() => { bmbarDragged = false; }, 0);
+    };
+    el._start = el.offsetLeft;
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  });
+}
+
 function bmbarClear() {
   const bar = document.getElementById('bmbar');
+  bmbarSig = '';
   bar.innerHTML = '';
   bar.hidden = true;
   document.querySelector('.app').classList.remove('has-bm');
@@ -105,6 +166,7 @@ function bmbarClear() {
 
 (() => {
   const bar = document.getElementById('bmbar');
+  bmbarDragSetup(bar);
   bar.addEventListener('wheel', (e) => {
     if (bar.scrollWidth <= bar.clientWidth) return;
     bar.scrollLeft += e.deltaY || e.deltaX;
