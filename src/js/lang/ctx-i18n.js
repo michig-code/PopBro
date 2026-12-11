@@ -83,6 +83,26 @@
       'Tandai halaman ini', 'Salin alamat halaman', 'Simpan halaman sebagai …', 'Cetak …', 'Lihat sumber halaman', 'Periksa', 'Salin tautan ke sorotan', 'Lainnya', 'Tab', 'Tab baru',
       'Duplikat tab', 'Tutup tab lain', 'Tutup tab di sebelah kanan', 'Tutup tab', 'Disalin'],
   };
+  // bookmark bubble menu: open, edit, delete, name, address
+  const BK = ['bmOpen', 'bmEdit', 'bmDelete', 'bmName', 'bmUrl'];
+  const B = {
+    es: ['Abrir', 'Editar marcador', 'Eliminar marcador', 'Nombre', 'Dirección'],
+    fr: ['Ouvrir', 'Modifier le favori', 'Supprimer le favori', 'Nom', 'Adresse'],
+    pt: ['Abrir', 'Editar favorito', 'Excluir favorito', 'Nome', 'Endereço'],
+    it: ['Apri', 'Modifica segnalibro', 'Elimina segnalibro', 'Nome', 'Indirizzo'],
+    nl: ['Openen', 'Bladwijzer bewerken', 'Bladwijzer verwijderen', 'Naam', 'Adres'],
+    pl: ['Otwórz', 'Edytuj zakładkę', 'Usuń zakładkę', 'Nazwa', 'Adres'],
+    tr: ['Aç', 'Yer işaretini düzenle', 'Yer işaretini sil', 'Ad', 'Adres'],
+    ru: ['Открыть', 'Изменить закладку', 'Удалить закладку', 'Название', 'Адрес'],
+    uk: ['Відкрити', 'Редагувати закладку', 'Видалити закладку', 'Назва', 'Адреса'],
+    ar: ['فتح', 'تعديل الإشارة المرجعية', 'حذف الإشارة المرجعية', 'الاسم', 'العنوان'],
+    hi: ['खोलें', 'बुकमार्क संपादित करें', 'बुकमार्क हटाएँ', 'नाम', 'पता'],
+    zh: ['打开', '编辑书签', '删除书签', '名称', '网址'],
+    ja: ['開く', 'ブックマークを編集', 'ブックマークを削除', '名前', 'アドレス'],
+    ko: ['열기', '북마크 수정', '북마크 삭제', '이름', '주소'],
+    id: ['Buka', 'Edit bookmark', 'Hapus bookmark', 'Nama', 'Alamat'],
+  };
+  Object.entries(B).forEach(([lang, vals]) => { const o = {}; BK.forEach((k, i) => { o[`ctx.${k}`] = vals[i]; }); registerStrings(lang, o); });
   Object.entries(L).forEach(([lang, vals]) => {
     if (vals.length !== K.length) console.warn('ctx-i18n: wrong length for', lang);
     const o = {};

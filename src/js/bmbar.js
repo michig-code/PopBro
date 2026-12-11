@@ -14,6 +14,8 @@ async function bmbarRefresh() {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bm-bubble';
+    el.dataset.url = b.url;
+    el.dataset.title = b.title || '';
     el.title = `${b.title || ''}\n${b.url}`;
     const host = hostOf(b.url);
     const fav = document.createElement('span');
@@ -50,6 +52,48 @@ function bmbarResync() {
     setTimeout(syncViewport, 600);
   });
   mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+}
+
+/* Inline editor: the bubble turns into a small form right in the bar (the
+   bar sits above the page, so nothing has to hide the page for it). */
+function bmbarEdit(url) {
+  const bar = document.getElementById('bmbar');
+  const el = [...bar.querySelectorAll('.bm-bubble')].find((b) => b.dataset.url === url);
+  if (!el) return;
+  bar.querySelector('.bm-edit')?.remove();
+  bar.querySelectorAll('.bm-bubble[hidden]').forEach((b) => { b.hidden = false; });
+  const form = document.createElement('form');
+  form.className = 'bm-edit';
+  form.innerHTML = `<input class="bm-in-name" type="text" spellcheck="false" />
+    <input class="bm-in-url" type="text" spellcheck="false" />
+    <button type="submit" class="bm-ok"></button><button type="button" class="bm-no"></button>`;
+  const [name, addr] = form.querySelectorAll('input');
+  name.value = el.dataset.title; name.placeholder = tr('ctx.bmName');
+  addr.value = url; addr.placeholder = tr('ctx.bmUrl');
+  form.querySelector('.bm-ok').innerHTML = popbroIcon('check');
+  form.querySelector('.bm-no').innerHTML = popbroIcon('close');
+  const close = () => { form.remove(); el.hidden = false; };
+  form.querySelector('.bm-no').onclick = close;
+  form.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const target = /^https?:\/\//i.test(addr.value.trim()) ? addr.value.trim() : 'https://' + addr.value.trim();
+    try {
+      await call('bookmark_update', { oldUrl: url, title: name.value, url: target });
+      document.dispatchEvent(new Event('popbro-bookmarks-changed'));
+      if (typeof syncBookmarkStar === 'function') { starUrl = null; syncBookmarkStar(); }
+    } catch (err) { shake(form); return; }
+  });
+  el.hidden = true;
+  el.after(form);
+  name.focus();
+  name.select();
+}
+
+async function bmbarRemove(url) {
+  await call('bookmark_remove', { url }).catch(() => {});
+  document.dispatchEvent(new Event('popbro-bookmarks-changed'));
+  if (typeof syncBookmarkStar === 'function') { starUrl = null; syncBookmarkStar(); }
 }
 
 function bmbarClear() {
