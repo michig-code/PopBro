@@ -120,6 +120,8 @@
 .dynamic-island.activity,
 .dynamic-island.activity.grow,
 .dynamic-island.activity.grow { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
+/* two buttons (e.g. save password: Save / No) need more room */
+.dynamic-island.activity.ia-wide { width: 360px; }
 .dynamic-island.activity .island-activity { opacity: 1; transform: none; transition-delay: 0.1s; pointer-events: auto; }
 .dynamic-island.activity .island-expanded { opacity: 0 !important; pointer-events: none !important; }
 .dynamic-island.activity .island-compact { opacity: 0.55; }
