@@ -182,7 +182,7 @@ mod win {
     use tauri::AppHandle;
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
     use webview2_com::{take_pwstr, WebMessageReceivedEventHandler};
-    use windows::core::{HSTRING, PWSTR};
+    use windows::core::{Interface, HSTRING, PWSTR};
 
     use crate::winctx::TabRef;
 
@@ -198,6 +198,11 @@ mod win {
     pub fn hook(app: AppHandle, tab: TabRef, w: &PlatformWebview) -> windows::core::Result<()> {
         unsafe {
             let core = w.controller().CoreWebView2()?;
+            // Edge's own autofill / save prompts would cover PopBro's list.
+            if let Ok(st) = core.Settings()?.cast::<ICoreWebView2Settings4>() {
+                let _ = st.SetIsGeneralAutofillEnabled(false);
+                let _ = st.SetIsPasswordAutosaveEnabled(false);
+            }
             let handler = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
                 let (Some(sender), Some(args)) = (sender, args) else {
                     return Ok(());

@@ -75,6 +75,7 @@ function islandActivity(o) {
   alt.textContent = o.alt ? o.alt.label : '';
   alt.hidden = !o.alt;
   $island.classList.remove('activity');
+  $island.classList.toggle('ia-wide', !!o.alt);
   void $island.offsetWidth;
   $island.classList.add('activity');
   iaTimer = setTimeout(islandActivityEnd, o.ms || 2600);
@@ -216,7 +217,7 @@ if (TAURI) {
         const r = $island.getBoundingClientRect();
         const act = $island.classList.contains('activity');
         window.pbIslandAnim = { t: performance.now(), w0: r.width, h0: r.height,
-          w1: act ? 256 : 620, h1: act ? 72 : ($island.classList.contains('has-media') ? 234 : 186) };
+          w1: act ? ($island.classList.contains('ia-wide') ? 360 : 256) : 620, h1: act ? 72 : ($island.classList.contains('has-media') ? 234 : 186) };
         $island.classList.add('grow');
         if (typeof islandHoleLoop === 'function') islandHoleLoop();
       }, 60);
