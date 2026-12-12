@@ -463,6 +463,7 @@ fn ensure_loaded(app: &AppHandle) {
 pub fn on_unlock(app: &AppHandle) {
     let st = app.state::<GuardState>();
     st.loaded.store(false, Ordering::Relaxed);
+    crate::siteinfo::shield_cache_reset();
     ensure_loaded(app);
     let _ = st.client();
     load_caches(app);
@@ -771,7 +772,7 @@ pub fn check_navigation(app: &AppHandle, tab: &TabRef, url: &Url) -> bool {
     if !matches!(url.scheme(), "http" | "https" | "data") || !enabled(app) {
         return true;
     }
-    if app.state::<GuardState>().allow.lock().unwrap().contains(&allow_key(url)) {
+    if app.state::<GuardState>().allow.lock().unwrap().contains(&allow_key(url)) || crate::siteinfo::shield_off(app, url.as_str()) {
         return true;
     }
     let reasons = rules::check_url(url.as_str());
@@ -1181,8 +1182,11 @@ pub mod win {
             (cached, known, bad)
         };
 
+        // Big trusted sites: never pre-fetched (own fetch broke some of them),
+        // only scanned right after they run.
+        let trusted = rules::trusted_site(page) || rules::trusted_site(uri);
         // Path 1: verdict cached.
-        if let Some(e) = cached {
+        if let Some(e) = cached.filter(|e| !(trusted && e.v.level == Level::Malicious)) {
             count_path(Path::Cached);
             if e.v.level == Level::Malicious {
                 unsafe {
@@ -1196,7 +1200,7 @@ pub mod win {
             return Ok(());
         }
         // Path 2: host already served clean scripts -> run now, scan right after.
-        if known && !bad {
+        if trusted || (known && !bad) {
             count_path(Path::PostLoad);
             expect_post(app, tab, uri, page);
             return Ok(());

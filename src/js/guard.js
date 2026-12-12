@@ -7,6 +7,9 @@ registerStrings('de', {
   'guard.title': 'Script-Schutz',
   'guard.stateOn': 'Prüft JavaScript, bevor es läuft',
   'guard.stateOff': 'Ausgeschaltet',
+  'guard.site': 'Schutz auf {host}',
+  'guard.siteOn': 'Tracker-Blocker + Script-Schutz aktiv',
+  'guard.siteOff': 'Aus für diese Seite – falls sie sonst nicht lädt',
   'guard.stats': 'Geprüfte Skripte: {scanned} · Blockiert: {blocked}',
   'guard.unchecked': '{n} nicht geprüft (Zeitlimit / zu groß)',
   'guard.noFindings': 'Keine auffälligen Skripte.',
@@ -45,6 +48,9 @@ registerStrings('en', {
   'guard.title': 'Script guard',
   'guard.stateOn': 'Checks JavaScript before it runs',
   'guard.stateOff': 'Turned off',
+  'guard.site': 'Protection on {host}',
+  'guard.siteOn': 'Tracker blocker + script guard active',
+  'guard.siteOff': 'Off for this site – use if it does not load otherwise',
   'guard.stats': 'Scripts checked: {scanned} · Blocked: {blocked}',
   'guard.unchecked': '{n} not checked (timeout / too large)',
   'guard.noFindings': 'No suspicious scripts.',
@@ -85,6 +91,7 @@ const guard = {
   warnings: new Map(), // tab id -> { url, reasons }
   el: null,
   shownFor: null,
+  siteOff: new Map(), // host -> protection turned off for that site
 };
 
 const GUARD_DEMO_STATS = {
@@ -122,14 +129,38 @@ function guardRenderSection() {
       ${s.unchecked ? `<div class="guard-unchecked">${guardEsc(t('guard.unchecked', { n: s.unchecked }))}</div>` : ''}
       <div class="guard-findings">${rows || `<div class="menu-empty">${guardEsc(t('guard.noFindings'))}</div>`}</div>`;
   }
+  const tab = getTab(activeId);
+  const host = tab && /^https?:/i.test(tab.url || '') ? hostOf(tab.url).replace(/:\d+$/, '') : '';
+  const showSite = host && !IS_PRIVATE;
+  if (showSite && TAURI && !guard.siteOff.has(host)) {
+    guard.siteOff.set(host, false);
+    invoke('site_shield_get', { host }).then((off) => { if (off) { guard.siteOff.set(host, true); guardRenderSection(); } }).catch(() => {});
+  }
+  const siteOn = !guard.siteOff.get(host);
+  const siteRow = showSite ? `
+    <label class="shield-toggle guard-toggle">
+      <span class="shield-toggle-text"><b>${guardEsc(t('guard.site', { host }))}</b><small>${guardEsc(t(siteOn ? 'guard.siteOn' : 'guard.siteOff'))}</small></span>
+      <input type="checkbox" id="guard-site-switch" ${siteOn ? 'checked' : ''} />
+      <i class="switch" aria-hidden="true"></i>
+    </label>` : '';
   box.innerHTML = `
     <div class="menu-sep"></div>
     ${body}
+    ${siteRow}
     <label class="shield-toggle guard-toggle">
       <span class="shield-toggle-text"><b>${guardEsc(t('guard.title'))}</b><small>${guardEsc(t(guard.on ? 'guard.stateOn' : 'guard.stateOff'))}</small></span>
       <input type="checkbox" id="guard-switch" ${guard.on ? 'checked' : ''} />
       <i class="switch" aria-hidden="true"></i>
     </label>`;
+  const siteSw = box.querySelector('#guard-site-switch');
+  if (siteSw) siteSw.addEventListener('change', async (e) => {
+    const off = !e.target.checked;
+    guard.siteOff.set(host, off);
+    guardRenderSection();
+    if (!TAURI) return;
+    try { await TAURI.core.invoke('site_shield_set', { host, off }); invoke('tab_reload', { id: tab.id }); }
+    catch (err) { console.warn('site_shield_set', err); guard.siteOff.delete(host); guardRenderSection(); }
+  });
   box.querySelector('#guard-switch').addEventListener('change', async (e) => {
     guard.on = e.target.checked;
     guardRenderSection();

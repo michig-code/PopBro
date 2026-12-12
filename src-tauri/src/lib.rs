@@ -759,6 +759,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         siteinfo::site_info,
         siteinfo::site_perm_set,
         siteinfo::site_reset,
+        siteinfo::site_shield_get,
+        siteinfo::site_shield_set,
         siteinfo::site_clear_data,
         siteinfo::permission_answer,
         diag::open_log_folder,
