@@ -4,9 +4,10 @@
 // Kotlin compiles it, add an onCreateInputConnection override that sets
 // IME_FLAG_NO_PERSONALIZED_LEARNING while a private tab is in front, so
 // Gboard / Samsung Keyboard don't learn what is typed there.
-val pbJavaDir = file("src/main/java")
 tasks.configureEach {
     if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+        // Local val: the action must not capture the build script (configuration cache).
+        val pbJavaDir: java.io.File = project.file("src/main/java")
         doFirst {
             val f = pbJavaDir.walkTopDown().firstOrNull { it.name == "RustWebView.kt" }
             if (f != null) {
