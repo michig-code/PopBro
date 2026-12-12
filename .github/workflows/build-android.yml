@@ -8,6 +8,7 @@ on:
       - "src-tauri/src/**"
       - "src-tauri/blocklist.txt"
       - "src/js/icons.js"
+      - "src/js/icons-extra.js"
       - "src/js/themes.js"
       - "src/css/themes/**"
       - "src/img/**"
@@ -85,6 +86,10 @@ jobs:
       - name: Build APK (arm64 phones + x86_64 emulator)
         working-directory: mobile
         run: npm run tauri -- android build --apk --target aarch64 --target x86_64 --ci
+
+      - name: Check incognito keyboard hook in the UI WebView
+        working-directory: mobile
+        run: grep -rn "PrivateKeyboard" src-tauri/gen/android/app/src/main/java
 
       - name: Sign APK
         run: |

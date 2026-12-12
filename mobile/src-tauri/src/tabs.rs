@@ -181,3 +181,34 @@ pub async fn page_text(app: &AppHandle, id: u32) -> Option<crate::ai_stream::Pag
     let r = call(app, "evaluate", json!({ "id": id, "script": crate::ai_stream::PAGE_SCRIPT })).await.ok()?;
     crate::ai_stream::parse_page_result(r["result"].as_str()?)
 }
+
+/// Small Kotlin features (downloads, find in page, keyboard, clipboard)
+/// that need no Rust logic go through this one whitelisted command.
+#[tauri::command]
+pub async fn native_call(app: AppHandle, cmd: String, args: Value) -> Result<Value, String> {
+    const ALLOWED: &[&str] = &[
+        "setKeyboard",
+        "find",
+        "findNext",
+        "copyText",
+        "setZoom",
+        "downloadUrl",
+        "downloadStart",
+        "downloadCancel",
+        "downloadRemove",
+        "downloadsClear",
+        "downloadsList",
+        "downloadOpen",
+        "downloadsFolder",
+    ];
+    if !ALLOWED.contains(&cmd.as_str()) {
+        return Err(format!("not allowed: {cmd}"));
+    }
+    vault::require_unlocked(&app)?;
+    if cmd == "downloadUrl" {
+        let url = args["url"].as_str().unwrap_or_default();
+        web_url(url, false)?;
+    }
+    let args = if args.is_object() { args } else { json!({}) };
+    call(&app, &cmd, args).await
+}

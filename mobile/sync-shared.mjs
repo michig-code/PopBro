@@ -11,6 +11,7 @@ const out = join(here, 'src', 'shared');
 mkdirSync(out, { recursive: true });
 for (const [from, to] of [
   ['src/js/icons.js', 'icons.js'],
+  ['src/js/icons-extra.js', 'icons-extra.js'],
   ['src/js/themes.js', 'themes.js'],
   ['src/css/themes/themes.css', 'themes.css'],
   ['src/img/logo.svg', 'logo.svg'],

@@ -51,6 +51,16 @@
       <div id="progress"><i></i></div>
     </main>
 
+    <!-- find in page (takes the place of the bottom bar) -->
+    <div id="findbar" class="findbar glass" hidden>
+      <span data-icon="search" class="find-ico"></span>
+      <input id="find-input" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-i18n-placeholder="find.placeholder" />
+      <span id="find-count" class="find-count"></span>
+      <button id="find-prev" class="tool" data-icon="back" data-i18n-aria="find.prev"></button>
+      <button id="find-next" class="tool" data-icon="forward" data-i18n-aria="find.next"></button>
+      <button id="find-close" class="tool" data-icon="close" data-i18n-aria="common.close"></button>
+    </div>
+
     <footer id="bar" class="glass">
       <button id="address" class="address">
         <span id="addr-icon" class="addr-icon" data-icon="search"></span>
@@ -108,6 +118,10 @@
       <button data-act="history"><span data-icon="clock"></span><span data-i18n="menu.history"></span></button>
       <button data-act="desktop" id="menu-desktop"><span data-icon="monitor"></span><span data-i18n="menu.desktop"></span></button>
       <button data-act="shield"><span data-icon="shield"></span><span data-i18n="menu.shield"></span></button>
+      <button data-act="downloads" id="menu-downloads"><span data-icon="download"></span><span data-i18n="menu.downloads"></span></button>
+      <button data-act="find" id="menu-find"><span data-icon="search"></span><span data-i18n="menu.find"></span></button>
+      <button data-act="copy" id="menu-copy"><span data-icon="link"></span><span data-i18n="menu.copyLink"></span></button>
+      <button data-act="zoom" id="menu-zoom"><span class="zoom-ico">A<small>A</small></span><span id="menu-zoom-label"></span></button>
     </div>
     <div class="menu-sub" data-i18n="menu.themes"></div>
     <div id="theme-picker" class="theme-picker"></div>
@@ -137,6 +151,37 @@
     <div id="list" class="list"></div>
   </section>
 
+  <!-- downloads -->
+  <section id="sheet-downloads" class="sheet sheet-tall glass">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2><span data-icon="download"></span> <span data-i18n="dl.title"></span></h2>
+      <span class="head-links"><button id="dl-folder" class="link" data-i18n="dl.folder"></button><button id="dl-clear" class="link" data-i18n="dl.clear"></button></span></div>
+    <div id="dl-list" class="list"></div>
+  </section>
+
+  <!-- download: ask where to save -->
+  <section id="sheet-dlask" class="sheet glass">
+    <div class="grip"></div>
+    <h2><span data-icon="download"></span> <span data-i18n="dl.askTitle"></span></h2>
+    <div class="dl-card">
+      <span id="dlask-ext" class="dl-ext">FILE</span>
+      <span class="dl-meta"><input id="dlask-name" autocomplete="off" spellcheck="false" /><small id="dlask-info"></small></span>
+    </div>
+    <label class="switch-row"><span><b data-i18n="dl.askAlways"></b><small data-i18n="dl.askAlwaysSub"></small></span><input type="checkbox" id="dlask-always" /><i></i></label>
+    <div class="dl-btns">
+      <button id="dlask-pick" class="pill ghost"><span data-icon="folder"></span> <span data-i18n="dl.pick"></span></button>
+      <button id="dlask-go" class="pill"><span data-icon="download"></span> <span data-i18n="dl.save"></span></button>
+    </div>
+    <button id="dlask-cancel" class="link" data-i18n="common.cancel"></button>
+  </section>
+
+  <!-- long press on a link / image -->
+  <section id="sheet-ctx" class="sheet glass">
+    <div class="grip"></div>
+    <div id="ctx-head" class="ctx-head"></div>
+    <div id="ctx-list" class="ctx-list"></div>
+  </section>
+
   <!-- AI -->
   <section id="sheet-ai" class="sheet sheet-tall glass">
     <div class="grip"></div>
@@ -164,6 +209,9 @@
       <div class="set-row"><span data-i18n="settings.engine"></span><select id="set-engine"></select></div>
       <div class="set-group" data-i18n="settings.privacy"></div>
       <label class="switch-row"><span><b data-i18n="settings.history"></b></span><input type="checkbox" id="set-history" checked /><i></i></label>
+      <label class="switch-row"><span><b data-i18n="settings.kbd"></b><small data-i18n="settings.kbdSub"></small></span><input type="checkbox" id="set-kbd" /><i></i></label>
+      <div class="set-group" data-i18n="settings.downloads"></div>
+      <label class="switch-row"><span><b data-i18n="dl.askAlways"></b><small data-i18n="dl.askAlwaysSub"></small></span><input type="checkbox" id="set-dlask" /><i></i></label>
       <div class="set-row"><span data-i18n="settings.autolock"></span><select id="set-autolock"></select></div>
       <button class="set-btn" id="set-pin"><span data-icon="key"></span><span data-i18n="settings.changePin"></span></button>
       <button class="set-btn danger" id="set-clear"><span data-icon="trash"></span><span><span data-i18n="settings.clearData"></span><small data-i18n="settings.clearDataSub"></small></span></button>
@@ -202,6 +250,7 @@
   <div id="toast" class="toast glass" hidden></div>
 
   <script src="shared/icons.js"></script>
+  <script src="shared/icons-extra.js"></script>
   <script src="js/strings.js"></script>
   <script src="shared/themes.js"></script>
   <script src="js/bridge.js"></script>
@@ -209,5 +258,6 @@
   <script src="js/lock.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/extras.js"></script>
 </body>
 </html>

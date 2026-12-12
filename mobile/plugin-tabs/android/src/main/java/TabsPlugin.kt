@@ -3,6 +3,13 @@ package app.popbro.tabs
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.database.Cursor
+import android.provider.DocumentsContract
+import android.view.HapticFeedbackConstants
+import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -113,6 +120,28 @@ class TabFlagArgs {
 }
 
 @InvokeArg
+class DlArgs {
+    var id: String = ""
+    var name: String = ""
+    var mode: String = "auto"
+    var deleteFile: Boolean = false
+}
+
+@InvokeArg
+class KeyboardArgs {
+    var incognito: Boolean = false
+    var always: Boolean = false
+}
+
+@InvokeArg
+class FindArgs {
+    var id: Int = 0
+    var text: String = ""
+    var forward: Boolean = true
+    var zoom: Int = 100
+}
+
+@InvokeArg
 class BarsArgs {
     var dark: Boolean = true
 }
@@ -154,6 +183,12 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     private var fileParams: WebChromeClient.FileChooserParams? = null
     private var customView: View? = null
     private var customCallback: WebChromeClient.CustomViewCallback? = null
+
+    private val downloads = java.util.LinkedHashMap<String, Dl>()
+    private var dlCounter = 0
+    private var pickingId: String? = null
+    private var polling = false
+    private var dmLoaded = false
 
     companion object {
         const val URL_WARN_SCORE = 70
@@ -216,7 +251,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     override fun onResume() {
-        main.post { tabs.values.forEach { it.web.onResume() } }
+        // Only the tab in front wakes up; background tabs stay paused.
+        main.post { applyVisibility() }
         emit("lifecycle", JSObject().put("state", "resume"))
     }
 
@@ -285,6 +321,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
             if (on) {
                 any = true
                 t.web.onResume()
+            } else {
+                // Background tabs: no animations/rendering work, saves battery and CPU.
+                t.web.onPause()
             }
         }
         container.visibility = if (any) View.VISIBLE else View.GONE
@@ -301,7 +340,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
                 return@onMain
             }
             tabs.remove(a.id)?.let { destroyTab(it) }
-            val web = WebView(activity)
+            val web = PbWebView(activity, a.incognito)
             if (a.incognito) {
                 val name = privateProfile ?: "popbro-private-${++privateCounter}".also {
                     ProfileStore.getInstance().getOrCreateProfile(it)
@@ -695,13 +734,17 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
                 if (!isUserGesture) return false // no pop-ups without a tap
                 // Catch the URL with a throw-away WebView, then open it as a PopBro tab.
                 val probe = WebView(activity)
+                var probeGone = false
+                val killProbe = { if (!probeGone) { probeGone = true; probe.destroy() } }
+                // Pop-ups that never navigate would otherwise leak a WebView.
+                main.postDelayed({ killProbe() }, 8000)
                 if (t.incognito && privateProfile != null) {
                     try { WebViewCompat.setProfile(probe, privateProfile!!) } catch (_: Exception) {}
                 }
                 probe.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                         emit("open", JSObject().put("url", r.url.toString()).put("from", t.id))
-                        main.post { v.destroy() }
+                        main.post { killProbe() }
                         return true
                     }
 
@@ -710,7 +753,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
                             emit("open", JSObject().put("url", url).put("from", t.id))
                         }
                         v.stopLoading()
-                        main.post { v.destroy() }
+                        main.post { killProbe() }
                     }
                 }
                 val transport = resultMsg.obj as WebView.WebViewTransport
@@ -748,25 +791,46 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
 
-        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            try {
-                val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                val req = DownloadManager.Request(Uri.parse(url))
-                    .setMimeType(mimeType)
-                    .addRequestHeader("User-Agent", userAgent)
-                    .setTitle(name)
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                if (!t.incognito) {
-                    CookieManager.getInstance().getCookie(url)?.let { req.addRequestHeader("Cookie", it) }
+        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, length ->
+            queueDownload(t, url, userAgent, contentDisposition, mimeType, length)
+        }
+
+        web.setFindListener { active, count, isDone ->
+            if (isDone) emit("find", JSObject().put("id", t.id).put("active", active).put("count", count))
+        }
+
+        // Long press on a link or image: PopBro context sheet.
+        web.setOnLongClickListener {
+            val h = web.hitTestResult
+            when (h.type) {
+                WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                    emitContext(t, h.extra, null)
+                    true
                 }
-                val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                dm.enqueue(req)
-                emit("download", JSObject().put("name", name))
-            } catch (e: Exception) {
-                emit("download", JSObject().put("error", e.message ?: "download failed"))
+                WebView.HitTestResult.IMAGE_TYPE -> {
+                    emitContext(t, null, h.extra)
+                    true
+                }
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                    val img = h.extra
+                    val msg = Handler(Looper.getMainLooper()) { m ->
+                        emitContext(t, m.data.getString("url"), img ?: m.data.getString("src"))
+                        true
+                    }.obtainMessage()
+                    web.requestFocusNodeHref(msg)
+                    true
+                }
+                else -> false
             }
         }
+    }
+
+    private fun emitContext(t: Tab, link: String?, image: String?) {
+        val l = link?.takeIf { it.length < 8192 && (it.startsWith("http") || it.startsWith("mailto:") || it.startsWith("tel:")) }
+        val i = image?.takeIf { it.length < 8192 && it.startsWith("http") }
+        if (l == null && i == null) return
+        t.web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        emit("context", JSObject().put("id", t.id).put("link", l ?: "").put("image", i ?: ""))
     }
 
     private fun hideCustomView() {
@@ -924,6 +988,440 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
             return null
         } finally {
             conn?.disconnect()
+        }
+    }
+
+    // ------------------------------------------------------------ incognito keyboard
+
+    @Command
+    fun setKeyboard(invoke: Invoke) {
+        val a = invoke.parseArgs(KeyboardArgs::class.java)
+        onMain(invoke) {
+            val want = a.incognito || a.always
+            val changed = want != PrivateKeyboard.active || a.always != PrivateKeyboard.always
+            PrivateKeyboard.always = a.always
+            PrivateKeyboard.active = want
+            if (changed) {
+                // Make an open keyboard pick up the new flag right away.
+                val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                ui?.let { imm.restartInput(it) }
+                tabs[visibleId ?: -1]?.let { imm.restartInput(it.web) }
+            }
+            invoke.resolve()
+        }
+    }
+
+    // ------------------------------------------------------------ find in page
+
+    @Command
+    fun find(invoke: Invoke) {
+        val a = invoke.parseArgs(FindArgs::class.java)
+        onMain(invoke) {
+            val t = tab(invoke, a.id) ?: return@onMain
+            if (a.text.isEmpty()) t.web.clearMatches() else t.web.findAllAsync(a.text)
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun findNext(invoke: Invoke) {
+        val a = invoke.parseArgs(FindArgs::class.java)
+        onMain(invoke) {
+            val t = tab(invoke, a.id) ?: return@onMain
+            t.web.findNext(a.forward)
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun setZoom(invoke: Invoke) {
+        val a = invoke.parseArgs(FindArgs::class.java)
+        onMain(invoke) {
+            val t = tab(invoke, a.id) ?: return@onMain
+            t.web.settings.textZoom = a.zoom.coerceIn(50, 200)
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun copyText(invoke: Invoke) {
+        val a = invoke.parseArgs(NavArgs::class.java)
+        onMain(invoke) {
+            val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("PopBro", a.url))
+            invoke.resolve()
+        }
+    }
+
+    // ------------------------------------------------------------ downloads
+
+    private fun cookiesFor(incognito: Boolean, url: String): String? = try {
+        if (incognito) {
+            privateProfile?.let { ProfileStore.getInstance().getProfile(it)?.cookieManager?.getCookie(url) }
+        } else {
+            CookieManager.getInstance().getCookie(url)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** A page wants to download something: the UI asks or starts it right away. */
+    private fun queueDownload(t: Tab, url: String, ua: String?, cd: String?, mime: String?, length: Long) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            emit("download-error", JSObject().put("reason", "unsupported"))
+            return
+        }
+        val name = URLUtil.guessFileName(url, cd, mime)
+        val d = Dl("d${++dlCounter}", name, url, mime, length, t.incognito, ua ?: t.web.settings.userAgentString, t.id)
+        downloads[d.id] = d
+        emit("download-request", d.json())
+    }
+
+    @Command
+    fun downloadUrl(invoke: Invoke) {
+        val a = invoke.parseArgs(NavArgs::class.java)
+        onMain(invoke) {
+            val t = tab(invoke, a.id) ?: return@onMain
+            val ext = MimeTypeMap.getFileExtensionFromUrl(a.url)
+            val mime = ext?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.lowercase()) }
+            queueDownload(t, a.url, null, null, mime, -1)
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun downloadStart(invoke: Invoke) {
+        val a = invoke.parseArgs(DlArgs::class.java)
+        onMain(invoke) {
+            val d = downloads[a.id]
+            if (d == null || d.status != "pending") {
+                invoke.resolve()
+                return@onMain
+            }
+            val n = a.name.trim().replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_")
+            if (n.isNotEmpty()) d.name = n
+            if (a.mode == "pick") {
+                pickingId = d.id
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(d.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, d.name)
+                try {
+                    startActivityForResult(invoke, i, "onDownloadPicked")
+                } catch (e: ActivityNotFoundException) {
+                    pickingId = null
+                    startDm(d)
+                    invoke.resolve()
+                }
+                return@onMain
+            }
+            startDm(d)
+            invoke.resolve()
+        }
+    }
+
+    @ActivityCallback
+    fun onDownloadPicked(invoke: Invoke, result: ActivityResult) {
+        val d = pickingId?.let { downloads[it] }
+        pickingId = null
+        val uri = result.data?.data
+        if (d == null) {
+            invoke.resolve()
+            return
+        }
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            downloads.remove(d.id)
+            emitDownloads()
+            invoke.resolve(JSObject().put("canceled", true))
+            return
+        }
+        d.kind = "saf"
+        d.uri = uri
+        // The picker may have changed the name.
+        try {
+            activity.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.let { d.name = it }
+            }
+        } catch (_: Exception) {}
+        fetchTo(d, uri)
+        invoke.resolve()
+    }
+
+    private fun startDm(d: Dl) {
+        try {
+            val req = DownloadManager.Request(Uri.parse(d.url))
+                .addRequestHeader("User-Agent", d.userAgent)
+                .setTitle(d.name)
+                .setNotificationVisibility(
+                    if (d.incognito) DownloadManager.Request.VISIBILITY_VISIBLE
+                    else DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, d.name)
+            d.mime?.takeIf { it.isNotBlank() }?.let { req.setMimeType(it) }
+            cookiesFor(d.incognito, d.url)?.let { req.addRequestHeader("Cookie", it) }
+            val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            d.dmId = dm.enqueue(req)
+            d.kind = "dm"
+            d.status = "running"
+            if (d.incognito) hideDm(d.dmId) // not listed again after a restart
+            emitDownloads()
+            schedulePoll()
+        } catch (e: Exception) {
+            d.status = "failed"
+            emitDownloads()
+            emit("download-error", JSObject().put("reason", e.message ?: "failed"))
+        }
+    }
+
+    /** Download into a place the user picked (Storage Access Framework). */
+    private fun fetchTo(d: Dl, uri: Uri) {
+        d.status = "running"
+        emitDownloads()
+        Thread {
+            var conn: HttpURLConnection? = null
+            try {
+                var target = URL(d.url)
+                var hops = 0
+                while (true) {
+                    conn = (target.openConnection() as HttpURLConnection).apply {
+                        useCaches = false
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", d.userAgent)
+                        cookiesFor(d.incognito, target.toString())?.let { setRequestProperty("Cookie", it) }
+                    }
+                    val code = conn.responseCode
+                    if (code in 300..399 && hops < 8) {
+                        val loc = conn.getHeaderField("Location") ?: break
+                        target = URL(target, loc)
+                        if (target.protocol != "https" && target.protocol != "http") throw Exception("redirect")
+                        conn.disconnect()
+                        hops++
+                        continue
+                    }
+                    if (code >= 400) throw Exception("HTTP $code")
+                    break
+                }
+                val c = conn!!
+                if (d.total <= 0) d.total = c.contentLengthLong
+                var last = 0L
+                activity.contentResolver.openOutputStream(uri, "w")!!.use { out ->
+                    c.inputStream.use { inp ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            if (d.cancel) throw InterruptedException()
+                            val r = inp.read(buf)
+                            if (r < 0) break
+                            out.write(buf, 0, r)
+                            d.done += r
+                            val now = System.currentTimeMillis()
+                            if (now - last > 400) {
+                                last = now
+                                main.post { emitDownloads() }
+                            }
+                        }
+                    }
+                }
+                d.status = "done"
+                if (d.total <= 0) d.total = d.done
+            } catch (e: Exception) {
+                d.status = if (d.cancel) "canceled" else "failed"
+                try { DocumentsContract.deleteDocument(activity.contentResolver, uri) } catch (_: Exception) {}
+            } finally {
+                conn?.disconnect()
+            }
+            main.post {
+                emitDownloads()
+                emit("download-finished", d.json())
+            }
+        }.start()
+    }
+
+    private fun dm() = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    private fun hiddenDm(): MutableSet<String> =
+        activity.getSharedPreferences("popbro_dl", Context.MODE_PRIVATE).getStringSet("hidden", null)?.toMutableSet() ?: mutableSetOf()
+
+    private fun hideDm(id: Long) {
+        val set = hiddenDm()
+        set.add(id.toString())
+        activity.getSharedPreferences("popbro_dl", Context.MODE_PRIVATE).edit().putStringSet("hidden", set).apply()
+    }
+
+    private fun col(c: Cursor, name: String): Int = c.getColumnIndex(name)
+
+    /** Older downloads (from before this app start) come from the DownloadManager. */
+    private fun loadDmHistory() {
+        if (dmLoaded) return
+        dmLoaded = true
+        val hidden = hiddenDm()
+        val known = downloads.values.map { it.dmId }.toSet()
+        try {
+            dm().query(DownloadManager.Query()).use { c ->
+                val old = ArrayList<Dl>()
+                while (c.moveToNext()) {
+                    val id = c.getLong(col(c, DownloadManager.COLUMN_ID))
+                    if (id in known || hidden.contains(id.toString())) continue
+                    val d = Dl(
+                        "m$id",
+                        c.getString(col(c, DownloadManager.COLUMN_TITLE)) ?: "download",
+                        c.getString(col(c, DownloadManager.COLUMN_URI)) ?: "",
+                        c.getString(col(c, DownloadManager.COLUMN_MEDIA_TYPE)),
+                        c.getLong(col(c, DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                        false, "", -1
+                    )
+                    d.dmId = id
+                    d.time = c.getLong(col(c, DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP))
+                    applyDmRow(d, c)
+                    old.add(d)
+                }
+                old.sortBy { it.time }
+                val now = LinkedHashMap(downloads)
+                downloads.clear()
+                old.takeLast(100).forEach { downloads[it.id] = it }
+                downloads.putAll(now)
+            }
+        } catch (_: Exception) {}
+        if (downloads.values.any { it.kind == "dm" && it.status == "running" }) schedulePoll()
+    }
+
+    private fun applyDmRow(d: Dl, c: Cursor) {
+        d.done = c.getLong(col(c, DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+        val total = c.getLong(col(c, DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+        if (total > 0) d.total = total
+        d.status = when (c.getInt(col(c, DownloadManager.COLUMN_STATUS))) {
+            DownloadManager.STATUS_SUCCESSFUL -> "done"
+            DownloadManager.STATUS_FAILED -> "failed"
+            else -> "running"
+        }
+    }
+
+    private fun schedulePoll() {
+        if (polling) return
+        polling = true
+        main.postDelayed({ pollDm() }, 600)
+    }
+
+    private fun pollDm() {
+        polling = false
+        val running = downloads.values.filter { it.kind == "dm" && it.status == "running" && it.dmId >= 0 }
+        if (running.isEmpty()) return
+        try {
+            val byId = running.associateBy { it.dmId }
+            dm().query(DownloadManager.Query().setFilterById(*running.map { it.dmId }.toLongArray())).use { c ->
+                val seen = HashSet<Long>()
+                while (c.moveToNext()) {
+                    val d = byId[c.getLong(col(c, DownloadManager.COLUMN_ID))] ?: continue
+                    seen.add(d.dmId)
+                    applyDmRow(d, c)
+                    if (d.status != "running") emit("download-finished", d.json())
+                }
+                // Removed from the system list (e.g. canceled in the notification).
+                running.filter { it.dmId !in seen }.forEach { it.status = "canceled" }
+            }
+        } catch (_: Exception) {}
+        emitDownloads()
+        if (downloads.values.any { it.kind == "dm" && it.status == "running" }) schedulePoll()
+    }
+
+    private fun emitDownloads() {
+        val arr = JSONArray()
+        downloads.values.filter { it.status != "pending" }.forEach { arr.put(it.json()) }
+        emit("downloads", JSObject().put("items", arr))
+    }
+
+    @Command
+    fun downloadsList(invoke: Invoke) {
+        onMain(invoke) {
+            loadDmHistory()
+            val arr = JSONArray()
+            downloads.values.filter { it.status != "pending" }.forEach { arr.put(it.json()) }
+            invoke.resolve(JSObject().put("items", arr))
+        }
+    }
+
+    @Command
+    fun downloadCancel(invoke: Invoke) {
+        val a = invoke.parseArgs(DlArgs::class.java)
+        onMain(invoke) {
+            val d = downloads[a.id]
+            if (d != null) {
+                if (d.status == "pending") downloads.remove(d.id)
+                else if (d.kind == "saf") d.cancel = true
+                else if (d.dmId >= 0) {
+                    dm().remove(d.dmId)
+                    d.status = "canceled"
+                }
+                emitDownloads()
+            }
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun downloadRemove(invoke: Invoke) {
+        val a = invoke.parseArgs(DlArgs::class.java)
+        onMain(invoke) {
+            val d = downloads.remove(a.id)
+            if (d != null) {
+                if (d.kind == "dm" && d.dmId >= 0) {
+                    if (a.deleteFile) dm().remove(d.dmId) else hideDm(d.dmId)
+                } else if (a.deleteFile) {
+                    d.uri?.let { try { DocumentsContract.deleteDocument(activity.contentResolver, it) } catch (_: Exception) {} }
+                }
+                emitDownloads()
+            }
+            invoke.resolve()
+        }
+    }
+
+    /** Clear the finished entries from the list (files stay). */
+    @Command
+    fun downloadsClear(invoke: Invoke) {
+        onMain(invoke) {
+            downloads.values.filter { it.status != "running" && it.status != "pending" }.forEach {
+                if (it.kind == "dm" && it.dmId >= 0) hideDm(it.dmId)
+                downloads.remove(it.id)
+            }
+            emitDownloads()
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun downloadOpen(invoke: Invoke) {
+        val a = invoke.parseArgs(DlArgs::class.java)
+        onMain(invoke) {
+            val d = downloads[a.id]
+            val uri = when {
+                d == null -> null
+                d.kind == "saf" -> d.uri
+                d.dmId >= 0 -> dm().getUriForDownloadedFile(d.dmId)
+                else -> null
+            }
+            if (d == null || uri == null) {
+                invoke.reject("missing")
+                return@onMain
+            }
+            val type = d.mime?.takeIf { it.isNotBlank() } ?: activity.contentResolver.getType(uri) ?: "*/*"
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                activity.startActivity(Intent.createChooser(i, d.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                invoke.resolve()
+            } catch (e: ActivityNotFoundException) {
+                invoke.reject("noapp")
+            }
+        }
+    }
+
+    @Command
+    fun downloadsFolder(invoke: Invoke) {
+        onMain(invoke) {
+            try {
+                activity.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {}
+            invoke.resolve()
         }
     }
 }

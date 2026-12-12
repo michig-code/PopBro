@@ -1,0 +1,13 @@
+# Injected into wry's generated RustWebView.kt (the PopBro UI WebView):
+# while a private tab is in front, the keyboard must not learn what is
+# typed in the address bar (IME_FLAG_NO_PERSONALIZED_LEARNING).
+# The Tauri CLI strips WRY_*_CLASS_EXTENSION from the process env, so it
+# is set here, where cargo passes it to wry's build script.
+[env]
+WRY_RUSTWEBVIEW_CLASS_EXTENSION = '''
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val ic = super.onCreateInputConnection(outAttrs)
+        if (app.popbro.tabs.PrivateKeyboard.active) app.popbro.tabs.PrivateKeyboard.apply(outAttrs)
+        return ic
+    }
+'''
