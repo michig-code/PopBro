@@ -89,7 +89,7 @@ mod imp {
         rec.Constraints()
             .and_then(|c| c.Append(&topic.cast::<ISpeechRecognitionConstraint>()?))
             .map_err(code)?;
-        let compiled = rec.CompileConstraintsAsync().and_then(|op| op.get()).map_err(code)?;
+        let compiled = rec.CompileConstraintsAsync().and_then(|op| op.join()).map_err(code)?;
         let st = compiled.Status().map_err(code)?;
         if st != SpeechRecognitionResultStatus::Success {
             return Err(if st == SpeechRecognitionResultStatus::TopicLanguageNotSupported { "language".into() } else { format!("compile {}", st.0) });
@@ -142,7 +142,7 @@ mod imp {
         ))
         .map_err(code)?;
 
-        ses.StartAsync().and_then(|op| op.get()).map_err(code)?;
+        ses.StartAsync().and_then(|op| op.join()).map_err(code)?;
 
         // Wait for speech_stop, or for the session to end by itself.
         loop {
@@ -155,7 +155,7 @@ mod imp {
             }
         }
         // StopAsync delivers the last pending phrase before it returns.
-        let _ = ses.StopAsync().and_then(|op| op.get());
+        let _ = ses.StopAsync().and_then(|op| op.join());
         let _ = done_rx.recv_timeout(Duration::from_millis(1500));
         let _ = rec.Close();
         Ok(())
