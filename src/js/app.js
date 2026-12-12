@@ -416,11 +416,23 @@ let holeSnapSeq = 0;
 
 function sendPageHoles() {
   const holes = holeEls.filter((e) => !e.hidden).map((e) => {
+    if (e.id === 'island') return islandHole(e);
     const r = e.getBoundingClientRect();
     const rad = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
     return [r.x - 1, r.y - 1, r.width + 2, r.height + 2, rad];
   }).filter((h) => h[2] > 4 && h[3] > 4);
-  invoke('set_page_holes', { holes });
+  window.pbHolesSent = invoke('set_page_holes', { holes });
+}
+
+/* The island's hole has its final size right away (it animates with a spring
+   that overshoots ~5 %), so no frame of the growing island lands under the page. */
+function islandHole(e) {
+  const r = e.getBoundingClientRect();
+  const act = e.classList.contains('activity');
+  const w = Math.max(r.width, act ? 256 : 620) + 26;
+  const h = Math.max(r.height, act ? 72 : (e.classList.contains('has-media') ? 234 : 186)) + 12;
+  const cx = r.x + r.width / 2;
+  return [cx - w / 2, r.y - 1, w, h, act ? 24 : 30];
 }
 
 async function setPageHoles(els) {
@@ -453,7 +465,7 @@ function watchPicker() {
   const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
     const open = [menu, shield, extPop, omniPop, sitePop, permPop, ...extra].filter((p) => !p.hidden);
-    if (island.classList.contains('open')) open.push(island);
+    if (island.classList.contains('open') || island.classList.contains('activity')) open.push(island);
     const hold = isLocked() || isAssembling();
     // Lock screen / start animation: the page goes away completely.
     pickerSources.main = hold;
@@ -1174,7 +1186,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && (k === ',' || (k === 'h' && !e.shiftKey)) && !IS_PRIVATE) { e.preventDefault(); openSettings(k === 'h' ? 'history' : 'general'); }
   else if (e.ctrlKey && e.shiftKey && k === 'o' && !IS_PRIVATE) { e.preventDefault(); openSettings('bookmarks'); }
-  else if (e.ctrlKey && k === 'j' && !IS_PRIVATE) { e.preventDefault(); invoke('download_show'); }
+  else if (e.ctrlKey && k === 'j') { e.preventDefault(); if (typeof dlToggle === 'function') dlToggle(); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); invoke('tab_back', { id: activeId }); }

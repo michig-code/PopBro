@@ -444,7 +444,7 @@ registerStrings("de", {
   "set.perm.block": "Blockieren",
   "set.permHint": "„Fragen“ zeigt bei jeder Seite eine Abfrage. Gilt für neu geöffnete Tabs.",
   "set.dlDir": "Speicherort",
-  "set.dlDirSub": "Downloads landen ohne Nachfrage in diesem Ordner",
+  "set.dlDirSub": "Downloads landen in diesem Ordner",
   "set.dlDefault": "Standard",
   "set.dlPick": "Ordner wählen",
   "set.dlReset": "Zurücksetzen",

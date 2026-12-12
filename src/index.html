@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/omni.css" />
   <link rel="stylesheet" href="css/tabs.css" />
   <link rel="stylesheet" href="css/island.css" />
+  <link rel="stylesheet" href="css/downloads.css" />
   <link rel="stylesheet" href="css/startpage.css" />
 </head>
 <body>
@@ -133,6 +134,7 @@
       </label>
 
       <div class="group">
+        <button class="ico dl-btn" id="btn-dl" title="Downloads" data-i18n-title="dl.title" hidden><svg class="dl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="1"/></svg><span data-icon="download"></span></button>
         <button class="ico" id="btn-ext" title="Erweiterungen" data-i18n-title="nav.ext"><span data-icon="puzzle"></span></button>
         <button class="ico" id="btn-sidebar" title="Seitenleiste" data-i18n-title="ai.sidebarToggle"><span data-icon="sidebar"></span></button>
         <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild" data-i18n-title="nav.shield"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
@@ -415,6 +417,17 @@
     <button class="menu-item" id="perf-sleep-now" type="button"><span data-icon="moon"></span><span data-i18n="isl.sleepAll">Hintergrund-Tabs schlafen legen</span></button>
   </div>
 
+  <!-- Downloads (downloads.js) -->
+  <div class="menu-pop dl-pop" id="dl-pop" data-covers-page hidden>
+    <div class="dl-head">
+      <span data-icon="download"></span><b data-i18n="dl.title">Downloads</b>
+      <button class="dl-act" id="dl-folder" type="button" data-i18n-title="dl.folder"><span data-icon="folder"></span></button>
+      <button class="dl-act" id="dl-clear" type="button" data-i18n-title="dl.clear"><span data-icon="trash"></span></button>
+    </div>
+    <div class="dl-list" id="dl-list"></div>
+    <p class="dl-empty" id="dl-empty" data-i18n="dl.empty">Noch keine Downloads in dieser Sitzung</p>
+  </div>
+
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
     <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
@@ -643,6 +656,7 @@
   <script src="js/private.js"></script>
   <script src="js/ctxmenu.js"></script>
   <script src="js/devtools.js"></script>
+  <script src="js/downloads.js"></script>
   <script src="js/lang/ctx-i18n.js"></script>
 </body>
 </html>

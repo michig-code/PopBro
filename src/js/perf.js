@@ -172,7 +172,7 @@ function perfEnforceRam(stats) {
 async function perfPoll() {
   clearTimeout(perfTimer);
   const panelOpen = !document.getElementById('perf-pop').hidden;
-  const islandOpen = document.getElementById('island').matches(':hover, :focus-visible');
+  const islandOpen = document.getElementById('island').classList.contains('grow');
   if (!isLocked() && !IS_PRIVATE) {
     let s = null;
     if (TAURI) { try { s = await call('perf_stats'); } catch { s = null; } }

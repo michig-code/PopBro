@@ -1,10 +1,10 @@
 /* Dynamic Island extras (island.js) and the performance panel (perf.js). */
 
 /* ---------- Expanded island: tiles, media row, quick actions, clock ---------- */
-.dynamic-island:hover,
-.dynamic-island:focus-visible { width: 620px; height: 186px; }
-.dynamic-island.has-media:hover,
-.dynamic-island.has-media:focus-visible { height: 234px; }
+.dynamic-island.grow,
+.dynamic-island.grow { width: 620px; height: 186px; }
+.dynamic-island.has-media.grow,
+.dynamic-island.has-media.grow { height: 234px; }
 .island-expanded {
   display: flex;
   flex-direction: column;
@@ -97,7 +97,7 @@
   animation: isl-load 1.1s ease-in-out infinite;
 }
 .dynamic-island.loading .island-progress { opacity: 1; }
-.dynamic-island:hover .island-progress { opacity: 0; }
+.dynamic-island.grow .island-progress { opacity: 0; }
 @keyframes isl-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
 /* ---------- Live activity: the island grows down with a short notice ---------- */
@@ -118,8 +118,8 @@
 }
 /* a notice wins over hover: the island stays small so its button can be reached */
 .dynamic-island.activity,
-.dynamic-island.activity:hover,
-.dynamic-island.activity:focus-visible { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
+.dynamic-island.activity.grow,
+.dynamic-island.activity.grow { height: 72px; width: 256px; border-radius: 0 0 22px 22px; }
 .dynamic-island.activity .island-activity { opacity: 1; transform: none; transition-delay: 0.1s; pointer-events: auto; }
 .dynamic-island.activity .island-expanded { opacity: 0 !important; pointer-events: none !important; }
 .dynamic-island.activity .island-compact { opacity: 0.55; }
@@ -233,3 +233,6 @@ html.eco .tab-group,
 html.eco .menu-pop { animation-duration: 0.01s !important; }
 html.eco .island-eq i,
 html.eco .im-eq i { animation: none; }
+
+/* the open island lies above every popover (and, via its page hole, above the page) */
+.topbar:has(.dynamic-island.grow) { z-index: 120; }

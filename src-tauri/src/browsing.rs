@@ -79,7 +79,7 @@ fn validate(key: &str, v: &Value) -> Result<Value, String> {
             Some(m) if m <= 240 => Ok(json!(m)),
             _ => bad(),
         },
-        "history_enabled" | "clear_history_on_exit" => {
+        "history_enabled" | "clear_history_on_exit" | "download_ask" | "download_popup" => {
             v.as_bool().map(Value::Bool).ok_or(()).or_else(|_| bad())
         }
         k if PERMS.contains(&k) => match v.as_str() {
