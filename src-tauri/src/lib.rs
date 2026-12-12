@@ -457,6 +457,14 @@ fn with_tab<F: FnOnce(&Webview) -> tauri::Result<()>>(
     }
 }
 
+/// Reader mode on/off for a tab (reader.js runs inside the page).
+#[tauri::command]
+fn tab_reader(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
+    let wv = app.get_webview(&ctx.tab_label(id)).ok_or("Tab nicht gefunden")?;
+    wv.eval(include_str!("reader.js")).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn tab_back(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
     with_tab(&app, &webview, id, |wv| wv.eval("history.back()"))
@@ -697,6 +705,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         downloads::dl_clear,
         downloads::dl_open,
         downloads::tab_screenshot,
+        tab_reader,
         import::import_detect,
         import::import_run,
         import::import_pick_file,

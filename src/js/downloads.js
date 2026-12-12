@@ -279,7 +279,7 @@ function setupDownloads() {
       dlSeen.add(dl.id);
     });
     // Ctrl+J / Ctrl+Shift+S while the keyboard focus is inside a page (ctxmenu.rs)
-    onNative('dl-key', ({ payload: { kind } }) => { if (kind === 'shot') dlScreenshot(); else dlToggle(); });
+    onNative('dl-key', ({ payload: { kind } }) => { if (kind === 'shot') dlScreenshot(); else if (kind === 'toggle') dlToggle(); });
     onNative('dl-removed', ({ payload: { id } }) => { dls.delete(id); dlRender(); });
     call('dl_list').then((list) => { (list || []).forEach((d) => dls.set(d.id, { ...d, speed: 0 })); dlSyncButton(); }).catch(() => {});
   } else if (new URLSearchParams(location.search).has('dl')) {

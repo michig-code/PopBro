@@ -454,6 +454,7 @@ mod win {
                 let dl = match vk {
                     0x4A if ctrl_only => Some("toggle"),
                     0x53 if ctrl_shift => Some("shot"),
+                    0x78 if !key_down(VK_CONTROL.0) && !key_down(VK_SHIFT.0) && !key_down(VK_MENU.0) => Some("reader"), // F9
                     _ => None,
                 };
                 if let Some(kind) = dl {
