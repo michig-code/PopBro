@@ -8,6 +8,10 @@ tasks.configureEach {
     if (name.startsWith("compile") && name.endsWith("Kotlin")) {
         // Local val: the action must not capture the build script (configuration cache).
         val pbJavaDir: java.io.File = project.file("src/main/java")
+        // wry's build script rewrites RustWebView.kt for every Rust target, and the
+        // rustBuild* tasks run in parallel with Kotlin. Compile Kotlin after all of
+        // them so the hook is not overwritten before (or while) it is compiled.
+        mustRunAfter(project.tasks.matching { it.name.startsWith("rustBuild") })
         doFirst {
             val f = pbJavaDir.walkTopDown().firstOrNull { it.name == "RustWebView.kt" }
             if (f != null) {
