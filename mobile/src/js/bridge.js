@@ -170,7 +170,7 @@ const mock = {
       case 'ai_get_config':
         return {
           provider: 'anthropic',
-          models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5', gemini: 'gemini-2.5-flash', ollama: 'llama3.2', compatible: '' },
+          models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5', gemini: 'gemini-3.5-flash-lite', ollama: 'llama3.2', compatible: '' },
           keys: { anthropic: { set: true, last4: 'x9Qa' }, openai: { set: false }, gemini: { set: false }, ollama: { set: false }, compatible: { set: false } },
           include_page: true,
         };

@@ -33,7 +33,7 @@ fn default_model(p: &str) -> &'static str {
     match p {
         "anthropic" => "claude-sonnet-5-5",
         "openai" => "gpt-5",
-        "gemini" => "gemini-2.5-flash",
+        "gemini" => "gemini-3.5-flash-lite",
         "ollama" => "llama3.2",
         _ => "",
     }
@@ -74,7 +74,8 @@ impl AiConfig {
     fn model(&self, p: &str) -> String {
         self.models
             .get(p)
-            .filter(|m| !m.trim().is_empty())
+            // "gemini-2.5-flash" was the old default: move it to the new one.
+            .filter(|m| !m.trim().is_empty() && m.as_str() != "gemini-2.5-flash")
             .cloned()
             .unwrap_or_else(|| default_model(p).to_string())
     }

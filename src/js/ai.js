@@ -18,14 +18,14 @@ const AI_PROVIDERS = {
 const AI_DEMO = {
   cfg: {
     provider: 'anthropic',
-    models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5', gemini: 'gemini-2.5-flash', ollama: 'llama3.2', compatible: '' },
+    models: { anthropic: 'claude-sonnet-5-5', openai: 'gpt-5', gemini: 'gemini-3.5-flash-lite', ollama: 'llama3.2', compatible: '' },
     base_urls: { anthropic: '', openai: '', gemini: '', ollama: 'http://localhost:11434', compatible: 'https://openrouter.ai/api/v1' },
     include_page: true,
     default_mode: 'api',
     keys: { anthropic: { set: true, last4: 'x7Qa' }, openai: { set: false, last4: '' }, gemini: { set: false, last4: '' }, ollama: { set: false, last4: '' }, compatible: { set: false, last4: '' } },
     model_suggestions: { anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'] },
     defaults: {
-      anthropic: { model: 'claude-sonnet-5-5' }, openai: { model: 'gpt-5' }, gemini: { model: 'gemini-2.5-flash' },
+      anthropic: { model: 'claude-sonnet-5-5' }, openai: { model: 'gpt-5' }, gemini: { model: 'gemini-3.5-flash-lite' },
       ollama: { model: 'llama3.2' }, compatible: { model: '' },
     },
   },
