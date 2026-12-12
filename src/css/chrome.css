@@ -1064,3 +1064,4 @@ html.fullscreen:not(.fs-peek) .stage > .ai-panel { border-radius: 0; }
 }
 .fs-hint.out { opacity: 0; translate: -50% -10px; }
 @keyframes fs-hint-in { from { opacity: 0; translate: -50% -12px; } }
+.menu-hide { display: none !important; }
