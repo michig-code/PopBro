@@ -69,6 +69,7 @@ registerStrings('en', {
 
 const dls = new Map(); // id -> download (from downloads.rs) + speed
 let dlAutoClose = 0;
+const dlSeen = new Set(); // ids that already got their start notice
 
 const DL_RUNNING = new Set(['progress', 'asking']);
 const $dlBtn = document.getElementById('btn-dl');
@@ -271,6 +272,11 @@ function setupDownloads() {
     onNative('dl-update', ({ payload: { dl, popup } }) => {
       dlUpsert(dl);
       if (popup) { if ($dlPop.hidden) dlOpen(true); }
+      else if (dl.state === 'progress' && $dlPop.hidden && !dlSeen.has(dl.id) && typeof islandActivity === 'function') {
+        // popup switched off: a short notice in the Dynamic Island instead
+        islandActivity({ icon: 'download', text: tr('dl.started'), sub: dl.name, action: { label: tr('dl.title'), run: () => dlOpen() }, ms: 3000 });
+      }
+      dlSeen.add(dl.id);
     });
     // Ctrl+J / Ctrl+Shift+S while the keyboard focus is inside a page (ctxmenu.rs)
     onNative('dl-key', ({ payload: { kind } }) => { if (kind === 'shot') dlScreenshot(); else dlToggle(); });
