@@ -172,10 +172,17 @@ if (TAURI) {
         await Promise.resolve();
         try { await (window.pbHolesSent || Promise.resolve()); } catch { /* grow anyway */ }
         await new Promise((r) => requestAnimationFrame(r));
-        if (my === seq) $island.classList.add('grow');
+        if (my !== seq) return;
+        const r = $island.getBoundingClientRect();
+        const act = $island.classList.contains('activity');
+        window.pbIslandAnim = { t: performance.now(), w0: r.width, h0: r.height,
+          w1: act ? 256 : 620, h1: act ? 72 : ($island.classList.contains('has-media') ? 234 : 186) };
+        $island.classList.add('grow');
+        if (typeof islandHoleLoop === 'function') islandHoleLoop();
       }, 60);
     } else if (!want()) {
       $island.classList.remove('grow');
+      if (typeof islandHoleLoop === 'function') islandHoleLoop();
       t = setTimeout(() => { if (my === seq) $island.classList.remove('open'); }, 470);
     }
   };

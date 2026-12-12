@@ -272,7 +272,11 @@ function newTab(url = '') {
 }
 
 function activateTab(id) {
+  const switched = id !== activeId;
   activeId = id;
+  // a popover is open: its still image showed the old tab, take a new one
+  if (switched && holeEls.length) { const els = holeEls; holeEls = []; pageSnapHide(); setPageHoles(els); }
+  if (switched) { const q = document.querySelector('#start form input, .start-search input'); if (q) q.value = ''; }
   if (typeof perfOnActivate === 'function') perfOnActivate(id);
   if (typeof splitOnActivate === 'function') splitOnActivate(id);
   syncChrome();
@@ -424,15 +428,35 @@ function sendPageHoles() {
   window.pbHolesSent = invoke('set_page_holes', { holes });
 }
 
-/* The island's hole has its final size right away (it animates with a spring
-   that overshoots ~5 %), so no frame of the growing island lands under the page. */
+/* The island's hole follows its growth one step AHEAD: the size is predicted
+   ~45 ms into the spring animation (same curve as the CSS), so no frame of the
+   island lands under the page and no empty ring shows around it. */
+const ISL_MS = 450;
+function islBezier(x) { // cubic-bezier(0.32, 1.4, 0.4, 1)
+  const c = (t, a, b) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+  let lo = 0, hi = 1, t = x;
+  for (let i = 0; i < 20; i++) { t = (lo + hi) / 2; if (c(t, 0.32, 0.4) < x) lo = t; else hi = t; }
+  return c(t, 1.4, 1);
+}
 function islandHole(e) {
   const r = e.getBoundingClientRect();
-  const act = e.classList.contains('activity');
-  const w = Math.max(r.width, act ? 256 : 620) + 26;
-  const h = Math.max(r.height, act ? 72 : (e.classList.contains('has-media') ? 234 : 186)) + 12;
+  let w = r.width, h = r.height;
+  const a = window.pbIslandAnim;
+  if (a && e.classList.contains('grow')) {
+    const p = islBezier(Math.min(1, (performance.now() - a.t + 45) / ISL_MS));
+    w = Math.max(w, a.w0 + (a.w1 - a.w0) * p);
+    h = Math.max(h, a.h0 + (a.h1 - a.h0) * p);
+  }
   const cx = r.x + r.width / 2;
-  return [cx - w / 2, r.y - 1, w, h, act ? 24 : 30];
+  const rad = parseFloat(getComputedStyle(e).borderBottomLeftRadius) || 18;
+  return [cx - w / 2 - 1, r.y - 1, w + 2, h + 2, rad];
+}
+
+/* while the island animates, send its hole every frame */
+function islandHoleLoop() {
+  const end = performance.now() + ISL_MS + 80;
+  const step = () => { if (holeEls.length) sendPageHoles(); if (performance.now() < end) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 
 async function setPageHoles(els) {

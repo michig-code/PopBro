@@ -18,4 +18,6 @@ function readerToggle() {
   document.addEventListener('keydown', (e) => { if (e.key === 'F9') { e.preventDefault(); readerToggle(); } });
   if (TAURI) onNative('dl-key', ({ payload: { kind } }) => { if (kind === 'reader') readerToggle(); });
   applyI18n(document.getElementById('menu'));
+  applyI18n(document.getElementById('island'));
+  applyI18n(btn.parentElement);
 })();

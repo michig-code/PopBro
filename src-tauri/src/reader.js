@@ -8,7 +8,7 @@
 
   const textLen = (el) => (el.innerText || '').trim().length;
   // candidate = element with the most paragraph text directly below it
-  let best = document.querySelector('article, [role="main"] article, main article');
+  let best = document.querySelector('#mw-content-text .mw-parser-output, [itemprop="articleBody"], article, main, [role="main"]');
   if (!best || textLen(best) < 600) {
     const score = new Map();
     document.querySelectorAll('p').forEach((p) => {
@@ -24,7 +24,7 @@
   if (!best) best = document.body;
 
   const clone = best.cloneNode(true);
-  clone.querySelectorAll('script, style, noscript, iframe, form, button, input, select, textarea, nav, aside, footer, header, svg, canvas, video, audio, [aria-hidden="true"], [hidden]').forEach((e) => e.remove());
+  clone.querySelectorAll('.mw-editsection, .mw-jump-link, .navbox, .noprint, .reference, .mw-empty-elt, [role="navigation"], script, style, noscript, iframe, form, button, input, select, textarea, nav, aside, footer, header, svg, canvas, video, audio, [aria-hidden="true"], [hidden]').forEach((e) => e.remove());
   clone.querySelectorAll('*').forEach((e) => {
     [...e.attributes].forEach((a) => {
       const keep = (e.tagName === 'A' && a.name === 'href') || (e.tagName === 'IMG' && (a.name === 'src' || a.name === 'alt'));
