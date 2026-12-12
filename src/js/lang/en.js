@@ -444,7 +444,7 @@ registerStrings("en", {
   "set.perm.block": "Block",
   "set.permHint": "“Ask” shows a prompt for every site. Applies to newly opened tabs.",
   "set.dlDir": "Location",
-  "set.dlDirSub": "Downloads go to this folder without asking",
+  "set.dlDirSub": "Downloads are saved to this folder",
   "set.dlDefault": "default",
   "set.dlPick": "Choose folder",
   "set.dlReset": "Reset",

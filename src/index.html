@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/omni.css" />
   <link rel="stylesheet" href="css/tabs.css" />
   <link rel="stylesheet" href="css/island.css" />
+  <link rel="stylesheet" href="css/downloads.css" />
   <link rel="stylesheet" href="css/startpage.css" />
 </head>
 <body>
@@ -103,6 +104,7 @@
           <div class="island-actions">
             <button class="island-pill" id="ia-copy" type="button"><span data-icon="copy"></span><span data-i18n="isl.copyLink">Link kopieren</span></button>
             <button class="island-pill" id="ia-reopen" type="button"><span data-icon="undo"></span><span data-i18n="isl.reopen">Geschlossenen Tab öffnen</span></button>
+            <button class="island-pill" id="ia-shot" type="button"><span data-icon="camera"></span><span data-i18n="dl.shot">Screenshot</span></button>
             <button class="island-pill normal-only" id="ia-sleep" type="button"><span data-icon="moon"></span><span data-i18n="isl.sleepAll">Hintergrund-Tabs schlafen legen</span></button>
           </div>
           <div class="island-clock" id="island-clock">--:--</div>
@@ -129,10 +131,12 @@
       <label class="urlbar">
         <button type="button" class="url-icon" id="btn-site" data-kind="none" data-icon="lock" title="Website-Informationen" data-i18n-title="si.tip" aria-haspopup="dialog"></button>
         <input id="url" type="text" spellcheck="false" placeholder="Suchen oder Adresse eingeben" data-i18n-placeholder="ai.urlPlaceholder" autocomplete="off" />
+        <button class="ico small" id="btn-reader" title="Lesemodus (F9)" data-i18n-title="rd.tip"><span data-icon="reader"></span></button>
         <button class="ico small" id="btn-bookmark" title="Lesezeichen" data-i18n-title="nav.bookmark"><span data-icon="bookmark"></span></button>
       </label>
 
       <div class="group">
+        <button class="ico dl-btn" id="btn-dl" title="Downloads" data-i18n-title="dl.title" hidden><svg class="dl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="1"/></svg><span data-icon="download"></span></button>
         <button class="ico" id="btn-ext" title="Erweiterungen" data-i18n-title="nav.ext"><span data-icon="puzzle"></span></button>
         <button class="ico" id="btn-sidebar" title="Seitenleiste" data-i18n-title="ai.sidebarToggle"><span data-icon="sidebar"></span></button>
         <button class="ico accent shield-btn" id="btn-shield" title="Privatsphäre-Schild" data-i18n-title="nav.shield"><span data-icon="shield"></span><i class="shield-badge" id="shield-badge" hidden>0</i></button>
@@ -415,6 +419,17 @@
     <button class="menu-item" id="perf-sleep-now" type="button"><span data-icon="moon"></span><span data-i18n="isl.sleepAll">Hintergrund-Tabs schlafen legen</span></button>
   </div>
 
+  <!-- Downloads (downloads.js) -->
+  <div class="menu-pop dl-pop" id="dl-pop" data-covers-page hidden>
+    <div class="dl-head">
+      <span data-icon="download"></span><b data-i18n="dl.title">Downloads</b>
+      <button class="dl-act" id="dl-folder" type="button" data-i18n-title="dl.folder"><span data-icon="folder"></span></button>
+      <button class="dl-act" id="dl-clear" type="button" data-i18n-title="dl.clear"><span data-icon="trash"></span></button>
+    </div>
+    <div class="dl-list" id="dl-list"></div>
+    <p class="dl-empty" id="dl-empty" data-i18n="dl.empty">Noch keine Downloads in dieser Sitzung</p>
+  </div>
+
   <!-- Main menu (glass dropdown under #btn-menu) -->
   <div class="menu-pop" id="menu" hidden>
     <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
@@ -435,6 +450,9 @@
     <button class="menu-item" id="menu-fullscreen"><span data-icon="expand"></span><span data-i18n="menu.fullscreen">Vollbild</span><kbd>F11</kbd></button>
     <button class="menu-item" id="menu-settings"><span data-icon="gear"></span><span data-i18n="set.title">Einstellungen</span><kbd>Strg+,</kbd></button>
     <button class="menu-item" id="menu-history"><span data-icon="tabs"></span><span data-i18n="set.sec.history">Verlauf</span><kbd>Strg+H</kbd></button>
+    <button class="menu-item" id="menu-dl" type="button"><span data-icon="download"></span><span data-i18n="dl.title">Downloads</span><kbd>Strg+J</kbd></button>
+    <button class="menu-item" id="menu-reader" type="button"><span data-icon="reader"></span><span data-i18n="rd.title">Lesemodus</span><kbd>F9</kbd></button>
+    <button class="menu-item" id="menu-shot" type="button"><span data-icon="camera"></span><span data-i18n="dl.shotLong">Screenshot der Seite</span><kbd>Strg+Shift+S</kbd></button>
     <button class="menu-item normal-only" id="menu-perf" type="button"><span data-icon="gauge"></span><span data-i18n="perf.title">Leistung</span></button>
     <button class="menu-item" id="menu-import"><span data-icon="vault"></span><span data-i18n="set.menuImport">Browserdaten importieren</span></button>
     <div class="menu-sep"></div>
@@ -643,6 +661,8 @@
   <script src="js/private.js"></script>
   <script src="js/ctxmenu.js"></script>
   <script src="js/devtools.js"></script>
+  <script src="js/downloads.js"></script>
+  <script src="js/reader.js"></script>
   <script src="js/lang/ctx-i18n.js"></script>
 </body>
 </html>

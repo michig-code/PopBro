@@ -19,7 +19,7 @@ const SEARCH_NAMES = { duckduckgo: 'DuckDuckGo', google: 'Google', bing: 'Bing',
 let pbPrefs = {};
 const PREF_DEFAULTS = {
   search_engine: 'duckduckgo', startup: 'newtab', home_url: '', zoom: 1, autolock_min: 0,
-  history_enabled: true, clear_history_on_exit: false,
+  history_enabled: true, clear_history_on_exit: false, download_ask: false, download_popup: true,
   perm_camera: 'ask', perm_microphone: 'ask', perm_geolocation: 'ask', perm_notifications: 'ask', perm_clipboard: 'ask',
 };
 const pref = (k) => (pbPrefs[k] !== undefined ? pbPrefs[k] : PREF_DEFAULTS[k]);
@@ -258,6 +258,10 @@ function sectionHtml(id) {
           <button class="set-btn ghost" id="dl-reset" data-i18n="set.dlReset"></button>
           <button class="set-btn ghost" id="dl-open" data-i18n="set.dlOpen"></button>
         </div>
+      </div>
+      <div class="set-card">
+        ${row('set.dlAsk', 'set.dlAskSub', toggle('download_ask'))}
+        ${row('set.dlPopup', 'set.dlPopupSub', toggle('download_popup'))}
       </div>`;
     case 'look':
       return head(id) + `<div class="set-card">
@@ -690,11 +694,3 @@ document.addEventListener('popbro-lang-change', () => {
   if (t && isInternalUrl(t.url)) showSection(setSection);
   syncSearchPlaceholder();
 });
-
-/* Downloads: short note in the Dynamic Island */
-if (TAURI && !IS_PRIVATE) {
-  onNative('download-done', ({ payload }) => {
-    if (typeof privToast !== 'function') return;
-    privToast(payload.success ? tr('set.dlDone', { name: payload.name || '' }) : tr('set.dlFail'), payload.success ? '' : 'err');
-  });
-}
