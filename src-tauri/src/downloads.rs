@@ -30,6 +30,13 @@ pub struct Dl {
     pub started: u64,
 }
 
+/// Ids for downloads and screenshots.
+static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_id() -> u64 {
+    NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 #[derive(Default)]
 pub struct DlState(pub Mutex<HashMap<u64, Dl>>);
 
@@ -165,6 +172,43 @@ pub fn dl_open(app: AppHandle, webview: Webview, id: u64, show: bool) -> Result<
     }
 }
 
+/// Screenshot of the visible page as PNG into the download folder; it shows
+/// up in the download list like a finished download.
+#[tauri::command]
+pub async fn tab_screenshot(app: AppHandle, webview: Webview, id: u32, host: String) -> Result<Dl, String> {
+    let ctx = WinCtx::from_ui(webview.label()).ok_or("not allowed from this webview")?;
+    let png = crate::snapshot::capture_png(&app, &ctx, id).await?;
+    if png.is_empty() {
+        return Err("Screenshot fehlgeschlagen".into());
+    }
+    let dir = crate::browsing::pref(&app, "download_dir")
+        .and_then(|v| v.as_str().map(PathBuf::from))
+        .filter(|p| p.is_dir())
+        .or_else(|| app.path().download_dir().ok())
+        .ok_or("Kein Download-Ordner")?;
+    let safe: String = host.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')).take(60).collect();
+    let stamp = now_ms() / 1000;
+    let base = if safe.is_empty() { format!("Screenshot {stamp}.png") } else { format!("Screenshot {safe} {stamp}.png") };
+    let target = crate::browsing::download_target_in(&dir, std::ffi::OsStr::new(&base));
+    std::fs::write(&target, &png).map_err(|e| e.to_string())?;
+    let id = next_id();
+    let dl = Dl {
+        id,
+        ui: ctx.ui.clone(),
+        name: target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        path: target.to_string_lossy().to_string(),
+        url: String::new(),
+        mime: "image/png".into(),
+        total: png.len() as i64,
+        received: png.len() as i64,
+        state: "done".into(),
+        can_resume: false,
+        started: now_ms(),
+    };
+    publish(&app, dl.clone(), true);
+    Ok(dl)
+}
+
 /* ---------------------------------------------------------------- WebView2 */
 
 #[cfg(windows)]
@@ -172,8 +216,6 @@ mod win {
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
-
     use tauri::webview::PlatformWebview;
     use tauri::AppHandle;
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -189,7 +231,6 @@ mod win {
         static ASKING: RefCell<HashMap<u64, (ICoreWebView2DownloadStartingEventArgs, ICoreWebView2Deferral)>> = RefCell::new(HashMap::new());
         static LAST_EMIT: RefCell<HashMap<u64, u64>> = RefCell::new(HashMap::new());
     }
-    static NEXT: AtomicU64 = AtomicU64::new(1);
 
     fn s(f: impl FnOnce(&mut PWSTR) -> windows::core::Result<()>) -> String {
         let mut p = PWSTR::null();
@@ -216,7 +257,7 @@ mod win {
                 let proposed = s(|p| args.ResultFilePath(p));
                 let mut total = 0i64;
                 let _ = op.TotalBytesToReceive(&mut total);
-                let id = NEXT.fetch_add(1, Ordering::Relaxed);
+                let id = super::next_id();
                 let target = crate::browsing::download_target(&a, Path::new(&proposed))
                     .map(|p| p.to_string_lossy().to_string())
                     .unwrap_or(proposed);

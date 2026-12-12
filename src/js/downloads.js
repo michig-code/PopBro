@@ -27,6 +27,9 @@ registerStrings('de', {
   'dl.started': 'Download gestartet',
   'dl.finished': 'Download fertig',
   'dl.active': '{n} Downloads laufen',
+  'dl.shot': 'Screenshot',
+  'dl.shotLong': 'Screenshot der Seite',
+  'dl.shotNone': 'Hier gibt es keine Webseite zum Abfotografieren',
   'set.dlAsk': 'Vor jedem Download fragen, wo gespeichert wird',
   'set.dlAskSub': 'Öffnet einen Speichern-Dialog statt direkt in den Ordner zu laden',
   'set.dlPopup': 'Download-Liste bei neuem Download zeigen',
@@ -55,6 +58,9 @@ registerStrings('en', {
   'dl.started': 'Download started',
   'dl.finished': 'Download finished',
   'dl.active': '{n} downloads running',
+  'dl.shot': 'Screenshot',
+  'dl.shotLong': 'Page screenshot',
+  'dl.shotNone': 'There is no web page to capture here',
   'set.dlAsk': 'Ask where to save each file',
   'set.dlAskSub': 'Opens a Save dialog instead of saving straight to the folder',
   'set.dlPopup': 'Show the download list on new downloads',
@@ -218,6 +224,19 @@ async function dlAct(id, act) {
   }
 }
 
+/* Screenshot of the visible page -> PNG in the download folder (and the list) */
+async function dlScreenshot() {
+  const t = getTab(activeId);
+  if (!t || !t.url || isInternalUrl(t.url)) { if (typeof privToast === 'function') privToast(tr('dl.shotNone'), 'err'); return; }
+  if (typeof closeMenu === 'function') closeMenu();
+  document.getElementById('island').blur();
+  try {
+    await call('tab_screenshot', { id: t.id, host: hostOf(t.url) });
+  } catch (err) {
+    if (typeof privToast === 'function') privToast(localizeError(err), 'err');
+  }
+}
+
 function setupDownloads() {
   applyI18n($dlPop);
   hydrateIcons($dlPop);
@@ -232,6 +251,10 @@ function setupDownloads() {
     else if (dls.get(id)?.state === 'done') dlAct(id, 'open');
   });
   $dlList.addEventListener('auxclick', (e) => { const row = e.target.closest('.dl-row'); if (row && e.button === 1) dlAct(Number(row.dataset.id), 'copy'); });
+  document.getElementById('ia-shot').addEventListener('click', (e) => { e.stopPropagation(); dlScreenshot(); });
+  document.getElementById('menu-shot').onclick = () => dlScreenshot();
+  document.getElementById('menu-dl').onclick = (e) => { e.stopPropagation(); dlOpen(); };
+  document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); dlScreenshot(); } });
   document.getElementById('dl-folder').onclick = () => invoke('download_show');
   document.getElementById('dl-clear').onclick = async () => {
     await invoke('dl_clear');
@@ -249,6 +272,8 @@ function setupDownloads() {
       dlUpsert(dl);
       if (popup) { if ($dlPop.hidden) dlOpen(true); }
     });
+    // Ctrl+J / Ctrl+Shift+S while the keyboard focus is inside a page (ctxmenu.rs)
+    onNative('dl-key', ({ payload: { kind } }) => { if (kind === 'shot') dlScreenshot(); else dlToggle(); });
     onNative('dl-removed', ({ payload: { id } }) => { dls.delete(id); dlRender(); });
     call('dl_list').then((list) => { (list || []).forEach((d) => dls.set(d.id, { ...d, speed: 0 })); dlSyncButton(); }).catch(() => {});
   } else if (new URLSearchParams(location.search).has('dl')) {

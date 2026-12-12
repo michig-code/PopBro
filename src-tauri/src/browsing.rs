@@ -499,6 +499,11 @@ pub fn download_target(app: &AppHandle, proposed: &std::path::Path) -> Option<st
         return None;
     }
     let name = proposed.file_name()?;
+    Some(download_target_in(&dir, name))
+}
+
+/// `dir/name`, or "name (1).ext", "name (2).ext", … if that already exists.
+pub fn download_target_in(dir: &std::path::Path, name: &std::ffi::OsStr) -> std::path::PathBuf {
     let mut target = dir.join(name);
     // don't overwrite: "file (1).ext", "file (2).ext", …
     let stem = target.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -508,7 +513,7 @@ pub fn download_target(app: &AppHandle, proposed: &std::path::Path) -> Option<st
         target = dir.join(format!("{stem} ({i}){ext}"));
         i += 1;
     }
-    Some(target)
+    target
 }
 
 /// Lock the vault after the configured idle time (no keyboard/mouse input).

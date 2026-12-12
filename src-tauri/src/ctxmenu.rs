@@ -449,6 +449,18 @@ mod win {
                     0x43 if ctrl_shift => Some("inspect"),  // C
                     _ => None,
                 };
+                // Ctrl+J (downloads) / Ctrl+Shift+S (screenshot) inside a page
+                let ctrl_only = key_down(VK_CONTROL.0) && !key_down(VK_SHIFT.0) && !key_down(VK_MENU.0);
+                let dl = match vk {
+                    0x4A if ctrl_only => Some("toggle"),
+                    0x53 if ctrl_shift => Some("shot"),
+                    _ => None,
+                };
+                if let Some(kind) = dl {
+                    args.SetHandled(true)?;
+                    crate::emit_ui(&a, &u, "dl-key", serde_json::json!({ "kind": kind }));
+                    return Ok(());
+                }
                 if let Some(panel) = panel {
                     args.SetHandled(true)?;
                     crate::emit_ui(&a, &u, "devtools-key", serde_json::json!({ "id": id, "panel": panel }));

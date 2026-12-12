@@ -696,6 +696,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         downloads::dl_action,
         downloads::dl_clear,
         downloads::dl_open,
+        downloads::tab_screenshot,
         import::import_detect,
         import::import_run,
         import::import_pick_file,
