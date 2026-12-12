@@ -1,7 +1,7 @@
 /* PopBro tab bar in the topbar: tab groups, drag & drop, narrow tabs, sleeping tabs. */
 
 .app { grid-template-columns: minmax(0, 1fr); }
-.topbar { --island-hole: 256px; min-width: 0; }
+.topbar { --island-hole: 256px; /* island width + 16px, set by island.js */ min-width: 0; }
 .topbar-right { flex-shrink: 0; } /* compact island (240px) + 8px air on each side */
 
 .tab { transition: background 0.2s, color 0.2s, width 0.3s, box-shadow 0.25s, margin 0.3s, opacity 0.2s; }

@@ -232,3 +232,30 @@ if (TAURI) {
   $island.addEventListener('focusin', () => set(true));
   $island.addEventListener('focusout', () => setTimeout(() => set(false), 0));
 })();
+
+/* Compact island: as wide as its content (site, badge, icons), animated;
+   the tab bar keeps a matching gap around it. */
+(() => {
+  const compact = $island.querySelector('.island-compact');
+  const topbar = document.querySelector('.topbar');
+  let last = 0;
+  const fit = () => {
+    let w = 0;
+    [...compact.children].forEach((c) => {
+      if (c.hidden || getComputedStyle(c).display === 'none') return;
+      w += c.classList.contains('island-text') ? Math.min(c.scrollWidth, 260) : c.getBoundingClientRect().width;
+      w += 8; // gap
+    });
+    w = Math.round(Math.min(440, Math.max(150, w - 8 + 36)));
+    if (Math.abs(w - last) < 2) return;
+    last = w;
+    $island.style.setProperty('--isl-w', `${w}px`);
+    topbar.style.setProperty('--island-hole', `${w + 16}px`);
+    if (typeof tabsLayout === 'function') tabsLayout();
+  };
+  const soon = () => requestAnimationFrame(fit);
+  new MutationObserver(soon).observe(compact, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  document.addEventListener('popbro-lang-change', soon);
+  if (document.fonts) document.fonts.ready.then(soon);
+  soon();
+})();
