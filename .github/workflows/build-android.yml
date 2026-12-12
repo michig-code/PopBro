@@ -82,6 +82,7 @@ jobs:
           # A browser must be able to open plain http:// pages.
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' src-tauri/gen/android/app/build.gradle.kts
           grep -n "usesCleartextTraffic" src-tauri/gen/android/app/build.gradle.kts || true
+          cat ci/incognito-keyboard.gradle.kts >> src-tauri/gen/android/app/build.gradle.kts
 
       - name: Build APK (arm64 phones + x86_64 emulator)
         working-directory: mobile
