@@ -457,6 +457,18 @@ mod win {
                     0x78 if !key_down(VK_CONTROL.0) && !key_down(VK_SHIFT.0) && !key_down(VK_MENU.0) => Some("reader"), // F9
                     _ => None,
                 };
+                // other browser shortcuts (new/close tab, address bar, private
+                // window, lock …) also work while a page has the focus
+                let shortcut = match vk {
+                    0x54 | 0x57 | 0x4C if ctrl_only => Some(format!("ctrl-{}", (vk as u8 as char).to_ascii_lowercase())),
+                    0x54 | 0x4E | 0x4C | 0x4F if ctrl_shift => Some(format!("ctrl-shift-{}", (vk as u8 as char).to_ascii_lowercase())),
+                    _ => None,
+                };
+                if let Some(kind) = shortcut {
+                    args.SetHandled(true)?;
+                    crate::emit_ui(&a, &u, "dl-key", serde_json::json!({ "kind": kind }));
+                    return Ok(());
+                }
                 if let Some(kind) = dl {
                     args.SetHandled(true)?;
                     crate::emit_ui(&a, &u, "dl-key", serde_json::json!({ "kind": kind }));

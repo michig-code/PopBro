@@ -272,7 +272,8 @@ function newTab(url = '') {
 }
 
 function activateTab(id) {
-  const switched = id !== activeId;
+  const switched = id !== activateTab.last; // newTab() sets activeId first
+  activateTab.last = id;
   activeId = id;
   // a popover is open: its still image showed the old tab, take a new one
   if (switched && holeEls.length) { const els = holeEls; holeEls = []; pageSnapHide(); setPageHoles(els); }
