@@ -27,6 +27,7 @@ mod private_net;
 mod private_rules;
 mod scriptguard;
 mod snapshot;
+mod speech;
 mod scriptguard_rules;
 mod siteinfo;
 mod tor;
@@ -704,6 +705,10 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         ai::ai_clear_key,
         ai::ai_chat,
         ai::ai_cancel,
+        speech::speech_supported,
+        speech::speech_start,
+        speech::speech_stop,
+        speech::speech_open_settings,
         aiweb::aiweb_show,
         aiweb::aiweb_set_bounds,
         aiweb::aiweb_hide_all,

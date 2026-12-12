@@ -239,6 +239,12 @@
             </div>
             <div class="ai-input-row">
               <textarea id="ai-input" rows="1" data-i18n-placeholder="ai.inputPlaceholder" spellcheck="false"></textarea>
+              <div class="ai-voice" id="ai-voice" aria-live="polite" hidden>
+                <span class="ai-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="ai-voice-text" id="ai-voice-text"><span class="fin"></span><span class="part"></span><span class="ai-voice-hint" data-i18n="ai.voiceListening"></span></span>
+                <span class="ai-voice-time" id="ai-voice-time">0:00</span>
+              </div>
+              <button class="ai-mic" id="ai-mic" type="button" data-i18n-title="ai.voice" hidden><span data-icon="mic"></span></button>
               <button class="ai-send" id="ai-send" type="button" data-i18n-title="ai.send"><span data-icon="send"></span></button>
             </div>
           </div>
@@ -651,6 +657,7 @@
   <script src="js/settings.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/aiweb.js"></script>
+  <script src="js/aivoice.js"></script>
   <script src="js/guard.js"></script>
   <script src="js/siteinfo.js"></script>
   <script src="js/ext.js"></script>

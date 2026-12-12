@@ -681,8 +681,8 @@ data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Test\"},{\"text\":\"
         assert!(c.headers.is_empty());
         assert!(build_request("compatible", "m", "ftp://x", None, "S", &t).is_err());
 
-        let g = build_request("gemini", "gemini-2.5-flash", "", Some("k"), "S", &t).unwrap();
-        assert!(g.url.ends_with("/models/gemini-2.5-flash:streamGenerateContent?alt=sse"));
+        let g = build_request("gemini", "gemini-3.5-flash-lite", "", Some("k"), "S", &t).unwrap();
+        assert!(g.url.ends_with("/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse"));
         assert_eq!(g.body["contents"][1]["role"], "model");
         assert!(build_request("gemini", "a/../b", "", Some("k"), "S", &t).is_err());
 
