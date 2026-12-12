@@ -283,6 +283,10 @@ mod win {
                 if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
                     return Ok(());
                 }
+                // "Schutz für diese Seite aus": no tracker blocking, no script guard.
+                if crate::siteinfo::shield_off(&app, &page) {
+                    return Ok(());
+                }
                 if st.enabled.load(Ordering::Relaxed) {
                     if let Some(host) = st.rules.should_block(&page, &uri) {
                         let resp = env.CreateWebResourceResponse(None, 403, w!("Blocked"), w!(""))?;

@@ -19,7 +19,7 @@
 //!
 //! All commands are async (sync ones would run on the main thread).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -184,6 +184,77 @@ pub fn popups_blocked(app: &AppHandle, tab: &TabRef) -> bool {
     url.and_then(|u| host_of(&u)).is_some_and(|h| site_decision(app, &h, "popups").as_deref() == Some("block"))
 }
 
+/* ------------------------------------------- per-site protection switch */
+
+/// Hosts with "Schutz für diese Seite aus" (site_perms[host].shield = "off").
+/// Read on every web request, so cached; None = not loaded yet.
+static SHIELD_OFF: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+pub fn shield_cache_reset() {
+    *SHIELD_OFF.lock().unwrap() = None;
+}
+
+/// Tracker blocker and script guard are turned off for the page `page_url`.
+pub fn shield_off(app: &AppHandle, page_url: &str) -> bool {
+    let Some(host) = host_of(page_url) else { return false };
+    let mut g = SHIELD_OFF.lock().unwrap();
+    if g.is_none() {
+        let set = vault::with_store(app, false, |s| match s.settings.get(SITE_PERMS) {
+            Some(Value::Object(m)) => m
+                .iter()
+                .filter(|(_, v)| v.get("shield").and_then(Value::as_str) == Some("off"))
+                .map(|(k, _)| k.clone())
+                .collect::<HashSet<String>>(),
+            _ => HashSet::new(),
+        });
+        match set {
+            Ok(set) => *g = Some(set),
+            Err(_) => return false, // locked: ask again later
+        }
+    }
+    g.as_ref().is_some_and(|s| s.contains(&host))
+}
+
+/// Is the protection turned off for `host`?
+#[tauri::command]
+pub async fn site_shield_get(app: AppHandle, host: String) -> bool {
+    shield_off(&app, &format!("https://{host}/"))
+}
+
+/// Turn tracker blocker + script guard off (or back on) for one site.
+#[tauri::command]
+pub async fn site_shield_set(app: AppHandle, webview: Webview, host: String, off: bool) -> Result<(), String> {
+    if crate::ctx_of(&webview)?.private.is_some() {
+        return Err("Private Fenster merken keine Entscheidungen".into());
+    }
+    if !valid_host(&host) {
+        return Err("Ungültige Angabe".into());
+    }
+    let res = vault::with_store(&app, true, |s| {
+        let mut all = match s.settings.get(SITE_PERMS) {
+            Some(Value::Object(m)) => m.clone(),
+            _ => Map::new(),
+        };
+        let mut site = match all.get(&host) {
+            Some(Value::Object(m)) => m.clone(),
+            _ => Map::new(),
+        };
+        if off {
+            site.insert("shield".into(), json!("off"));
+        } else {
+            site.remove("shield");
+        }
+        if site.is_empty() {
+            all.remove(&host);
+        } else if all.contains_key(&host) || all.len() < SITES_MAX {
+            all.insert(host.clone(), Value::Object(site));
+        }
+        s.settings.insert(SITE_PERMS.to_string(), Value::Object(all));
+    });
+    shield_cache_reset();
+    res
+}
+
 /* --------------------------------------------------------------- commands */
 
 #[derive(Serialize)]
@@ -265,11 +336,13 @@ pub async fn site_reset(app: AppHandle, webview: Webview, host: String) -> Resul
     if !valid_host(&host) {
         return Err("Ungültige Angabe".into());
     }
-    vault::with_store(&app, true, |s| {
+    let res = vault::with_store(&app, true, |s| {
         if let Some(Value::Object(m)) = s.settings.get_mut(SITE_PERMS) {
             m.remove(&host);
         }
-    })
+    });
+    shield_cache_reset();
+    res
 }
 
 /// Delete the cookies of the site's registrable domain and clear the

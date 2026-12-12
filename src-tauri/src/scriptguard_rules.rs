@@ -299,6 +299,31 @@ impl Acc {
     }
 }
 
+/// Big, well-known sites whose own (often heavily obfuscated anti-bot /
+/// telemetry) scripts kept tripping the behaviour heuristics (TikTok's
+/// security SDK reads keystrokes and talks to many own domains, YouTube /
+/// Instagram ship VM-style obfuscation...). On these pages and for scripts
+/// from these domains only hard signatures count (miners, clipboard swaps,
+/// ClickFix / scam texts); obfuscation, keylogger, skimmer and redirect
+/// heuristics are ignored. Registrable domains.
+const TRUSTED_SITES: &[&str] = &[
+    "tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "tiktokv.us", "tiktokv.eu", "tiktokw.us", "tiktokw.eu",
+    "ttwstatic.com", "byteoversea.com", "ibytedtos.com", "ibyteimg.com", "bytedance.com", "capcut.com",
+    "youtube.com", "ytimg.com", "googlevideo.com", "google.com", "google.de", "gstatic.com", "googleapis.com", "youtube-nocookie.com",
+    "instagram.com", "cdninstagram.com", "facebook.com", "facebook.net", "fbcdn.net", "whatsapp.com", "whatsapp.net", "threads.net",
+    "x.com", "twitter.com", "twimg.com", "reddit.com", "redditstatic.com", "redditmedia.com", "twitch.tv", "ttvnw.net", "jtvnw.net",
+    "discord.com", "discordapp.com", "netflix.com", "nflxext.com", "nflxvideo.net", "spotify.com", "scdn.co", "snapchat.com", "sc-static.net",
+    "pinterest.com", "pinimg.com", "linkedin.com", "licdn.com", "amazon.com", "amazon.de", "media-amazon.com", "ssl-images-amazon.com",
+    "microsoft.com", "live.com", "office.com", "bing.com", "msn.com", "apple.com", "icloud.com", "paypal.com", "ebay.com", "ebay.de",
+    "wikipedia.org", "github.com", "githubassets.com", "yahoo.com", "roblox.com", "rbxcdn.com", "steampowered.com", "steamcommunity.com",
+    "kick.com", "chatgpt.com", "openai.com", "claude.ai", "anthropic.com", "duckduckgo.com",
+];
+
+/// Page or script belongs to one of the big trusted sites.
+pub fn trusted_site(url: &str) -> bool {
+    host_of(url).is_some_and(|h| TRUSTED_SITES.contains(&registrable_domain(&h).as_str()))
+}
+
 const EXFIL: &[&str] = &["sendbeacon(", "newimage(", "newimage;", "xmlhttprequest", "fetch(", "newwebsocket(", ".ajax(", "$.post(", "$.get("];
 
 /// Scan one script body. `script_url` / `page_url` decide what counts as a
@@ -316,6 +341,7 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
     let has_exfil = has(&c, EXFIL);
     let image_beacon = has(&c, &["newimage(", "newimage;", "newimage)"]) && near(&c, ".src=", &["btoa(", "encodeuricomponent(json", "json.stringify("], 80);
     let mut a = Acc { findings: Vec::new() };
+    let trusted = trusted_site(page_url) || trusted_site(script_url);
 
     /* ---- obfuscation (amplifier; capped so it never blocks alone) ---- */
     if c.contains("eval(function(p,a,c,k,e,") {
@@ -470,6 +496,9 @@ pub fn scan_script(src: &str, script_url: &str, page_url: &str) -> Verdict {
         }
     }
 
+    if trusted {
+        a.findings.retain(|f| matches!(f.category, Category::Miner | Category::Clipboard | Category::Scam));
+    }
     finish(a)
 }
 
