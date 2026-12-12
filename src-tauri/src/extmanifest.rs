@@ -15,6 +15,8 @@ pub struct ManifestInfo {
     pub permissions: Vec<String>,
     pub host_permissions: Vec<String>,
     pub options_page: Option<String>,
+    /// Toolbar popup page (action / browser_action / page_action default_popup).
+    pub popup: Option<String>,
     /// Relative path of the largest declared icon.
     pub icon: Option<String>,
     pub default_locale: Option<String>,
@@ -75,6 +77,11 @@ pub fn parse_manifest(json: &str) -> Result<ManifestInfo, String> {
         .or_else(|| o.get("options_page").and_then(Value::as_str))
         .map(|s| s.trim_start_matches('/').to_string())
         .filter(|s| !s.is_empty() && !s.contains(".."));
+    let popup = ["action", "browser_action", "page_action"]
+        .iter()
+        .find_map(|k| o.get(*k).and_then(|a| a.get("default_popup")).and_then(Value::as_str))
+        .map(|s| s.trim_start_matches('/').to_string())
+        .filter(|s| !s.is_empty() && !s.contains(".."));
     let icon = largest_icon(o.get("icons"))
         .or_else(|| largest_icon(o.get("action").and_then(|a| a.get("default_icon"))))
         .or_else(|| largest_icon(o.get("browser_action").and_then(|a| a.get("default_icon"))))
@@ -87,6 +94,7 @@ pub fn parse_manifest(json: &str) -> Result<ManifestInfo, String> {
         permissions,
         host_permissions,
         options_page,
+        popup,
         icon,
         default_locale: o.get("default_locale").and_then(Value::as_str).map(str::to_string),
         key: o.get("key").and_then(Value::as_str).map(str::to_string),

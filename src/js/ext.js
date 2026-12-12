@@ -104,11 +104,15 @@ function extRender() {
   extBind(body);
 }
 
+function extPopAttr(e) {
+  return e.popup && e.web_id && e.enabled ? ` data-act="popup" style="cursor:pointer" title="${extEsc(t('ext.openPopup'))}"` : '';
+}
+
 function extListHtml() {
   const rows = ext.list.map((e) => `
     <div class="ext-row${e.enabled ? '' : ' off'}" data-id="${extEsc(e.id)}">
-      <div class="ext-ico">${extIconHtml(e)}</div>
-      <div class="ext-main">
+      <div class="ext-ico"${extPopAttr(e)}>${extIconHtml(e)}</div>
+      <div class="ext-main"${extPopAttr(e)}>
         <b title="${extEsc(e.name)}">${extEsc(e.name)}</b>
         <small>v${extEsc(e.version)}${e.manifest_version === 2 ? ` · <em class="ext-mv2" title="${extEsc(t('ext.mv2tip'))}">MV2</em>` : ''}${e.enabled ? '' : ` · ${extEsc(t('ext.off'))}`}</small>
       </div>
@@ -257,6 +261,11 @@ function extBind(body) {
         if (act === 'store') { ext.view = 'store'; ext.error = ext.notice = ''; extRender(); return setTimeout(() => body.querySelector('#ext-store-input')?.focus(), 30); }
         if (act === 'crx' || act === 'folder') return extPickAndStage(act);
         if (act === 'commit') return extCommit();
+        if (act === 'popup') {
+          const e = ext.list.find((x) => x.id === id);
+          if (e) extPopupOpen(e);
+          return;
+        }
         if (act === 'options') {
           const e = ext.list.find((x) => x.id === id);
           if (e) { extClose(); newTab(`chrome-extension://${e.web_id}/${e.options_page}`); }
@@ -276,6 +285,22 @@ function extBind(body) {
       });
     }
   });
+}
+
+/* Extension toolbar popup (e.g. Bitwarden login) in an overlay webview under the puzzle button. */
+let extPopupShown = false;
+async function extPopupOpen(e) {
+  extClose();
+  const r = document.getElementById('btn-ext').getBoundingClientRect();
+  try {
+    await extCall('ext_popup_open', { webId: e.web_id, page: e.popup, x: Math.round(r.right), y: Math.round(r.bottom + 8) });
+    extPopupShown = true;
+  } catch (err) { console.warn('ext popup', err); }
+}
+function extPopupClose() {
+  if (!extPopupShown) return;
+  extPopupShown = false;
+  extCall('ext_popup_close').catch(() => {});
 }
 
 function extOpen() {
@@ -303,12 +328,14 @@ function setupExt() {
   if (!btn || !$extPop) return;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (extPopupShown) { extPopupClose(); return; }
     if ($extPop.hidden) extOpen(); else extClose();
   });
   document.addEventListener('click', (e) => {
     if (!$extPop.hidden && !e.composedPath().includes($extPop)) extClose(); // path: the target may have been re-rendered away
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') extClose(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { extClose(); extPopupClose(); } });
+  document.addEventListener('mousedown', (e) => { if (!e.composedPath().includes(btn)) extPopupClose(); });
   document.addEventListener('popbro-lang-change', () => { if (!$extPop.hidden) extRender(); });
   // "Add to PopBro" button on a Chrome Web Store page: open the panel with the install preview.
   if (TAURI && typeof onNative === 'function') {

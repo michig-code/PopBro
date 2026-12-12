@@ -30,6 +30,7 @@ registerStrings('en', {
   'ext.off': 'off',
   'ext.enable': 'Turn on',
   'ext.disable': 'Turn off',
+  'ext.openPopup': 'Open popup',
   'ext.options': 'Options',
   'ext.remove': 'Remove',
   'ext.removeSure': 'Click again to remove',
