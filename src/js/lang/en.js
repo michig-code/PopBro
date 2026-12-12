@@ -135,6 +135,7 @@ registerStrings('en', {
   'menu.lock': 'Lock now',
   'menu.logs': 'Open log folder',
   'menu.fullscreen': 'Full screen',
+  'menu.game': 'Mini game: Signal Hop',
   'fs.hint': 'Press F11 or Esc to exit',
   'menu.lockKbd': 'Ctrl+Shift+L',
   'menu.changePw': 'Change password',

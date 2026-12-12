@@ -404,13 +404,14 @@ pub fn blocks_insecure(app: &AppHandle, n: u32, uri: &str) -> bool {
 }
 
 /// NavigationCompleted of a private tab (Windows hook).
+/// Returns true when the HTTPS-only interstitial was shown for it.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn nav_completed(app: &AppHandle, tab: &TabRef, success: bool, cancelled: bool, http_status: i32, source: &str) {
-    let Some(n) = tab.private else { return };
+pub(crate) fn nav_completed(app: &AppHandle, tab: &TabRef, success: bool, cancelled: bool, http_status: i32, source: &str) -> bool {
+    let Some(n) = tab.private else { return false };
     let failed = {
         let mut g = state(app).wins.lock().unwrap();
-        let Some(w) = g.get_mut(&n) else { return };
-        let Some((http, https)) = w.upgraded.get(&tab.id).cloned() else { return };
+        let Some(w) = g.get_mut(&n) else { return false };
+        let Some((http, https)) = w.upgraded.get(&tab.id).cloned() else { return false };
         let same = source.starts_with("https://") && host_of(source) == host_of(&https);
         if success {
             w.upgraded.remove(&tab.id);
@@ -424,8 +425,12 @@ fn nav_completed(app: &AppHandle, tab: &TabRef, success: bool, cancelled: bool, 
             None
         }
     };
-    if let Some(http) = failed {
-        emit_https_failed(app, tab, &http);
+    match failed {
+        Some(http) => {
+            emit_https_failed(app, tab, &http);
+            true
+        }
+        None => false,
     }
 }
 
@@ -750,13 +755,10 @@ pub async fn private_tor_new_identity(app: AppHandle, webview: Webview) -> Resul
 #[cfg(windows)]
 pub mod win {
     use super::*;
-    use tauri::webview::PlatformWebview;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2Cookie, ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2_2,
-        COREWEBVIEW2_COOKIE_SAME_SITE_KIND, COREWEBVIEW2_WEB_ERROR_STATUS,
-        COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED,
+        ICoreWebView2Cookie, ICoreWebView2_2, COREWEBVIEW2_COOKIE_SAME_SITE_KIND,
     };
-    use webview2_com::{take_pwstr, GetCookiesCompletedHandler, NavigationCompletedEventHandler};
+    use webview2_com::{take_pwstr, GetCookiesCompletedHandler};
     use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 
     const COOKIE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -768,38 +770,6 @@ pub mod win {
         } else {
             String::new()
         }
-    }
-
-    /// Watch NavigationCompleted to detect failed HTTPS upgrades.
-    pub fn hook_navigation(app: &AppHandle, tab: &TabRef, w: &PlatformWebview) -> windows::core::Result<()> {
-        let (app, tab) = (app.clone(), tab.clone());
-        unsafe {
-            let core = w.controller().CoreWebView2()?;
-            let handler = NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
-                let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
-                let mut ok = BOOL(0);
-                args.IsSuccess(&mut ok)?;
-                let mut status = COREWEBVIEW2_WEB_ERROR_STATUS(0);
-                let _ = args.WebErrorStatus(&mut status);
-                let mut http = 0i32;
-                if let Ok(a2) = args.cast::<ICoreWebView2NavigationCompletedEventArgs2>() {
-                    let _ = a2.HttpStatusCode(&mut http);
-                }
-                let src = read(|p| sender.Source(p));
-                nav_completed(
-                    &app,
-                    &tab,
-                    ok.as_bool(),
-                    status == COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED,
-                    http,
-                    &src,
-                );
-                Ok(())
-            }));
-            let mut token = 0i64;
-            core.add_NavigationCompleted(&handler, &mut token)?;
-        }
-        Ok(())
     }
 
     unsafe fn to_data(c: &ICoreWebView2Cookie) -> pr::CookieData {

@@ -16,6 +16,7 @@ mod ext;
 mod extmanifest;
 mod frame;
 mod netchain;
+mod neterror;
 mod omni;
 mod paths;
 mod perf;
@@ -219,7 +220,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
                 &a_load,
                 &t_load.ui,
                 "tab-url",
-                serde_json::json!({ "id": t_load.id, "url": payload.url().as_str() }),
+                serde_json::json!({ "id": t_load.id, "url": neterror::display_url(&t_load.label, payload.url().as_str()) }),
             );
             emit_ui(
                 &a_load,
@@ -257,7 +258,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
                 &a_nav,
                 &t_nav.ui,
                 "tab-url",
-                serde_json::json!({ "id": t_nav.id, "url": u.as_str() }),
+                serde_json::json!({ "id": t_nav.id, "url": neterror::display_url(&t_nav.label, u.as_str()) }),
             );
             siteinfo::note_url(&a_nav, &t_nav, u.as_str());
             matches!(u.scheme(), "http" | "https" | "about" | "blob" | "data")
@@ -313,6 +314,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
         .map_err(|e| e.to_string())?;
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
+    neterror::install(app, &tab, &webview);
     ctxmenu::install(app, ctx, Some(id), &webview);
     downloads::install(app, ctx, &webview);
     perf::install(app, &tab, &webview);
@@ -422,6 +424,20 @@ async fn open_in_tab(app: &AppHandle, ctx: &WinCtx, id: u32, u: Url) -> Result<(
     }
 }
 
+/// popbro://game: the mini game of the error pages, in a tab of its own.
+async fn open_game(app: &AppHandle, ctx: &WinCtx, id: u32) -> Result<(), String> {
+    let _one = create_lock(app).await;
+    let wv = match app.get_webview(&ctx.tab_label(id)) {
+        Some(wv) => wv,
+        None => {
+            let wv = create_tab_webview(app, ctx, id, Url::parse("about:blank").unwrap())?;
+            apply_desired(app, ctx, id);
+            wv
+        }
+    };
+    neterror::show_game(&wv)
+}
+
 // Commands that create webviews MUST be async: Tauri runs sync commands on the
 // main thread inside a WebView2 callback, and creating a WebView2 controller
 // there deadlocks the whole app (wry#583) — the "everything hangs" bug.
@@ -430,6 +446,9 @@ async fn tab_create(app: AppHandle, webview: Webview, id: u32, url: String) -> R
     let ctx = ctx_of(&webview)?;
     if url.is_empty() || url == "popbro://newtab" {
         return Ok(()); // start page is rendered by the UI itself
+    }
+    if url == neterror::GAME_URL {
+        return open_game(&app, &ctx, id).await;
     }
     let u = parse_web_url(&url)?;
     if ctx.private.is_some() {
@@ -441,6 +460,9 @@ async fn tab_create(app: AppHandle, webview: Webview, id: u32, url: String) -> R
 #[tauri::command]
 async fn tab_navigate(app: AppHandle, webview: Webview, id: u32, url: String) -> Result<(), String> {
     let ctx = ctx_of(&webview)?;
+    if url == neterror::GAME_URL {
+        return open_game(&app, &ctx, id).await;
+    }
     let u = parse_web_url(&url)?;
     if ctx.private.is_some() {
         return private::navigate_tab(&app, &ctx, id, u).await;
@@ -471,7 +493,11 @@ fn tab_reader(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
 
 #[tauri::command]
 fn tab_back(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
-    with_tab(&app, &webview, id, |wv| wv.eval("history.back()"))
+    // own error page: skip WebView2's error entry below it too
+    with_tab(&app, &webview, id, |wv| match neterror::current(wv.label()) {
+        Some(s) if !s.game => wv.eval("history.go(-2)"),
+        _ => wv.eval("history.back()"),
+    })
 }
 
 #[tauri::command]
@@ -481,7 +507,18 @@ fn tab_forward(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> 
 
 #[tauri::command]
 fn tab_reload(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
-    with_tab(&app, &webview, id, |wv| wv.reload())
+    // our own error / game page: reload what it stands for
+    with_tab(&app, &webview, id, |wv| match neterror::current(wv.label()) {
+        Some(s) if s.game => {
+            let _ = neterror::show_game(wv);
+            Ok(())
+        }
+        Some(s) => match Url::parse(&s.url) {
+            Ok(u) => wv.navigate(u),
+            Err(_) => wv.reload(),
+        },
+        None => wv.reload(),
+    })
 }
 
 #[tauri::command]
