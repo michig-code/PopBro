@@ -12,6 +12,12 @@ registerStrings('de', {
   'isl.unmute': 'Ton an',
   'isl.playing': 'Spielt Audio',
   'isl.mutedTab': 'Stummgeschaltet',
+  'pw.save': 'Passwort speichern?',
+  'pw.update': 'Passwort aktualisieren?',
+  'pw.yes': 'Speichern',
+  'pw.yesUpdate': 'Aktualisieren',
+  'pw.no': 'Nein',
+  'pw.saved': 'Passwort gespeichert',
 });
 registerStrings('en', {
   'isl.copyLink': 'Copy link',
@@ -24,6 +30,12 @@ registerStrings('en', {
   'isl.unmute': 'Unmute',
   'isl.playing': 'Playing audio',
   'isl.mutedTab': 'Muted',
+  'pw.save': 'Save password?',
+  'pw.update': 'Update password?',
+  'pw.yes': 'Save',
+  'pw.yesUpdate': 'Update',
+  'pw.no': 'No',
+  'pw.saved': 'Password saved',
 });
 Object.assign(POPBRO_ICONS, {
   volume: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -40,6 +52,7 @@ const $island = document.getElementById('island');
 const $ia = document.getElementById('island-activity');
 let iaTimer = 0;
 let iaAction = null;
+let iaAlt = null;
 
 /* A short notice that drops out of the island: { icon, text, sub, color, action: { label, run }, ms } */
 function islandActivity(o) {
@@ -56,6 +69,11 @@ function islandActivity(o) {
   iaAction = o.action ? o.action.run : null;
   btn.textContent = o.action ? o.action.label : '';
   btn.hidden = !o.action;
+  const alt = $ia.querySelector('.ia-alt');
+  if (iaAlt) { const f = iaAlt; iaAlt = null; f(); } // an unanswered older second choice counts as "no"
+  iaAlt = o.alt ? o.alt.run : null;
+  alt.textContent = o.alt ? o.alt.label : '';
+  alt.hidden = !o.alt;
   $island.classList.remove('activity');
   void $island.offsetWidth;
   $island.classList.add('activity');
@@ -66,17 +84,39 @@ function islandActivityEnd() {
   clearTimeout(iaTimer);
   $island.classList.remove('activity');
   iaAction = null;
+  if (iaAlt) { const f = iaAlt; iaAlt = null; f(); }
 }
 
-$ia.querySelector('.ia-action').addEventListener('click', (e) => {
+$ia.querySelector('.ia-action:not(.ia-alt)').addEventListener('click', (e) => {
   e.stopPropagation();
   const run = iaAction;
+  iaAlt = null;
   islandActivityEnd();
   if (run) run();
 });
 // hovering a notice keeps it open; leaving lets it fade shortly after
 $island.addEventListener('mouseenter', () => { if ($island.classList.contains('activity')) clearTimeout(iaTimer); });
 $island.addEventListener('mouseleave', () => { if ($island.classList.contains('activity')) iaTimer = setTimeout(islandActivityEnd, 1500); });
+
+$ia.querySelector('.ia-alt').addEventListener('click', (e) => {
+  e.stopPropagation();
+  iaAction = null;
+  islandActivityEnd(); // runs the second choice
+});
+
+/* Save prompt after a login in a page (pwfill.rs): Save / No in the island. */
+if (TAURI) onNative('pw-offer', ({ payload: { id, origin, username, update } }) => {
+  const answer = (choice) => invoke('pw_offer_answer', { id, choice }).then(() => {
+    if (choice === 'save') islandActivity({ icon: 'check', text: tr('pw.saved'), sub: hostOf(origin) });
+  }).catch(() => {});
+  islandActivity({
+    icon: 'key', text: tr(update ? 'pw.update' : 'pw.save'),
+    sub: [username, hostOf(origin)].filter(Boolean).join(' · '),
+    action: { label: tr(update ? 'pw.yesUpdate' : 'pw.yes'), run: () => answer('save') },
+    alt: { label: tr('pw.no'), run: () => answer('no') },
+    ms: 15000,
+  });
+});
 
 /* ---------- Loading bar + media (called on every renderTabs via syncIsland) ---------- */
 function syncIsland() {
