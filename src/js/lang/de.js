@@ -135,6 +135,7 @@ registerStrings('de', {
   'menu.lock': 'Jetzt sperren',
   'menu.logs': 'Protokoll-Ordner öffnen',
   'menu.fullscreen': 'Vollbild',
+  'menu.game': 'Minispiel: Signal Hop',
   'fs.hint': 'F11 oder Esc zum Beenden',
   'menu.lockKbd': 'Strg+Shift+L',
   'menu.changePw': 'Passwort ändern',

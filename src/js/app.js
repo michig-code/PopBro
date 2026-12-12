@@ -165,6 +165,7 @@ function normalizeInput(raw) {
   if (!s) return '';
   if (/^https?:\/\//i.test(s)) return s;
   if (!IS_PRIVATE && /^popbro:\/\/settings\b/i.test(s)) return SETTINGS_URL;
+  if (/^popbro:\/\/game\/?$/i.test(s)) return GAME_URL;
   if (!/\s/.test(s) && /\./.test(s)) return 'https://' + s;
   if (!/\s/.test(s) && /^localhost(:\d+)?(\/|$)/i.test(s)) return 'http://' + s;
   return typeof searchUrlFor === 'function' ? searchUrlFor(s) : 'https://duckduckgo.com/?q=' + encodeURIComponent(s);
@@ -176,6 +177,10 @@ function setFavicon(el, t) {
   const fav = el.querySelector('.favicon');
   // private windows never fetch favicons: the UI webview is not behind the
   // private proxy, the lookup would reveal the visited host
+  if (t.url === GAME_URL) {
+    if (fav.dataset.icon !== 'play') { fav.dataset.host = ''; fav.dataset.icon = 'play'; fav.innerHTML = popbroIcon('play'); }
+    return;
+  }
   if (isInternalUrl(t.url)) {
     if (fav.dataset.icon !== 'gear') { fav.dataset.host = ''; fav.dataset.icon = 'gear'; fav.innerHTML = popbroIcon('gear'); }
     return;
@@ -1000,6 +1005,7 @@ function setupMenu() {
   $('#menu-logs').onclick = () => { closeMenu(); invoke('open_log_folder'); };
   $('#menu-fullscreen').onclick = () => { closeMenu(); setAppFullscreen(!appFs); };
   $('#menu-settings').onclick = () => { closeMenu(); openSettings('general'); };
+  $('#menu-game').onclick = () => { closeMenu(); const t = getTab(activeId); if (t && !t.url) navigate(GAME_URL); else newTab(GAME_URL); };
   $('#menu-history').onclick = () => { closeMenu(); openSettings('history'); };
   $('#menu-import').onclick = () => { closeMenu(); openSettings('import'); };
   $('#menu-bm-all').onclick = () => { closeMenu(); openSettings('bookmarks'); };

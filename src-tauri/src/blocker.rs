@@ -194,11 +194,6 @@ pub fn install(app: &AppHandle, tab: &TabRef, webview: &Webview) {
             if let Err(e) = win::hook(&app, &tab, &w) {
                 crate::diag::log(format!("blocker: hook failed for {}: {e}", tab.label));
             }
-            if tab.private.is_some() {
-                if let Err(e) = crate::private::win::hook_navigation(&app, &tab, &w) {
-                    crate::diag::log(format!("private: navigation hook failed for {}: {e}", tab.label));
-                }
-            }
         });
         if let Err(e) = res {
             crate::diag::log(format!("blocker: with_webview failed: {e}"));

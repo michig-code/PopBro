@@ -31,7 +31,9 @@ function searchUrlFor(q) {
   return tpl.replace('%s', encodeURIComponent(q));
 }
 
-function isInternalUrl(url) { return typeof url === 'string' && url.startsWith('popbro://'); }
+// popbro://game is a real tab page (error-page mini game), not a UI page
+const GAME_URL = 'popbro://game';
+function isInternalUrl(url) { return typeof url === 'string' && url.startsWith('popbro://') && url !== GAME_URL; }
 
 async function loadPrefs() {
   try { pbPrefs = (await call('settings_get')) || {}; } catch { pbPrefs = {}; }
