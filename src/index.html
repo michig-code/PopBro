@@ -435,7 +435,16 @@
   <div class="menu-pop" id="menu" hidden>
     <div class="menu-head"><span data-icon="palette"></span><span data-i18n="menu.design">Design</span></div>
     <div class="menu-themes" id="theme-picker"></div>
-    <button class="menu-item lang-row" id="menu-lang" type="button" aria-expanded="false">
+    <div class="menu-sep"></div>
+    <button class="menu-item" id="menu-bm-all"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span><kbd>Strg+Shift+O</kbd></button>
+    <button class="menu-item" id="menu-history"><span data-icon="tabs"></span><span data-i18n="set.sec.history">Verlauf</span><kbd>Strg+H</kbd></button>
+    <button class="menu-item" id="menu-dl" type="button"><span data-icon="download"></span><span data-i18n="dl.title">Downloads</span><kbd>Strg+J</kbd></button>
+    <div class="menu-sep"></div>
+    <button class="menu-item" id="menu-private"><span data-icon="mask"></span><span data-i18n="private.newWindow">Neues privates Fenster</span><kbd data-i18n="private.newKbd">Strg+Shift+N</kbd></button>
+    <button class="menu-item" id="menu-fullscreen"><span data-icon="expand"></span><span data-i18n="menu.fullscreen">Vollbild</span><kbd>F11</kbd></button>
+    <button class="menu-item" id="menu-settings"><span data-icon="gear"></span><span data-i18n="set.title">Einstellungen</span><kbd>Strg+,</kbd></button>
+    <button class="menu-item" id="menu-lock"><span data-icon="lock"></span><span data-i18n="menu.lock">Jetzt sperren</span><kbd data-i18n="menu.lockKbd">Strg+Shift+L</kbd></button>
+    <button class="menu-hide menu-item lang-row" id="menu-lang" type="button" aria-expanded="false">
       <span data-icon="globe"></span><span data-i18n="menu.language">Sprache</span>
       <span class="lang-current" id="lang-current"></span><span class="lang-chev" data-icon="forward"></span>
     </button>
@@ -443,25 +452,18 @@
       <label class="lang-search"><span data-icon="search"></span><input id="lang-filter" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="menu.langSearch" /></label>
       <div class="lang-list" id="lang-list" role="listbox"></div>
     </div>
-    <div class="menu-sep"></div>
-    <div class="menu-head"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
-    <div class="menu-bookmarks" id="menu-bookmarks"></div>
-    <button class="menu-item menu-sub" id="menu-bm-all"><span data-icon="bookmark"></span><span data-i18n="set.bmAll">Alle Lesezeichen verwalten</span><kbd>Strg+Shift+O</kbd></button>
-    <div class="menu-sep"></div>
-    <button class="menu-item" id="menu-fullscreen"><span data-icon="expand"></span><span data-i18n="menu.fullscreen">Vollbild</span><kbd>F11</kbd></button>
-    <button class="menu-item" id="menu-settings"><span data-icon="gear"></span><span data-i18n="set.title">Einstellungen</span><kbd>Strg+,</kbd></button>
-    <button class="menu-item" id="menu-history"><span data-icon="tabs"></span><span data-i18n="set.sec.history">Verlauf</span><kbd>Strg+H</kbd></button>
-    <button class="menu-item" id="menu-dl" type="button"><span data-icon="download"></span><span data-i18n="dl.title">Downloads</span><kbd>Strg+J</kbd></button>
-    <button class="menu-item" id="menu-reader" type="button"><span data-icon="reader"></span><span data-i18n="rd.title">Lesemodus</span><kbd>F9</kbd></button>
-    <button class="menu-item" id="menu-shot" type="button"><span data-icon="camera"></span><span data-i18n="dl.shotLong">Screenshot der Seite</span><kbd>Strg+Shift+S</kbd></button>
-    <button class="menu-item" id="menu-game" type="button"><span data-icon="play"></span><span data-i18n="menu.game">Minispiel</span></button>
-    <button class="menu-item normal-only" id="menu-perf" type="button"><span data-icon="gauge"></span><span data-i18n="perf.title">Leistung</span></button>
-    <button class="menu-item" id="menu-import"><span data-icon="vault"></span><span data-i18n="set.menuImport">Browserdaten importieren</span></button>
-    <div class="menu-sep"></div>
-    <button class="menu-item" id="menu-private"><span data-icon="mask"></span><span data-i18n="private.newWindow">Neues privates Fenster</span><kbd data-i18n="private.newKbd">Strg+Shift+N</kbd></button>
-    <button class="menu-item" id="menu-lock"><span data-icon="lock"></span><span data-i18n="menu.lock">Jetzt sperren</span><kbd data-i18n="menu.lockKbd">Strg+Shift+L</kbd></button>
+    <div class="menu-sep menu-hide"></div>
+    <div class="menu-head menu-hide"><span data-icon="bookmark"></span><span data-i18n="menu.bookmarks">Lesezeichen</span></div>
+    <div class="menu-hide menu-bookmarks" id="menu-bookmarks"></div>
+    <div class="menu-sep menu-hide"></div>
+    <button class="menu-hide menu-item" id="menu-reader" type="button"><span data-icon="reader"></span><span data-i18n="rd.title">Lesemodus</span><kbd>F9</kbd></button>
+    <button class="menu-hide menu-item" id="menu-shot" type="button"><span data-icon="camera"></span><span data-i18n="dl.shotLong">Screenshot der Seite</span><kbd>Strg+Shift+S</kbd></button>
+    <button class="menu-hide menu-item" id="menu-game" type="button"><span data-icon="play"></span><span data-i18n="menu.game">Minispiel</span></button>
+    <button class="menu-hide menu-item normal-only" id="menu-perf" type="button"><span data-icon="gauge"></span><span data-i18n="perf.title">Leistung</span></button>
+    <button class="menu-hide menu-item" id="menu-import"><span data-icon="vault"></span><span data-i18n="set.menuImport">Browserdaten importieren</span></button>
+    <div class="menu-sep menu-hide"></div>
     <div class="menu-msg menu-note" id="menu-msg" role="status"></div>
-    <button class="menu-item" id="menu-pw"><span data-icon="key"></span><span data-i18n="menu.changePw">Passwort ändern</span></button>
+    <button class="menu-hide menu-item" id="menu-pw"><span data-icon="key"></span><span data-i18n="menu.changePw">Passwort ändern</span></button>
     <form class="menu-form" id="pw-form" hidden>
       <input type="password" id="pw-old" placeholder="Aktuelles Passwort" data-i18n-placeholder="pw.old" autocomplete="off" />
       <input type="password" id="pw-new" placeholder="Neues Passwort (min. 8 Zeichen)" data-i18n-placeholder="pw.new" autocomplete="off" />
@@ -472,8 +474,8 @@
         <button type="submit" class="menu-btn" id="pw-submit"><span class="btn-text" data-i18n="pw.submit">Ändern</span><span class="spinner"></span></button>
       </div>
     </form>
-    <div class="menu-sep"></div>
-    <button class="menu-item" id="menu-logs"><span data-icon="doc"></span><span data-i18n="menu.logs">Protokoll-Ordner öffnen</span></button>
+    <div class="menu-sep menu-hide"></div>
+    <button class="menu-hide menu-item" id="menu-logs"><span data-icon="doc"></span><span data-i18n="menu.logs">Protokoll-Ordner öffnen</span></button>
   </div>
 
   <!-- Lock screen: shown before anything else until the vault is unlocked -->

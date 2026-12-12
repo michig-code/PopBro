@@ -645,7 +645,6 @@ html.private .start-date { margin-bottom: 10px; }
 .pg-note { margin-top: 14px; font-size: 11px; color: var(--text-dim); opacity: 0.85; }
 
 /* ---------- island notification (cookie import result) ---------- */
-html.private .dynamic-island:not(.grow) { width: 300px; }
 .dynamic-island.noting:not(.grow) { width: 400px; }
 .island-note {
   position: absolute;
