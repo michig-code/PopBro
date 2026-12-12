@@ -463,6 +463,7 @@ onNative('back', async () => {
   if (!$('#edit').hidden) return closeEditor();
   if ($('#island').classList.contains('open')) return closeIsland();
   if (S.sheet) return closeSheet();
+  if (window.findOpen && window.findOpen()) return window.closeFind();
   if (await goBack()) return;
   invoke('app_exit').catch(() => {});
 });
@@ -858,7 +859,6 @@ onNative('crashed', (d) => {
   toast(tr('toast.crashed'));
   showActive();
 });
-onNative('download', (d) => toast(d.error ? tr('toast.downloadFailed') : tr('toast.download', { name: d.name })));
 onNative('filechooser', () => invoke('pick_files').catch(() => {}));
 onNative('fullscreen', (d) => document.body.classList.toggle('fullscreen', !!d.on));
 onNative('lifecycle', (d) => {

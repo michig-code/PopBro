@@ -91,6 +91,7 @@ pub fn run() {
             tabs::share_url,
             tabs::pick_files,
             tabs::clear_browsing_data,
+            tabs::native_call,
             ai::ai_get_config,
             ai::ai_set_config,
             ai::ai_set_key,

@@ -186,6 +186,17 @@ const mock = {
         setTimeout(step, 300);
         return { page: { title: 'Pop!_OS', url: 'https://system76.com/pop/', chars: 4200 } };
       }
+      case 'native_call':
+        if (a.cmd === 'downloadsList') {
+          return {
+            items: [
+              { id: 'm1', name: 'PopBro-Handbuch.pdf', status: 'done', total: 2400000, done: 2400000, kind: 'dm', private: false },
+              { id: 'm2', name: 'urlaub-fotos.zip', status: 'running', total: 84000000, done: 52000000, kind: 'saf', private: false },
+              { id: 'm3', name: 'setup.exe', status: 'failed', total: 0, done: 0, kind: 'dm', private: true },
+            ],
+          };
+        }
+        return null;
       default:
         return null;
     }

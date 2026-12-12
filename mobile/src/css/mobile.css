@@ -548,3 +548,59 @@ body.private .addr-icon { color: #c4a7ff; }
 #mock-page .mp-card { height: 90px; border-radius: 14px; background: linear-gradient(135deg, #e6f7f6, #fdf0e4); }
 #mock-page .mp-card.wide { grid-column: 1 / -1; height: 120px; background: linear-gradient(135deg, #48b9c7, #94ebeb); }
 #mock-page.frozen { z-index: 0; transform: scale(.96); filter: blur(2px) brightness(.8); transition: transform .35s var(--ease), filter .35s; }
+
+/* ------------------------------------------------------------ downloads, find, long-press menu */
+.island { position: relative; }
+.island.dl::after {
+  content: ''; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2.5px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2)) left / var(--dlp, 30%) 100% no-repeat, rgba(255, 255, 255, .12);
+  transition: background-size .4s var(--ease);
+}
+.island.open::after { display: none; }
+.island.notice .isl-icon, .island.dl .isl-icon { color: var(--accent-2); }
+.island.notice { min-width: 200px; }
+
+.menu-grid button:disabled { opacity: .4; }
+.zoom-ico { font-size: 21px; font-weight: 700; color: var(--icon); line-height: 23px; height: 23px; }
+.zoom-ico small { font-size: 13px; }
+
+.head-links { display: flex; gap: 14px; }
+.dl-ext {
+  width: 42px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .3px; color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.dl-item.failed .dl-ext, .dl-item.canceled .dl-ext { background: var(--hover); color: var(--text-dim); }
+.dl-item .sg-txt { flex: 1; }
+.dl-bar { display: block; height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; margin-top: 5px; }
+.dl-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s var(--ease); }
+.dl-bar.indet i { animation: dlindet 1.2s linear infinite; }
+@keyframes dlindet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+.dl-card { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 20px; background: var(--tab-bg); margin-bottom: 8px; }
+.dl-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dl-meta input { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--glass-border); color: var(--text); font: inherit; font-size: 15px; padding: 4px 0; outline: none; }
+.dl-meta small { font-size: 12px; color: var(--text-dim); }
+.dl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+.dl-btns .pill { height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#sheet-dlask .link { align-self: center; padding: 8px 16px; }
+
+.ctx-head { display: flex; align-items: center; gap: 12px; padding: 2px 2px 10px; border-bottom: 1px solid var(--glass-border); margin-bottom: 6px; }
+.ctx-head .fav-ico { width: 42px; height: 42px; border-radius: 14px; flex: none; }
+.ctx-img { width: 52px; height: 52px; border-radius: 14px; flex: none; background: var(--hover) center / cover no-repeat; }
+.ctx-list { display: flex; flex-direction: column; }
+.ctx-list button { display: flex; align-items: center; gap: 14px; padding: 12px 6px; border-radius: 14px; font-size: 15px; text-align: left; }
+.ctx-list button:active { background: var(--hover); }
+.ctx-list [data-icon] { font-size: 20px; color: var(--icon); display: grid; }
+
+.findbar { margin: 6px 8px calc(var(--sab) + 6px); border-radius: var(--r-lg); padding: 6px; display: flex; align-items: center; gap: 2px; height: 56px; flex: none; }
+.findbar[hidden] { display: none; }
+body.finding #bar { display: none; }
+body.finding.ime #viewport { margin-bottom: 0; }
+body.finding.ime .findbar { margin-bottom: calc(var(--ime) + 6px); }
+.find-ico { font-size: 18px; color: var(--icon); padding: 0 6px; display: grid; }
+.findbar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; font-size: 15px; }
+.findbar input::-webkit-search-cancel-button { display: none; }
+.find-count { font-size: 12.5px; color: var(--text-dim); padding: 0 4px; white-space: nowrap; }
+.find-count.none { color: var(--bad, #e5484d); }
+.findbar .tool { width: 40px; height: 40px; }
