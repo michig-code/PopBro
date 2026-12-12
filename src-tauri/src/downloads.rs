@@ -5,7 +5,7 @@
 //! in memory for this session only (nothing about downloads is written to disk).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -91,7 +91,8 @@ pub fn install(app: &AppHandle, ctx: &WinCtx, webview: &Webview) {
 
 fn owned(app: &AppHandle, webview: &Webview, id: u64) -> Result<Dl, String> {
     let ctx = WinCtx::from_ui(webview.label()).ok_or("not allowed from this webview")?;
-    let map = app.state::<DlState>().0.lock().unwrap();
+    let st = app.state::<DlState>();
+    let map = st.0.lock().unwrap();
     map.get(&id).filter(|d| d.ui == ctx.ui).cloned().ok_or_else(|| "Download nicht gefunden".into())
 }
 
@@ -101,7 +102,8 @@ fn owned(app: &AppHandle, webview: &Webview, id: u64) -> Result<Dl, String> {
 #[tauri::command]
 pub fn dl_list(app: AppHandle, webview: Webview) -> Result<Vec<Dl>, String> {
     let ctx = WinCtx::from_ui(webview.label()).ok_or("not allowed from this webview")?;
-    let map = app.state::<DlState>().0.lock().unwrap();
+    let st = app.state::<DlState>();
+    let map = st.0.lock().unwrap();
     let mut v: Vec<Dl> = map.values().filter(|d| d.ui == ctx.ui).cloned().collect();
     v.sort_by(|a, b| b.started.cmp(&a.started));
     Ok(v)
@@ -167,7 +169,7 @@ pub fn dl_open(app: AppHandle, webview: Webview, id: u64, show: bool) -> Result<
     };
     #[cfg(not(windows))]
     {
-        let target = if show { p.parent().map(Path::to_path_buf).unwrap_or_default() } else { p };
+        let target = if show { p.parent().map(std::path::Path::to_path_buf).unwrap_or_default() } else { p };
         std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 }
