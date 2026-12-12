@@ -696,6 +696,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         ext::ext_install_cancel,
         ext::ext_set_enabled,
         ext::ext_remove,
+        ext::ext_popup_open,
+        ext::ext_popup_close,
         ai::ai_get_config,
         ai::ai_set_config,
         ai::ai_set_key,

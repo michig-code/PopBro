@@ -58,6 +58,7 @@ pub struct ExtInfo {
     /// data: URL
     icon: Option<String>,
     options_page: Option<String>,
+    popup: Option<String>,
     permissions: Vec<String>,
     host_permissions: Vec<String>,
 }
@@ -282,6 +283,7 @@ pub async fn ext_list(app: AppHandle, webview: Webview) -> Result<Vec<ExtInfo>, 
                 manifest_version: m.manifest_version,
                 icon,
                 options_page: m.options_page,
+                popup: m.popup,
                 permissions: m.permissions,
                 host_permissions: m.host_permissions,
             });
@@ -289,6 +291,68 @@ pub async fn ext_list(app: AppHandle, webview: Webview) -> Result<Vec<ExtInfo>, 
     }
     out.sort_by_key(|e| e.name.to_lowercase());
     Ok(out)
+}
+
+/* ---------- toolbar popups (action.default_popup) ---------- */
+
+fn popup_label(window: &str) -> String {
+    format!("extpop-{window}")
+}
+
+/// Show an extension's popup page in a small overlay webview of the calling window.
+#[tauri::command]
+pub async fn ext_popup_open(
+    app: AppHandle,
+    webview: Webview,
+    web_id: String,
+    page: String,
+    x: f64,
+    y: f64,
+) -> Result<(), String> {
+    use tauri::{LogicalPosition, LogicalSize, Manager, WebviewBuilder, WebviewUrl};
+    guard(&app, &webview)?;
+    let ctx = WinCtx::from_ui(webview.label()).ok_or_else(|| err("not_allowed"))?;
+    if web_id.len() != 32 || !web_id.bytes().all(|b| (b'a'..=b'p').contains(&b)) || page.contains("..") {
+        return Err(err("not_allowed"));
+    }
+    let url = tauri::Url::parse(&format!("chrome-extension://{web_id}/{}", page.trim_start_matches('/'))).map_err(e2s)?;
+    let label = popup_label(&ctx.window);
+    let _one = crate::create_lock(&app).await;
+    if let Some(old) = app.get_webview(&label) {
+        let _ = old.close();
+    }
+    let window = app.get_window(&ctx.window).ok_or("window missing")?;
+    let (a_nav, a_new, ui) = (app.clone(), app.clone(), webview.label().to_string());
+    let ui2 = ui.clone();
+    let builder = crate::shared_profile(WebviewBuilder::new(&label, WebviewUrl::External(url)), &app)
+        .on_navigation(move |u| {
+            if u.scheme() == "chrome-extension" {
+                return true;
+            }
+            crate::emit_ui(&a_nav, &ui, "tab-open-request", serde_json::json!({ "url": u.as_str() }));
+            false
+        })
+        .on_new_window(move |u, _| {
+            crate::emit_ui(&a_new, &ui2, "tab-open-request", serde_json::json!({ "url": u.as_str() }));
+            tauri::webview::NewWindowResponse::Deny
+        });
+    let (w, h) = (380.0, 560.0);
+    let wv = window
+        .add_child(builder, LogicalPosition::new((x - w).max(8.0), y), LogicalSize::new(w, h))
+        .map_err(|e| e.to_string())?;
+    crate::frame::install(&app, &wv, 14.0);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ext_popup_close(app: AppHandle, webview: Webview) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(ctx) = WinCtx::from_ui(webview.label()) {
+        if let Some(wv) = app.get_webview(&popup_label(&ctx.window)) {
+            let _ = wv.close();
+        }
+    }
+    Ok(())
 }
 
 /// Native folder picker (the UI webview has no dialog permission of its own).
