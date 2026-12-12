@@ -153,6 +153,7 @@
   white-space: nowrap;
 }
 .ia-action[hidden] { display: none; }
+.ia-action.ia-alt { background: rgba(255,255,255,.14); color: var(--island-text, #fff); }
 
 /* ---------- Performance panel ---------- */
 .perf-pop { width: 340px; padding: 10px; }

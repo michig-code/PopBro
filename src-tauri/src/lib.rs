@@ -20,6 +20,7 @@ mod omni;
 mod paths;
 mod perf;
 mod pip;
+mod pwfill;
 mod private;
 mod private_net;
 mod private_rules;
@@ -292,7 +293,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     // Video mini player button (all frames, so embedded videos get it too).
     let builder = builder.initialization_script_for_all_frames(pip::script());
     let builder = if ctx.private.is_none() {
-        builder.initialization_script(crx::STORE_BUTTON_JS)
+        builder.initialization_script(crx::STORE_BUTTON_JS).initialization_script(pwfill::SCRIPT)
     } else {
         builder
     };
@@ -315,6 +316,9 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     ctxmenu::install(app, ctx, Some(id), &webview);
     downloads::install(app, ctx, &webview);
     perf::install(app, &tab, &webview);
+    if ctx.private.is_none() {
+        pwfill::install(app, &tab, &webview);
+    }
     browsing::on_tab_created(app, &webview);
     siteinfo::install(app, &tab, &webview);
     Ok(webview)
@@ -697,6 +701,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         browsing::history_remove,
         browsing::browsing_clear,
         browsing::logins_list,
+        pwfill::pw_offer_answer,
         browsing::login_save,
         browsing::login_remove,
         browsing::download_show,
@@ -737,6 +742,7 @@ pub fn run() {
         .manage(CreateLock::default())
         .manage(frame::FrameState::default())
         .manage(vault::VaultState::default())
+        .manage(pwfill::PwState::default())
         .manage(downloads::DlState::default())
         .manage(blocker::BlockerState::default())
         .manage(siteinfo::SiteState::default())
