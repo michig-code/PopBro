@@ -272,7 +272,11 @@ function newTab(url = '') {
 }
 
 function activateTab(id) {
+  const switched = id !== activeId;
   activeId = id;
+  // a popover is open: its still image showed the old tab, take a new one
+  if (switched && holeEls.length) { const els = holeEls; holeEls = []; pageSnapHide(); setPageHoles(els); }
+  if (switched) { const q = document.querySelector('#start form input, .start-search input'); if (q) q.value = ''; }
   if (typeof perfOnActivate === 'function') perfOnActivate(id);
   if (typeof splitOnActivate === 'function') splitOnActivate(id);
   syncChrome();
@@ -416,11 +420,43 @@ let holeSnapSeq = 0;
 
 function sendPageHoles() {
   const holes = holeEls.filter((e) => !e.hidden).map((e) => {
+    if (e.id === 'island') return islandHole(e);
     const r = e.getBoundingClientRect();
     const rad = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
     return [r.x - 1, r.y - 1, r.width + 2, r.height + 2, rad];
   }).filter((h) => h[2] > 4 && h[3] > 4);
-  invoke('set_page_holes', { holes });
+  window.pbHolesSent = invoke('set_page_holes', { holes });
+}
+
+/* The island's hole follows its growth one step AHEAD: the size is predicted
+   ~45 ms into the spring animation (same curve as the CSS), so no frame of the
+   island lands under the page and no empty ring shows around it. */
+const ISL_MS = 450;
+function islBezier(x) { // cubic-bezier(0.32, 1.4, 0.4, 1)
+  const c = (t, a, b) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+  let lo = 0, hi = 1, t = x;
+  for (let i = 0; i < 20; i++) { t = (lo + hi) / 2; if (c(t, 0.32, 0.4) < x) lo = t; else hi = t; }
+  return c(t, 1.4, 1);
+}
+function islandHole(e) {
+  const r = e.getBoundingClientRect();
+  let w = r.width, h = r.height;
+  const a = window.pbIslandAnim;
+  if (a && e.classList.contains('grow')) {
+    const p = islBezier(Math.min(1, (performance.now() - a.t + 45) / ISL_MS));
+    w = Math.max(w, a.w0 + (a.w1 - a.w0) * p);
+    h = Math.max(h, a.h0 + (a.h1 - a.h0) * p);
+  }
+  const cx = r.x + r.width / 2;
+  const rad = parseFloat(getComputedStyle(e).borderBottomLeftRadius) || 18;
+  return [cx - w / 2 - 1, r.y - 1, w + 2, h + 2, rad];
+}
+
+/* while the island animates, send its hole every frame */
+function islandHoleLoop() {
+  const end = performance.now() + ISL_MS + 80;
+  const step = () => { if (holeEls.length) sendPageHoles(); if (performance.now() < end) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 
 async function setPageHoles(els) {
@@ -453,7 +489,7 @@ function watchPicker() {
   const extra = [...document.querySelectorAll('.menu-pop[data-covers-page]')]; // tab group editor, performance panel
   const update = () => {
     const open = [menu, shield, extPop, omniPop, sitePop, permPop, ...extra].filter((p) => !p.hidden);
-    if (island.classList.contains('open')) open.push(island);
+    if (island.classList.contains('open') || island.classList.contains('activity')) open.push(island);
     const hold = isLocked() || isAssembling();
     // Lock screen / start animation: the page goes away completely.
     pickerSources.main = hold;
@@ -1174,7 +1210,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.ctrlKey && k === 't') { e.preventDefault(); newTab(); }
   else if (e.ctrlKey && (k === ',' || (k === 'h' && !e.shiftKey)) && !IS_PRIVATE) { e.preventDefault(); openSettings(k === 'h' ? 'history' : 'general'); }
   else if (e.ctrlKey && e.shiftKey && k === 'o' && !IS_PRIVATE) { e.preventDefault(); openSettings('bookmarks'); }
-  else if (e.ctrlKey && k === 'j' && !IS_PRIVATE) { e.preventDefault(); invoke('download_show'); }
+  else if (e.ctrlKey && k === 'j') { e.preventDefault(); if (typeof dlToggle === 'function') dlToggle(); }
   else if (e.ctrlKey && k === 'w') { e.preventDefault(); closeTab(activeId); }
   else if (e.ctrlKey && k === 'l') { e.preventDefault(); $url.focus(); $url.select(); }
   else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); invoke('tab_back', { id: activeId }); }

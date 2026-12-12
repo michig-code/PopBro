@@ -195,13 +195,36 @@ if (TAURI) {
 }
 
 /* The expanded island reaches down over the page, but native page views are
-   drawn above the UI: mark it "open" so the page shows as a still image. */
+   drawn above the UI. So the page gets a hole of the island's FINAL size first
+   (incl. the spring overshoot) and only then the island grows ("grow"); while
+   it shrinks the hole stays, so it never slips behind the page. */
 (() => {
   let t = 0;
-  const set = (on) => {
+  let seq = 0;
+  const want = () => $island.matches(':hover') || $island.contains(document.activeElement);
+  const set = async (on) => {
     clearTimeout(t);
-    if (on) t = setTimeout(() => $island.classList.add('open'), 60);
-    else if (!$island.matches(':hover') && !$island.contains(document.activeElement)) $island.classList.remove('open');
+    const my = ++seq;
+    if (on) {
+      if ($island.classList.contains('grow')) return;
+      t = setTimeout(async () => {
+        $island.classList.add('open'); // watchPicker() cuts the hole
+        await Promise.resolve();
+        try { await (window.pbHolesSent || Promise.resolve()); } catch { /* grow anyway */ }
+        await new Promise((r) => requestAnimationFrame(r));
+        if (my !== seq) return;
+        const r = $island.getBoundingClientRect();
+        const act = $island.classList.contains('activity');
+        window.pbIslandAnim = { t: performance.now(), w0: r.width, h0: r.height,
+          w1: act ? 256 : 620, h1: act ? 72 : ($island.classList.contains('has-media') ? 234 : 186) };
+        $island.classList.add('grow');
+        if (typeof islandHoleLoop === 'function') islandHoleLoop();
+      }, 60);
+    } else if (!want()) {
+      $island.classList.remove('grow');
+      if (typeof islandHoleLoop === 'function') islandHoleLoop();
+      t = setTimeout(() => { if (my === seq) $island.classList.remove('open'); }, 470);
+    }
   };
   $island.addEventListener('mouseenter', () => set(true));
   $island.addEventListener('mouseleave', () => set(false));

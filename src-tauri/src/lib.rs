@@ -10,6 +10,7 @@ mod crx;
 mod ctxmenu;
 mod devtools;
 mod diag;
+mod downloads;
 mod dpapi;
 mod ext;
 mod extmanifest;
@@ -198,7 +199,6 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     let (a_nav, t_nav) = (app.clone(), tab.clone());
     let (a_title, t_title) = (app.clone(), tab.clone());
     let (a_new, t_new) = (app.clone(), tab.clone());
-    let (a_dl, t_dl) = (app.clone(), tab.clone());
 
     let builder = WebviewBuilder::new(tab.label.clone(), WebviewUrl::External(url));
     // Normal tabs share the extension-enabled environment; private ones have their own.
@@ -285,32 +285,8 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
                 serde_json::json!({ "url": u.as_str() }),
             );
             NewWindowResponse::Deny
-        })
-        .on_download(move |_wv, event| {
-            diag::main_op("on_download");
-            match event {
-                tauri::webview::DownloadEvent::Requested { destination, .. } => {
-                    if let Some(target) = browsing::download_target(&a_dl, destination) {
-                        *destination = target;
-                    }
-                }
-                tauri::webview::DownloadEvent::Finished { path, success, .. } => {
-                    let name = path
-                        .as_ref()
-                        .and_then(|p| p.file_name())
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    emit_ui(
-                        &a_dl,
-                        &t_dl.ui,
-                        "download-done",
-                        serde_json::json!({ "name": name, "path": path, "success": success }),
-                    );
-                }
-                _ => {}
-            }
-            true
         });
+
 
     // Performance limiter: frame-rate cap for page animations (off = untouched).
     let builder = builder.initialization_script(perf::fps_script());
@@ -338,6 +314,7 @@ fn create_tab_webview_inner(app: &AppHandle, ctx: &WinCtx, id: u32, url: Url) ->
     frame::install(app, &webview, vp.r);
     blocker::install(app, &tab, &webview);
     ctxmenu::install(app, ctx, Some(id), &webview);
+    downloads::install(app, ctx, &webview);
     perf::install(app, &tab, &webview);
     if ctx.private.is_none() {
         pwfill::install(app, &tab, &webview);
@@ -482,6 +459,14 @@ fn with_tab<F: FnOnce(&Webview) -> tauri::Result<()>>(
         Some(wv) => f(&wv).map_err(|e| e.to_string()),
         None => Ok(()),
     }
+}
+
+/// Reader mode on/off for a tab (reader.js runs inside the page).
+#[tauri::command]
+fn tab_reader(app: AppHandle, webview: Webview, id: u32) -> Result<(), String> {
+    let ctx = ctx_of(&webview)?;
+    let wv = app.get_webview(&ctx.tab_label(id)).ok_or("Tab nicht gefunden")?;
+    wv.eval(include_str!("reader.js")).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -720,6 +705,12 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         browsing::login_save,
         browsing::login_remove,
         browsing::download_show,
+        downloads::dl_list,
+        downloads::dl_action,
+        downloads::dl_clear,
+        downloads::dl_open,
+        downloads::tab_screenshot,
+        tab_reader,
         import::import_detect,
         import::import_run,
         import::import_pick_file,
@@ -752,6 +743,7 @@ pub fn run() {
         .manage(frame::FrameState::default())
         .manage(vault::VaultState::default())
         .manage(pwfill::PwState::default())
+        .manage(downloads::DlState::default())
         .manage(blocker::BlockerState::default())
         .manage(siteinfo::SiteState::default())
         .manage(scriptguard::GuardState::default())

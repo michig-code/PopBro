@@ -108,8 +108,8 @@
     height 0.45s cubic-bezier(0.32, 1.4, 0.4, 1),
     border-radius 0.45s ease;
 }
-.dynamic-island:hover,
-.dynamic-island:focus-visible {
+.dynamic-island.grow,
+.dynamic-island.grow {
   width: 540px;
   height: 132px;
   border-radius: 0 0 28px 28px;
@@ -149,8 +149,8 @@
   transition: opacity 0.25s ease, transform 0.35s ease;
   pointer-events: none;
 }
-.dynamic-island:hover .island-expanded,
-.dynamic-island:focus-visible .island-expanded {
+.dynamic-island.grow .island-expanded,
+.dynamic-island.grow .island-expanded {
   opacity: 1;
   transform: none;
   transition-delay: 0.12s;

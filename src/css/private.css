@@ -645,8 +645,8 @@ html.private .start-date { margin-bottom: 10px; }
 .pg-note { margin-top: 14px; font-size: 11px; color: var(--text-dim); opacity: 0.85; }
 
 /* ---------- island notification (cookie import result) ---------- */
-html.private .dynamic-island:not(:hover):not(:focus-visible) { width: 300px; }
-.dynamic-island.noting:not(:hover):not(:focus-visible) { width: 400px; }
+html.private .dynamic-island:not(.grow) { width: 300px; }
+.dynamic-island.noting:not(.grow) { width: 400px; }
 .island-note {
   position: absolute;
   inset: 0 0 auto;
@@ -667,8 +667,8 @@ html.private .dynamic-island:not(:hover):not(:focus-visible) { width: 300px; }
 .island-note span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .island-note span[data-icon] { display: grid; flex-shrink: 0; font-size: 15px; color: #f3b46a; }
 .island-note.err span[data-icon] { color: var(--danger); }
-.dynamic-island.noting:not(:hover):not(:focus-visible) .island-note { opacity: 1; transform: none; transition-delay: 0.12s; }
-.dynamic-island.noting:not(:hover):not(:focus-visible) .island-compact { opacity: 0; }
+.dynamic-island.noting:not(.grow) .island-note { opacity: 1; transform: none; transition-delay: 0.12s; }
+.dynamic-island.noting:not(.grow) .island-compact { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .private-hero.in, .private-hero.in .ph-list li, .pg-orb, .pg-crumb, .pg-arrow i, .ph-mask::after, .private-badge { animation: none !important; }
