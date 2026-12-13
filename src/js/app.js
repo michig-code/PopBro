@@ -627,6 +627,7 @@ function isAssembling() { return document.documentElement.classList.contains('as
 
 function showLock(mode, busyText = tr('lock.busyEnc')) {
   document.documentElement.classList.add('locked');
+  if (typeof resetLockBubbles === 'function') resetLockBubbles();
   closeMenu();
   if (mode === 'busy') {
     $('#lock-title').textContent = tr('lock.lockingTitle');

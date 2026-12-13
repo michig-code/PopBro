@@ -36,6 +36,20 @@ function assembleTargets() {
     .filter((el) => el && el.getBoundingClientRect().width > 0);
 }
 
+/* Re-lock: bring back the bubbles that flew onto the chrome (they restart their float-in) */
+function resetLockBubbles() {
+  const layer = document.querySelector('#lock .pb-bubbles');
+  if (!layer) return;
+  spawnBubbles(layer);
+  [...layer.children].forEach((el) => {
+    if (!el.classList.contains('launched')) return;
+    el.classList.remove('launched');
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+}
+
 /* Bubbles currently floating on the lock screen / onboarding, largest first */
 function liveBubbles() {
   const layer = document.querySelector(
