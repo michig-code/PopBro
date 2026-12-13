@@ -738,3 +738,5 @@ html.assembling #btn-newtab.asm-target:not(.asm-in) { background-color: var(--gl
 .onb-seg button{border:0;background:none;color:inherit;padding:6px 18px;border-radius:999px;cursor:pointer;font:inherit}
 .onb-seg button.on{background:rgba(255,255,255,.2)}
 .onb-reckey{display:block;text-align:center;font-size:1.15em;letter-spacing:.06em;padding:14px;border-radius:12px;background:rgba(255,255,255,.1);user-select:all;margin:10px 0 16px}
+/* display:flex/grid above would otherwise override the hidden attribute */
+.onb-seg[hidden], .onb-form[hidden] { display: none; }
