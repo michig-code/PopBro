@@ -80,6 +80,33 @@ function extPermRows(e) {
   return rows;
 }
 
+/* ---------- pinned extensions (icons next to the puzzle button) ---------- */
+const EXT_PIN_KEY = 'pb.extPins';
+function extPins() { try { return JSON.parse(localStorage.getItem(EXT_PIN_KEY)); } catch { return null; } }
+// never touched: every extension with a popup counts as pinned
+function extIsPinned(e) { const p = extPins(); return p ? p.includes(e.id) : !!e.popup; }
+function extTogglePin(e) {
+  const cur = extPins() || ext.list.filter((x) => x.popup).map((x) => x.id);
+  const next = cur.includes(e.id) ? cur.filter((i) => i !== e.id) : [...cur, e.id];
+  localStorage.setItem(EXT_PIN_KEY, JSON.stringify(next));
+}
+function extRenderPins() {
+  const box = document.getElementById('ext-pins');
+  if (!box) return;
+  box.innerHTML = '';
+  if (typeof IS_PRIVATE !== 'undefined' && IS_PRIVATE) return;
+  ext.list.filter((e) => e.enabled && e.web_id && e.popup && extIsPinned(e)).forEach((e) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ico ext-pin';
+    b.title = e.name;
+    b.innerHTML = e.icon ? `<img src="${extEsc(e.icon)}" alt="" />` : '<span data-icon="puzzle"></span>';
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); if (extPopupShown) { extPopupClose(); return; } extPopupOpen(e, b); });
+    box.appendChild(b);
+  });
+  hydrateIcons(box);
+}
+
 /* ---------- rendering ---------- */
 const $extPop = document.getElementById('ext-pop');
 
@@ -117,6 +144,7 @@ function extListHtml() {
         <small>v${extEsc(e.version)}${e.manifest_version === 2 ? ` · <em class="ext-mv2" title="${extEsc(t('ext.mv2tip'))}">MV2</em>` : ''}${e.enabled ? '' : ` · ${extEsc(t('ext.off'))}`}</small>
       </div>
       <div class="ext-actions">
+        ${e.popup && e.web_id && e.enabled ? `<button type="button" class="ext-act${extIsPinned(e) ? ' pinned' : ''}" data-act="pin" title="${extEsc(t('ext.pin'))}"><span data-icon="pin"></span></button>` : ''}
         ${e.options_page && e.web_id && e.enabled ? `<button type="button" class="ext-act" data-act="options" title="${extEsc(t('ext.options'))}"><span data-icon="gear"></span></button>` : ''}
         <button type="button" class="ext-act danger" data-act="remove" title="${extEsc(t('ext.remove'))}"><span data-icon="trash"></span></button>
         <label class="ext-sw" title="${extEsc(t(e.enabled ? 'ext.disable' : 'ext.enable'))}">
@@ -184,6 +212,7 @@ function extConfirmHtml(p) {
 async function extRefresh() {
   try { ext.list = (await extCall('ext_list')) || []; } catch (e) { ext.error = extError(e); }
   extRender();
+  extRenderPins();
 }
 
 function extFail(e) {
@@ -261,6 +290,11 @@ function extBind(body) {
         if (act === 'store') { ext.view = 'store'; ext.error = ext.notice = ''; extRender(); return setTimeout(() => body.querySelector('#ext-store-input')?.focus(), 30); }
         if (act === 'crx' || act === 'folder') return extPickAndStage(act);
         if (act === 'commit') return extCommit();
+        if (act === 'pin') {
+          const e = ext.list.find((x) => x.id === id);
+          if (e) { extTogglePin(e); extRender(); extRenderPins(); }
+          return;
+        }
         if (act === 'popup') {
           const e = ext.list.find((x) => x.id === id);
           if (e) extPopupOpen(e);
@@ -289,9 +323,9 @@ function extBind(body) {
 
 /* Extension toolbar popup (e.g. Bitwarden login) in an overlay webview under the puzzle button. */
 let extPopupShown = false;
-async function extPopupOpen(e) {
+async function extPopupOpen(e, anchor) {
   extClose();
-  const r = document.getElementById('btn-ext').getBoundingClientRect();
+  const r = (anchor || document.getElementById('btn-ext')).getBoundingClientRect();
   try {
     await extCall('ext_popup_open', { webId: e.web_id, page: e.popup, x: Math.round(r.right), y: Math.round(r.bottom + 8) });
     extPopupShown = true;
@@ -335,7 +369,7 @@ function setupExt() {
     if (!$extPop.hidden && !e.composedPath().includes($extPop)) extClose(); // path: the target may have been re-rendered away
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { extClose(); extPopupClose(); } });
-  document.addEventListener('mousedown', (e) => { if (!e.composedPath().includes(btn)) extPopupClose(); });
+  document.addEventListener('mousedown', (e) => { if (!e.composedPath().includes(btn) && !e.target.closest?.('.ext-pin')) extPopupClose(); });
   document.addEventListener('popbro-lang-change', () => { if (!$extPop.hidden) extRender(); });
   // "Add to PopBro" button on a Chrome Web Store page: open the panel with the install preview.
   if (TAURI && typeof onNative === 'function') {
@@ -348,3 +382,19 @@ function setupExt() {
 }
 
 setupExt();
+extRefresh();
+// after a start no page webview exists yet, so WebView2 ids are unknown: refresh once a page has loaded
+if (TAURI && typeof onNative === 'function') {
+  onNative('tab-loading', ({ payload }) => {
+    if (!payload.loading && ext.list.some((e) => e.enabled && e.popup && !e.web_id)) extRefresh();
+  });
+}
+// the vault must be unlocked to list extensions: load them (and the pinned icons) again after unlocking
+(() => {
+  let was = document.documentElement.classList.contains('locked');
+  new MutationObserver(() => {
+    const now = document.documentElement.classList.contains('locked');
+    if (was && !now) extRefresh();
+    was = now;
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+})();

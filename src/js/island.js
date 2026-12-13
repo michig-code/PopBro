@@ -99,6 +99,10 @@ $ia.querySelector('.ia-action:not(.ia-alt)').addEventListener('click', (e) => {
 $island.addEventListener('mouseenter', () => { if ($island.classList.contains('activity')) clearTimeout(iaTimer); });
 $island.addEventListener('mouseleave', () => { if ($island.classList.contains('activity')) iaTimer = setTimeout(islandActivityEnd, 1500); });
 
+// the icon on the left (e.g. the X of "Tab closed") dismisses the notice
+const $iaIcon = $ia.querySelector('.ia-icon');
+$iaIcon.addEventListener('click', (e) => { e.stopPropagation(); islandActivityEnd(); });
+
 $ia.querySelector('.ia-alt').addEventListener('click', (e) => {
   e.stopPropagation();
   iaAction = null;
@@ -228,7 +232,15 @@ if (TAURI) {
     }
   };
   $island.addEventListener('mouseenter', () => set(true));
-  $island.addEventListener('mouseleave', () => set(false));
+  // A mouse click leaves focus on the island, which kept it open for good (and a click
+  // on the native page view never blurs the UI). Drop mouse focus when the pointer
+  // leaves or the window loses focus; keyboard focus (:focus-visible) still holds it.
+  const dropMouseFocus = () => {
+    const a = document.activeElement;
+    if (a && $island.contains(a) && !a.matches(':focus-visible')) a.blur();
+  };
+  $island.addEventListener('mouseleave', () => { dropMouseFocus(); set(false); });
+  window.addEventListener('blur', () => { $island.blur(); document.activeElement && $island.contains(document.activeElement) && document.activeElement.blur(); set(false); });
   $island.addEventListener('focusin', () => set(true));
   $island.addEventListener('focusout', () => setTimeout(() => set(false), 0));
 })();

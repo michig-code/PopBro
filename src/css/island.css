@@ -137,7 +137,9 @@
   background: color-mix(in srgb, var(--ia) 22%, transparent);
   box-shadow: 0 0 14px -2px color-mix(in srgb, var(--ia) 60%, transparent);
 }
-.ia-icon svg { width: 1em; height: 1em; }
+.ia-icon svg { width: 1em; height: 1em; pointer-events: none; }
+.ia-icon { cursor: pointer; pointer-events: auto; }
+.ia-icon:hover { filter: brightness(1.25); }
 .ia-text { flex: 1; min-width: 0; }
 .ia-text b, .ia-text small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ia-text b { font-size: 12px; }

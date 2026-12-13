@@ -31,6 +31,7 @@ registerStrings('en', {
   'ext.enable': 'Turn on',
   'ext.disable': 'Turn off',
   'ext.openPopup': 'Open popup',
+  'ext.pin': 'Pin to toolbar',
   'ext.options': 'Options',
   'ext.remove': 'Remove',
   'ext.removeSure': 'Click again to remove',
