@@ -577,6 +577,31 @@
         <div class="onb-icon"><span data-icon="key"></span></div>
         <h2 class="onb-title" data-i18n="onb.pwTitle"></h2>
         <p class="onb-sub" data-i18n="onb.pwSub"></p>
+        <div class="onb-seg" id="onb-seg" hidden role="tablist">
+          <button type="button" class="on" data-kind="pw" data-i18n="onb.kindPw"></button>
+          <button type="button" data-kind="pin" data-i18n="onb.kindPin"></button>
+        </div>
+        <form class="onb-form" id="onb-pin-form" autocomplete="off" hidden>
+          <label class="lock-field">
+            <span data-icon="key"></span>
+            <input id="onb-pin" type="password" inputmode="numeric" maxlength="8" spellcheck="false" data-i18n-placeholder="pin.new" />
+          </label>
+          <label class="lock-field">
+            <span data-icon="check"></span>
+            <input id="onb-pin2" type="password" inputmode="numeric" maxlength="8" spellcheck="false" data-i18n-placeholder="pin.repeat" />
+          </label>
+          <div class="lock-error" id="onb-pin-error" role="alert"></div>
+          <p class="lock-note onb-note"><span data-icon="warn"></span><span data-i18n="onb.pinNote"></span></p>
+          <button class="lock-btn onb-btn wide" id="onb-pin-btn" type="submit">
+            <span class="btn-text" id="onb-pin-btn-text" data-i18n="pin.setup"></span>
+            <span class="spinner"></span>
+          </button>
+        </form>
+        <div class="onb-form" id="onb-rec" hidden>
+          <p class="onb-sub" data-i18n="onb.recSub"></p>
+          <code class="onb-reckey" id="onb-reckey"></code>
+          <button class="lock-btn onb-btn wide" id="onb-rec-btn" type="button" data-i18n="onb.recDone"></button>
+        </div>
         <form class="onb-form" id="onb-pw-form" autocomplete="off">
           <label class="lock-field">
             <span data-icon="key"></span>

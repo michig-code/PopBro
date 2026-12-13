@@ -728,6 +728,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         vault::vault_change_password,
         vault::vault_pin_status,
         vault::vault_pin_set,
+        vault::vault_setup_pin,
         vault::vault_pin_remove,
         vault::vault_unlock_pin,
         vault::bookmarks_list,

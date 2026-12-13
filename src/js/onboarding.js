@@ -315,6 +315,47 @@ async function onbSubmitPassword(e) {
   }
 }
 
+/* Step 4 alternative: PIN only (random recovery key is the fallback password) */
+async function onbSubmitPin(e) {
+  e.preventDefault();
+  const btn = $('#onb-pin-btn');
+  if (btn.disabled) return;
+  const pin = $('#onb-pin').value;
+  const err = $('#onb-pin-error');
+  const fail = (msg) => { err.textContent = msg; shake($('#onb-pin-form')); $('#onb-pin').focus(); };
+  if (!/^\d{4,8}$/.test(pin)) return fail(t('pin.errFormat'));
+  if (pin !== $('#onb-pin2').value) return fail(t('pin.errMatch'));
+  err.textContent = '';
+  btn.disabled = true;
+  btn.classList.add('busy');
+  try {
+    const key = await call('vault_setup_pin', { pin });
+    onb.vaultReady = true;
+    $('#onb-pin').value = $('#onb-pin2').value = '';
+    $('#onb-reckey').textContent = key;
+    $('#onb-pin-form').hidden = true;
+    $('#onb-seg').hidden = true;
+    $('#onb-rec').hidden = false;
+  } catch (ex) {
+    fail(localizeError(ex));
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('busy');
+  }
+}
+
+function onbPickKind(kind) {
+  document.querySelectorAll('#onb-seg button').forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
+  $('#onb-pw-form').hidden = kind !== 'pw';
+  $('#onb-pin-form').hidden = kind !== 'pin';
+}
+
+async function onbInitKind() {
+  let ok = false;
+  try { ok = !!(await call('vault_pin_status'))?.supported; } catch {}
+  $('#onb-seg').hidden = !ok;
+}
+
 /* Step 5: optional AI provider + key (vault is unlocked now) */
 async function onbSaveAi() {
   const btn = $('#onb-ai-save');
@@ -376,6 +417,10 @@ function setupOnboarding() {
   });
   $('#onb-back').onclick = () => onbGo(onb.step - 1);
   $('#onb-pw-form').addEventListener('submit', onbSubmitPassword);
+  $('#onb-pin-form').addEventListener('submit', onbSubmitPin);
+  document.querySelectorAll('#onb-seg button').forEach((b) => b.addEventListener('click', () => onbPickKind(b.dataset.kind)));
+  $('#onb-rec-btn').addEventListener('click', () => { $('#onb-reckey').textContent = ''; onbGo(5); });
+  onbInitKind();
   $('#onb-pw').addEventListener('input', () => {
     paintMeter($('#onb-meter'), $('#onb-meter-text'), $('#onb-pw').value);
     $('#onb-pw-error').textContent = '';
