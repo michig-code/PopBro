@@ -403,6 +403,10 @@ pub async fn vault_status(app: AppHandle) -> VaultStatus {
 
 #[tauri::command]
 pub async fn vault_setup(app: AppHandle, password: String) -> Result<(), String> {
+    setup_inner(app, password).await
+}
+
+async fn setup_inner(app: AppHandle, password: String) -> Result<(), String> {
     let password = Zeroizing::new(password);
     check_new_password(&password)?;
     let app2 = app.clone();
@@ -602,6 +606,10 @@ pub async fn vault_pin_set(app: AppHandle, webview: tauri::Webview, password: St
     let password = Zeroizing::new(password);
     let pin = Zeroizing::new(pin);
     require_unlocked(&app)?;
+    pin_set_inner(app, password, pin).await
+}
+
+async fn pin_set_inner(app: AppHandle, password: Zeroizing<String>, pin: Zeroizing<String>) -> Result<(), String> {
     if !vc::valid_pin(&pin) {
         return Err("PIN muss 4 bis 8 Ziffern haben".into());
     }
@@ -620,6 +628,26 @@ pub async fn vault_pin_set(app: AppHandle, webview: tauri::Webview, password: St
         Ok(())
     })
     .await
+}
+
+/// Onboarding "PIN only": the vault password is a random recovery key that is
+/// returned once; the PIN is the everyday way to unlock.
+#[tauri::command]
+pub async fn vault_setup_pin(app: AppHandle, webview: tauri::Webview, pin: String) -> Result<String, String> {
+    use rand::RngCore;
+    if webview.label() != "ui" {
+        return Err("not allowed from this webview".into());
+    }
+    if !vc::valid_pin(&pin) {
+        return Err("PIN muss 4 bis 8 Ziffern haben".into());
+    }
+    let mut raw = [0u8; 16];
+    rand::rngs::OsRng.fill_bytes(&mut raw);
+    let hex: String = raw.iter().map(|b| format!("{b:02X}")).collect();
+    let recovery = hex.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join("-");
+    setup_inner(app.clone(), recovery.clone()).await?;
+    pin_set_inner(app, Zeroizing::new(recovery.clone()), Zeroizing::new(pin)).await?;
+    Ok(recovery)
 }
 
 #[tauri::command]

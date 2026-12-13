@@ -568,6 +568,7 @@ function demoBackend(cmd, a) {
     case 'vault_status': return Promise.resolve({ initialized: demo.initialized, unlocked: demo.unlocked });
     case 'vault_setup':
     case 'vault_unlock': return wait(900).then(() => { demo.initialized = demo.unlocked = true; });
+    case 'vault_setup_pin': return wait(900).then(() => { demo.initialized = demo.unlocked = true; demo.pin = a.pin; return 'A1B2-C3D4-E5F6-0718-293A-4B5C-6D7E-8F90'; });
     case 'vault_lock': return wait(700).then(() => { demo.unlocked = false; });
     case 'vault_change_password': return wait(900);
     case 'vault_pin_status': return Promise.resolve({ enabled: !!demo.pin, digits: demo.pin ? demo.pin.length : 0, supported: true });
