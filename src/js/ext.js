@@ -383,6 +383,12 @@ function setupExt() {
 
 setupExt();
 extRefresh();
+// after a start no page webview exists yet, so WebView2 ids are unknown: refresh once a page has loaded
+if (TAURI && typeof onNative === 'function') {
+  onNative('tab-loading', ({ payload }) => {
+    if (!payload.loading && ext.list.some((e) => e.enabled && e.popup && !e.web_id)) extRefresh();
+  });
+}
 // the vault must be unlocked to list extensions: load them (and the pinned icons) again after unlocking
 (() => {
   let was = document.documentElement.classList.contains('locked');
