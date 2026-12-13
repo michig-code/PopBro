@@ -1065,3 +1065,8 @@ html.fullscreen:not(.fs-peek) .stage > .ai-panel { border-radius: 0; }
 .fs-hint.out { opacity: 0; translate: -50% -10px; }
 @keyframes fs-hint-in { from { opacity: 0; translate: -50% -12px; } }
 .menu-hide { display: none !important; }
+
+/* pinned extensions next to the puzzle button */
+.ext-pins { display: contents; }
+.ext-pins .ico.ext-pin img { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
+.ext-act.pinned { color: var(--accent); }

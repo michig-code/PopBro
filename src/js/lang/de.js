@@ -31,6 +31,7 @@ registerStrings('de', {
   'ext.enable': 'Einschalten',
   'ext.disable': 'Ausschalten',
   'ext.openPopup': 'Popup öffnen',
+  'ext.pin': 'An Symbolleiste anheften',
   'ext.options': 'Optionen',
   'ext.remove': 'Entfernen',
   'ext.removeSure': 'Nochmal klicken zum Entfernen',
