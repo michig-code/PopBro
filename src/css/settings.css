@@ -339,3 +339,7 @@
 .set-badge.on { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 .set-pwform.pin { padding: 4px 0 12px; }
 .pin-hint { padding-bottom: 10px; }
+
+.set-ctl input[type="range"] { width: 180px; accent-color: var(--accent); }
+.set-ctl input[type="color"] { width: 38px; height: 28px; padding: 0; border: 1px solid var(--glass-border); border-radius: 8px; background: none; cursor: pointer; }
+.set-inline.c-inline { padding: 0; }

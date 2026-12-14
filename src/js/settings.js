@@ -270,6 +270,13 @@ function sectionHtml(id) {
         <div class="set-card-title"><span data-icon="palette"></span><b data-i18n="menu.design"></b></div>
         <div class="set-themes">${POPBRO_THEMES.map((th) => `<button class="set-theme ${document.documentElement.dataset.theme === th.id ? 'on' : ''}" data-theme-id="${th.id}"><i style="background:${th.swatch}"></i><span>${sEsc(themeName(th))}</span></button>`).join('')}</div>
       </div><div class="set-card">
+        <div class="set-card-title"><span data-icon="palette"></span><b>${sEsc(tr('set.custom'))}</b></div>
+        ${row('set.cAccent', '', `<span class="set-inline c-inline"><input type="color" id="c-accent" value="${/^#[0-9a-f]{6}$/i.test(getCustom().accent) ? getCustom().accent : '#48b9c7'}"/><button class="set-btn ghost" id="c-accent-reset" data-i18n="set.cReset"></button></span>`)}
+        ${row('set.cRound', '', `<input type="range" id="c-round" min="0" max="160" step="5" value="${getCustom().round}"/>`)}
+        ${row('set.cBlur', '', `<input type="range" id="c-blur" min="0" max="200" step="5" value="${getCustom().blur}"/>`)}
+        ${row('set.cAnim', '', `<label class="set-switch"><input type="checkbox" id="c-anim" ${getCustom().anim ? 'checked' : ''}/><i class="switch"></i></label>`)}
+        <div class="set-actions"><button class="set-btn ghost" id="c-reset" data-i18n="set.cResetAll"></button></div>
+      </div><div class="set-card">
         ${row('menu.language', '', `<select class="set-select" id="set-lang">${POPBRO_LANGS.map((l) => `<option value="${l.code}" ${l.code === currentLang() ? 'selected' : ''}>${sEsc(l.name)}</option>`).join('')}</select>`)}
       </div>`;
     case 'bookmarks':
@@ -383,6 +390,12 @@ function wireSection(main) {
     applyTheme(b.dataset.themeId);
     main.querySelectorAll('.set-theme').forEach((x) => x.classList.toggle('on', x === b));
   }));
+  on('#c-accent', 'input', (e) => setCustom({ accent: e.target.value }));
+  on('#c-accent-reset', 'click', () => setCustom({ accent: '' }));
+  on('#c-round', 'input', (e) => setCustom({ round: +e.target.value }));
+  on('#c-blur', 'input', (e) => setCustom({ blur: +e.target.value }));
+  on('#c-anim', 'change', (e) => setCustom({ anim: e.target.checked }));
+  on('#c-reset', 'click', () => { resetCustom(); showSection('look'); });
   on('#set-lang', 'change', (e) => setLang(e.target.value));
   on('#about-logs', 'click', () => invoke('open_log_folder'));
 }
