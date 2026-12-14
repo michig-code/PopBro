@@ -16,7 +16,7 @@
     proxy: ['Proxy-Fehler', 'Der Proxy-Server antwortet nicht oder verlangt eine Anmeldung.'],
     other: ['Seite konnte nicht geladen werden', '{h} ist gerade nicht erreichbar.'],
     retry: 'Erneut versuchen', game: 'Signal Hop', start: 'Leertaste, ↑ oder Klick zum Starten',
-    over: 'Verbindung verloren! Nochmal mit Leertaste', best: 'Rekord', title: 'Signal Hop · Minispiel',
+    over: 'Verbindung verloren! Nochmal mit Leertaste', best: 'Rekord', title: 'Datenstrom',
     hint: 'Springen: Leertaste / ↑ / Klick · Doppelsprung möglich · Sammle WLAN-Signale',
     game2: 'Datenstrom', hint2: 'Lenken: Pfeiltasten / WASD / Wischen · Sammle Signale, meide Wände und dich selbst', start2: 'Pfeiltaste oder Klick zum Starten', over2: 'Datenstrom gerissen! Pfeiltaste zum Neustart', switch: 'Anderes Spiel',
   } : {
@@ -29,7 +29,7 @@
     proxy: ['Proxy error', 'The proxy server is not answering or wants you to sign in.'],
     other: ['Page could not be loaded', '{h} cannot be reached right now.'],
     retry: 'Try again', game: 'Signal Hop', start: 'Space, ↑ or click to start',
-    over: 'Signal lost! Space to retry', best: 'Best', title: 'Signal Hop · mini game',
+    over: 'Signal lost! Space to retry', best: 'Best', title: 'Data Stream',
     hint: 'Jump: Space / ↑ / click · double jump allowed · collect Wi-Fi signals',
     game2: 'Data Stream', hint2: 'Steer: arrow keys / WASD / swipe · collect signals, avoid walls and yourself', start2: 'Arrow key or click to start', over2: 'Stream broken! Arrow key to retry', switch: 'Other game',
   };
@@ -66,8 +66,8 @@
   const root = document.documentElement;
   root.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
     <body><div class="pb-card"><div class="pb-icon">${icon}</div>${head}
-    <div class="pb-gh"${game ? ' style="margin-top:16px"' : ''}><b id="pb-gt" style="cursor:pointer" title="${esc(T.switch)}">${esc(T.game)}</b><span id="pb-best"></span></div>
-    <div class="pb-game"><canvas id="pb-c"></canvas></div></div></body>`;
+    <div id="pb-gw" style="display:none;opacity:0;transition:opacity .5s"><div class="pb-gh"${game ? ' style="margin-top:16px"' : ''}><b id="pb-gt" >${esc(T.game)}</b><span id="pb-best"></span></div>
+    <div class="pb-game"><canvas id="pb-c"></canvas></div></div></div></body>`;
   document.title = game ? T.title : msg[0];
   const st = document.createElement('style');
   st.textContent = css;
@@ -88,8 +88,8 @@
   const fit = () => { dpr = window.devicePixelRatio || 1; W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   fit();
   window.addEventListener('resize', fit);
-  let best = 0, mode = 0, sbest = 0; // mode 0 = Signal Hop, 1 = Data Stream
-  try { best = +localStorage.getItem('pbSignalHop') || 0; sbest = +localStorage.getItem('pbDataStream') || 0; mode = Math.random() < 0.5 ? 0 : 1; } catch (e) { /* opaque origin */ }
+  let best = 0, mode = 1, sbest = 0; // mode 0 = Signal Hop, 1 = Data Stream
+  try { best = +localStorage.getItem('pbSignalHop') || 0; sbest = +localStorage.getItem('pbDataStream') || 0; mode = 1; } catch (e) { /* opaque origin */ }
   const bestEl = document.getElementById('pb-best');
   const gt = document.getElementById('pb-gt');
   const showBest = () => { const b = mode ? sbest : best; bestEl.textContent = b ? T.best + ': ' + b : ''; gt.textContent = mode ? T.game2 : T.game; };
@@ -122,8 +122,7 @@
     if (Math.abs(dx) + Math.abs(dy) < 20) snKey(-1);
     else snKey(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp'));
   });
-  gt.onclick = () => { mode = 1 - mode; state = 'idle'; sn.state = 'idle'; reset(); snReset(); showBest(); const pe = document.querySelector('.pb-card > p'); if (pe && game) pe.textContent = mode ? T.hint2 : T.hint; };
-  if (game && mode) { const pe = document.querySelector('.pb-card > p'); if (pe) pe.textContent = T.hint2; }
+  if (game && mode) { const pe = document.querySelector('.pb-card > p'); if (pe) pe.textContent = ''; }
   showBest();
 
   /* --------------------------------------------------------- Data Stream */
@@ -306,6 +305,8 @@
     dots[0].addEventListener('click', () => {
       if (flying) return;
       flying = true;
+      const gw = document.getElementById('pb-gw');
+      gw.style.display = 'block'; fit(); snReset(); void gw.offsetWidth; gw.style.opacity = '1';
       const cr = cv.getBoundingClientRect();
       const tx = cr.left + 5 * CS + 7, ty = cr.top + 6 * CS + 7; // start cell of the game
       dots.forEach((d, i) => {
@@ -320,7 +321,7 @@
       });
       setTimeout(() => {
         wrap.remove();
-        if (!mode) { mode = 1; sn.state = 'idle'; showBest(); const pe = document.querySelector('.pb-card > p'); if (pe && game) pe.textContent = T.hint2; }
+        { const pe = document.querySelector('.pb-card > p'); if (pe && game) pe.textContent = T.hint2; }
         snReset(); sn.state = 'idle';
         cv.animate([{ boxShadow: '0 0 0 0 #2bd4c4' }, { boxShadow: '0 0 0 14px #2bd4c400' }], { duration: 600 });
         burst(5 * CS + 7, 6 * CS + 7, '#2bd4c4');
