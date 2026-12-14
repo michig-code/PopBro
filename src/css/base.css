@@ -57,3 +57,10 @@ html.preview .backdrop {
   background: linear-gradient(var(--window-tint), var(--window-tint)), var(--preview-wallpaper);
   background-size: cover;
 }
+
+/* Setting "animations off" (Look & feel) */
+html.no-anim *, html.no-anim *::before, html.no-anim *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
