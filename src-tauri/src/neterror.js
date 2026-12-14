@@ -274,5 +274,58 @@
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+  /* ------------------------------------------- crawling snake -> minigame */
+  (function crawler() {
+    const N = 9, dots = [];
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5';
+    for (let i = 0; i < N; i++) {
+      const d = document.createElement('div');
+      const r = i ? 8 - i * 0.4 : 11;
+      d.style.cssText = `position:absolute;left:0;top:0;width:${r * 2}px;height:${r * 2}px;margin:${-r}px 0 0 ${-r}px;border-radius:50%;background:${COLORS[Math.floor(i / 2) % 4]};box-shadow:0 0 10px ${COLORS[Math.floor(i / 2) % 4]}88;will-change:transform`;
+      if (!i) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.style.padding = '8px'; d.style.margin = `${-r - 8}px 0 0 ${-r - 8}px`; d.style.backgroundClip = 'content-box'; d.title = ''; }
+      wrap.appendChild(d); dots.push(d);
+    }
+    // eyes on the head
+    dots[0].innerHTML = '<i style="position:absolute;left:16px;top:11px;width:4px;height:4px;border-radius:50%;background:#16161d"></i><i style="position:absolute;left:16px;top:20px;width:4px;height:4px;border-radius:50%;background:#16161d"></i>';
+    document.body.appendChild(wrap);
+    let hx = -30, ph = 0, flying = false, trail = [];
+    const baseY = () => Math.max(window.innerHeight - 40, 80);
+    function frame() {
+      if (!wrap.isConnected) return;
+      if (!flying) {
+        hx += 1.6; ph += 0.07;
+        if (hx > window.innerWidth + 140) hx = -30;
+        const y = baseY() + Math.sin(ph * 2) * 9;
+        trail.unshift({ x: hx, y }); if (trail.length > N * 9) trail.pop();
+        dots.forEach((d, i) => { const q = trail[Math.min(i * 6, trail.length - 1)] || { x: hx, y }; d.style.transform = `translate(${q.x}px,${q.y}px)`; });
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    dots[0].addEventListener('click', () => {
+      if (flying) return;
+      flying = true;
+      const cr = cv.getBoundingClientRect();
+      const tx = cr.left + 5 * CS + 7, ty = cr.top + 6 * CS + 7; // start cell of the game
+      dots.forEach((d, i) => {
+        const from = trail[Math.min(i * 6, trail.length - 1)] || { x: hx, y: baseY() };
+        const mx = (from.x + tx) / 2 + 80, my = Math.min(from.y, ty) - 120;
+        const tgt = { x: cr.left + (5 - i) * CS + 7, y: ty };
+        d.animate([
+          { transform: `translate(${from.x}px,${from.y}px) scale(1)` },
+          { transform: `translate(${mx}px,${my}px) scale(1.5) rotate(180deg)`, offset: 0.55 },
+          { transform: `translate(${tgt.x}px,${tgt.y}px) scale(.7)` },
+        ], { duration: 900, delay: i * 70, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+      });
+      setTimeout(() => {
+        wrap.remove();
+        if (!mode) { mode = 1; sn.state = 'idle'; showBest(); const pe = document.querySelector('.pb-card > p'); if (pe && game) pe.textContent = T.hint2; }
+        snReset(); sn.state = 'idle';
+        cv.animate([{ boxShadow: '0 0 0 0 #2bd4c4' }, { boxShadow: '0 0 0 14px #2bd4c400' }], { duration: 600 });
+        burst(5 * CS + 7, 6 * CS + 7, '#2bd4c4');
+      }, 900 + N * 70);
+    });
+  })();
   return 'ok';
 })(__CFG__);
