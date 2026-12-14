@@ -11,6 +11,7 @@ const POPBRO_THEMES = [
   { id: 'rose', name: 'Rose', swatch: 'linear-gradient(135deg,#2a0a1c,#f472b6 60%,#fda4af)' },
   { id: 'mocha', name: 'Mocha', swatch: 'linear-gradient(135deg,#1f1510,#d6a77a 60%,#e9c89b)' },
   { id: 'midnight', name: 'Midnight (OLED)', swatch: 'linear-gradient(135deg,#000,#1a1a24 50%,#8ab4ff)' },
+  { id: 'graphite', name: 'Graphite', swatch: 'linear-gradient(135deg,#17181a,#5a5d63 60%,#d0d3d8)' },
   { id: 'lavender', name: 'Lavender', swatch: 'linear-gradient(135deg,#ffffff,#b9a4ff 60%,#ff9ccb)' },
   { id: 'mint', name: 'Mint', swatch: 'linear-gradient(135deg,#ffffff,#6fd9a8 60%,#e6c14d)' },
 ];

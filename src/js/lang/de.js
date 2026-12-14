@@ -198,6 +198,7 @@ registerStrings('de', {
   'theme.midnight': 'Mitternacht (OLED)',
   'theme.lavender': 'Lavendel',
   'theme.mint': 'Minze',
+  'theme.graphite': 'Graphit',
   'theme.frost': 'Frost',
 
   'onb.welcome': 'Willkommen bei PopBro',
