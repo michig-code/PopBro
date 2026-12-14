@@ -65,6 +65,7 @@ function splitOnClose(id) {
 
 function splitReset() {
   split = null;
+  if (splitLayer) { splitLayer.hidden = true; splitPlaceSettings(); }
   splitDrag = null;
   if (splitLayer) splitLayer.hidden = true;
 }
@@ -75,7 +76,7 @@ function splitApplyNative() {
   if (splitDrag && splitDrag.started && splitDrag.mode === 'split') { invoke('tab_hide_all'); return true; }
   if (!split || !split.active || !getTab(split.a) || !getTab(split.b)) {
     if (split && (!getTab(split.a) || !getTab(split.b))) split = null;
-    if (splitLayer) { splitLayer.hidden = true; $viewport.classList.remove('split-on'); }
+    if (splitLayer) { splitLayer.hidden = true; $viewport.classList.remove('split-on'); splitPlaceSettings(); }
     return false;
   }
   splitRender();
@@ -175,6 +176,7 @@ function splitRender() {
     pane.querySelector('.sp-host').textContent = host || t('split.newTab');
     pane.querySelector('.sp-url').textContent = tab.url || '';
     pane.classList.toggle('blank', !tab.url);
+    pane.classList.toggle('internal', isInternalUrl(tab.url));
     pane.querySelector('.sp-search input').placeholder = t('split.search');
     const titles = { swap: 'split.swap', max: 'split.maximize', close: 'split.close' };
     pane.querySelectorAll('.sp-btn').forEach((b) => { b.title = t(titles[b.dataset.act]); });
@@ -189,10 +191,28 @@ function splitRender() {
       fav.appendChild(img);
     }
   });
+  splitPlaceSettings();
   if (fresh || wasHidden) {
     splitLayer.classList.remove('enter');
     void splitLayer.offsetWidth;
     splitLayer.classList.add('enter');
+  }
+}
+
+/* Internal pages (popbro://settings) are DOM, not native views: host the settings
+   panel inside the pane that shows them instead of a placeholder card. */
+function splitPlaceSettings() {
+  const el = document.getElementById('settings');
+  if (!el) return;
+  const on = split && split.active && splitLayer && !splitLayer.hidden;
+  const side = on && splitSides().find(([, id]) => isInternalUrl(getTab(id).url));
+  const body = side && splitLayer.querySelector(`.split-pane[data-side="${side[0]}"] .sp-body`);
+  splitLayer.querySelectorAll('.split-pane').forEach((p) => p.classList.remove('has-settings'));
+  if (body) {
+    if (el.parentNode !== body) { body.appendChild(el); renderSettings(); }
+    body.parentNode.classList.add('has-settings');
+  } else if (el.parentNode !== $viewport) {
+    $viewport.insertBefore(el, $viewport.firstChild);
   }
 }
 
@@ -228,7 +248,7 @@ function splitMaximize(side) {
 function splitClose() {
   if (!split) return;
   split = null;
-  if (splitLayer) { splitLayer.hidden = true; }
+  if (splitLayer) { splitLayer.hidden = true; splitPlaceSettings(); }
   $viewport.classList.remove('split-on');
   syncChrome();
   renderTabs();
