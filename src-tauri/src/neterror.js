@@ -16,8 +16,9 @@
     proxy: ['Proxy-Fehler', 'Der Proxy-Server antwortet nicht oder verlangt eine Anmeldung.'],
     other: ['Seite konnte nicht geladen werden', '{h} ist gerade nicht erreichbar.'],
     retry: 'Erneut versuchen', game: 'Signal Hop', start: 'Leertaste, ↑ oder Klick zum Starten',
-    over: 'Verbindung verloren! Nochmal mit Leertaste', best: 'Rekord', title: 'Signal Hop · Minispiel',
+    over: 'Verbindung verloren! Nochmal mit Leertaste', best: 'Rekord', title: 'Datenstrom',
     hint: 'Springen: Leertaste / ↑ / Klick · Doppelsprung möglich · Sammle WLAN-Signale',
+    game2: 'Datenstrom', hint2: 'Lenken: Pfeiltasten / WASD / Wischen · Sammle Signale, meide Wände und dich selbst', start2: 'Pfeiltaste oder Klick zum Starten', over2: 'Datenstrom gerissen! Pfeiltaste zum Neustart', switch: 'Anderes Spiel',
   } : {
     offline: ['No internet connection', 'Check your Wi-Fi or network cable. PopBro reloads the page by itself as soon as you are back online.'],
     dns: ['Site not found', 'The address {h} could not be found. Maybe a typo, or the DNS server is not answering.'],
@@ -28,8 +29,9 @@
     proxy: ['Proxy error', 'The proxy server is not answering or wants you to sign in.'],
     other: ['Page could not be loaded', '{h} cannot be reached right now.'],
     retry: 'Try again', game: 'Signal Hop', start: 'Space, ↑ or click to start',
-    over: 'Signal lost! Space to retry', best: 'Best', title: 'Signal Hop · mini game',
+    over: 'Signal lost! Space to retry', best: 'Best', title: 'Data Stream',
     hint: 'Jump: Space / ↑ / click · double jump allowed · collect Wi-Fi signals',
+    game2: 'Data Stream', hint2: 'Steer: arrow keys / WASD / swipe · collect signals, avoid walls and yourself', start2: 'Arrow key or click to start', over2: 'Stream broken! Arrow key to retry', switch: 'Other game',
   };
   const game = cfg.mode === 'game';
   const msg = T[cfg.kind] || T.other;
@@ -64,8 +66,8 @@
   const root = document.documentElement;
   root.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
     <body><div class="pb-card"><div class="pb-icon">${icon}</div>${head}
-    <div class="pb-gh"${game ? ' style="margin-top:16px"' : ''}><b>${esc(T.game)}</b><span id="pb-best"></span></div>
-    <div class="pb-game"><canvas id="pb-c"></canvas></div></div></body>`;
+    <div id="pb-gw" style="display:none;opacity:0;transition:opacity .5s"><div class="pb-gh"${game ? ' style="margin-top:16px"' : ''}><b id="pb-gt" >${esc(T.game)}</b><span id="pb-best"></span></div>
+    <div class="pb-game"><canvas id="pb-c"></canvas></div></div></div></body>`;
   document.title = game ? T.title : msg[0];
   const st = document.createElement('style');
   st.textContent = css;
@@ -81,15 +83,16 @@
   /* ---------------------------------------------------------- Signal Hop */
   const cv = document.getElementById('pb-c');
   const cx = cv.getContext('2d');
-  const H = 170, GROUND = 140, COLORS = ['#2bd4c4', '#8b5cf6', '#ec4899', '#f59e0b'];
+  const H = 168, GROUND = 140, COLORS = ['#2bd4c4', '#8b5cf6', '#ec4899', '#f59e0b'];
   let W = 600, dpr = 1;
   const fit = () => { dpr = window.devicePixelRatio || 1; W = cv.clientWidth || 600; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   fit();
   window.addEventListener('resize', fit);
-  let best = 0;
-  try { best = +localStorage.getItem('pbSignalHop') || 0; } catch (e) { /* opaque origin */ }
+  let best = 0, mode = 1, sbest = 0; // mode 0 = Signal Hop, 1 = Data Stream
+  try { best = +localStorage.getItem('pbSignalHop') || 0; sbest = +localStorage.getItem('pbDataStream') || 0; mode = 1; } catch (e) { /* opaque origin */ }
   const bestEl = document.getElementById('pb-best');
-  const showBest = () => { bestEl.textContent = best ? T.best + ': ' + best : ''; };
+  const gt = document.getElementById('pb-gt');
+  const showBest = () => { const b = mode ? sbest : best; bestEl.textContent = b ? T.best + ': ' + b : ''; gt.textContent = mode ? T.game2 : T.game; };
   showBest();
 
   let state = 'idle', p, obs, bits, sparks, speed, score, t, spawnIn, last = 0;
@@ -99,16 +102,78 @@
   }
   reset();
   function jump() {
+    if (mode) { snKey(-1); return; }
     if (state !== 'run') { reset(); state = 'run'; return; }
     if (p.jumps < 2) { p.vy = p.jumps ? -9 : -11; p.jumps++; p.sq = 1; }
   }
   const keyJump = (e) => {
+    if (mode && /^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code) && !/INPUT|TEXTAREA|BUTTON/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); snKey(e.code); return; }
+    if (mode) return;
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       if (!e.target || !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); jump(); }
     }
   };
   window.addEventListener('keydown', keyJump, true);
-  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); });
+  let sw = null;
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); sw = { x: e.clientX, y: e.clientY }; if (!mode) jump(); });
+  cv.addEventListener('pointerup', (e) => {
+    if (!mode || !sw) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+    if (Math.abs(dx) + Math.abs(dy) < 20) snKey(-1);
+    else snKey(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp'));
+  });
+  if (game && mode) { const pe = document.querySelector('.pb-card > p'); if (pe) pe.textContent = ''; }
+  showBest();
+
+  /* --------------------------------------------------------- Data Stream */
+  const CS = 14, ROWS = 12;
+  const sn = { state: 'idle' };
+  let snake, dir, nd, food, acc = 0, ssc = 0;
+  function snReset() {
+    const cols = Math.floor(W / CS);
+    snake = [{ x: 5, y: 6 }, { x: 4, y: 6 }, { x: 3, y: 6 }]; dir = { x: 1, y: 0 }; nd = dir; ssc = 0; sn.cols = cols; placeFood();
+  }
+  function placeFood() {
+    for (let i = 0; i < 200; i++) {
+      const f = { x: Math.floor(Math.random() * sn.cols), y: Math.floor(Math.random() * ROWS) };
+      if (!snake.some((s) => s.x === f.x && s.y === f.y)) { food = f; return; }
+    }
+  }
+  const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+  function snKey(k) {
+    if (sn.state !== 'run') { snReset(); sn.state = 'run'; acc = 0; }
+    const d = DIRS[k];
+    if (d && !(d[0] === -dir.x && d[1] === -dir.y)) nd = { x: d[0], y: d[1] };
+  }
+  function snStep() {
+    dir = nd;
+    const h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (h.x < 0 || h.y < 0 || h.x >= sn.cols || h.y >= ROWS || snake.some((s) => s.x === h.x && s.y === h.y)) {
+      sn.state = 'over'; burst(h.x * CS + 7, h.y * CS + 7, '#ec4899');
+      if (ssc > sbest) { sbest = ssc; try { localStorage.setItem('pbDataStream', ssc); } catch (e) { /* ignore */ } showBest(); }
+      return;
+    }
+    snake.unshift(h);
+    if (h.x === food.x && h.y === food.y) { ssc += 10; burst(h.x * CS + 7, h.y * CS + 7, '#2bd4c4'); placeFood(); } else snake.pop();
+  }
+  function snDraw() {
+    cx.clearRect(0, 0, W, H);
+    cx.fillStyle = 'rgba(255,255,255,.05)';
+    for (let x = 0; x < sn.cols; x++) for (let y = 0; y < ROWS; y++) cx.fillRect(x * CS + 6, y * CS + 6, 2, 2);
+    wifi(food.x * CS + 7, food.y * CS + 5, 0.9, '#2bd4c4');
+    snake.forEach((s, i) => {
+      cx.fillStyle = COLORS[(Math.floor(i / 2)) % 4]; cx.globalAlpha = Math.max(1 - i * 0.02, 0.45);
+      cx.beginPath(); cx.arc(s.x * CS + 7, s.y * CS + 7, i ? 5.5 : 6.8, 0, 7); cx.fill();
+    });
+    cx.globalAlpha = 1;
+    sparks.forEach((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.25; s.life--; cx.globalAlpha = Math.max(s.life / 30, 0); cx.fillStyle = s.c; cx.fillRect(s.x, s.y, 3, 3); });
+    cx.globalAlpha = 1; sparks = sparks.filter((s) => s.life > 0);
+    cx.fillStyle = '#e8e8f0'; cx.font = '600 13px Segoe UI,sans-serif'; cx.textAlign = 'right';
+    cx.fillText(String(ssc).padStart(5, '0'), W - 14, 22);
+    if (sn.state !== 'run') { cx.textAlign = 'center'; cx.font = '600 14px Segoe UI,sans-serif'; cx.fillStyle = 'rgba(232,232,240,.9)'; cx.fillText(sn.state === 'over' ? T.over2 : T.start2, W / 2, 84); }
+    cx.textAlign = 'left';
+  }
+  snReset();
 
   function spawn() {
     const r = Math.random();
@@ -198,11 +263,70 @@
   function loop(now) {
     if (!cv.isConnected) return;
     if (now - last > 1000) last = now - 16; // tab was hidden
+    if (mode) {
+      if (sn.state === 'run') { acc += now - (last || now); if (acc > 500) acc = 0; while (acc >= 110) { snStep(); acc -= 110; if (sn.state !== 'run') break; } }
+      last = now; snDraw(); requestAnimationFrame(loop); return;
+    }
     while (state === 'run' && now - last >= 16) { step(); last += 16.67; }
     if (state !== 'run') last = now;
     draw();
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+  /* ------------------------------------------- crawling snake -> minigame */
+  (function crawler() {
+    const N = 9, dots = [];
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5';
+    for (let i = 0; i < N; i++) {
+      const d = document.createElement('div');
+      const r = i ? 8 - i * 0.4 : 11;
+      d.style.cssText = `position:absolute;left:0;top:0;width:${r * 2}px;height:${r * 2}px;margin:${-r}px 0 0 ${-r}px;border-radius:50%;background:${COLORS[Math.floor(i / 2) % 4]};box-shadow:0 0 10px ${COLORS[Math.floor(i / 2) % 4]}88;will-change:transform`;
+      if (!i) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.style.padding = '8px'; d.style.margin = `${-r - 8}px 0 0 ${-r - 8}px`; d.style.backgroundClip = 'content-box'; d.title = ''; }
+      wrap.appendChild(d); dots.push(d);
+    }
+    // eyes on the head
+    dots[0].innerHTML = '<i style="position:absolute;left:16px;top:11px;width:4px;height:4px;border-radius:50%;background:#16161d"></i><i style="position:absolute;left:16px;top:20px;width:4px;height:4px;border-radius:50%;background:#16161d"></i>';
+    document.body.appendChild(wrap);
+    let hx = -30, ph = 0, flying = false, trail = [];
+    const baseY = () => Math.max(window.innerHeight - 40, 80);
+    function frame() {
+      if (!wrap.isConnected) return;
+      if (!flying) {
+        hx += 1.6; ph += 0.07;
+        if (hx > window.innerWidth + 140) hx = -30;
+        const y = baseY() + Math.sin(ph * 2) * 9;
+        trail.unshift({ x: hx, y }); if (trail.length > N * 9) trail.pop();
+        dots.forEach((d, i) => { const q = trail[Math.min(i * 6, trail.length - 1)] || { x: hx, y }; d.style.transform = `translate(${q.x}px,${q.y}px)`; });
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    dots[0].addEventListener('click', () => {
+      if (flying) return;
+      flying = true;
+      const gw = document.getElementById('pb-gw');
+      gw.style.display = 'block'; fit(); snReset(); void gw.offsetWidth; gw.style.opacity = '1';
+      const cr = cv.getBoundingClientRect();
+      const tx = cr.left + 5 * CS + 7, ty = cr.top + 6 * CS + 7; // start cell of the game
+      dots.forEach((d, i) => {
+        const from = trail[Math.min(i * 6, trail.length - 1)] || { x: hx, y: baseY() };
+        const mx = (from.x + tx) / 2 + 80, my = Math.min(from.y, ty) - 120;
+        const tgt = { x: cr.left + (5 - i) * CS + 7, y: ty };
+        d.animate([
+          { transform: `translate(${from.x}px,${from.y}px) scale(1)` },
+          { transform: `translate(${mx}px,${my}px) scale(1.5) rotate(180deg)`, offset: 0.55 },
+          { transform: `translate(${tgt.x}px,${tgt.y}px) scale(.7)` },
+        ], { duration: 900, delay: i * 70, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+      });
+      setTimeout(() => {
+        wrap.remove();
+        { const pe = document.querySelector('.pb-card > p'); if (pe && game) pe.textContent = T.hint2; }
+        snReset(); sn.state = 'idle';
+        cv.animate([{ boxShadow: '0 0 0 0 #2bd4c4' }, { boxShadow: '0 0 0 14px #2bd4c400' }], { duration: 600 });
+        burst(5 * CS + 7, 6 * CS + 7, '#2bd4c4');
+      }, 900 + N * 70);
+    });
+  })();
   return 'ok';
 })(__CFG__);
