@@ -189,3 +189,16 @@ html.split-dragging, html.split-dragging * { cursor: grabbing !important; }
 .dir-v > .split-divider i { width: 42px; height: 4px; }
 .split-divider:hover i, .split-divider.drag i { background: var(--accent); box-shadow: 0 0 12px var(--accent-glow); height: 64px; }
 .dir-v > .split-divider:hover i, .dir-v > .split-divider.drag i { height: 4px; width: 64px; }
+
+/* settings panel hosted inside a split pane */
+.split-pane.has-settings .sp-card { display: none; }
+.sp-body { container-type: size; }
+.sp-body > .settings {
+  position: absolute; inset: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr);
+  gap: 10px; padding: 10px; overflow: hidden; animation: none;
+}
+@container (max-width: 700px) {
+  .sp-body > .settings { grid-template-columns: 64px minmax(0, 1fr); }
+  .sp-body .set-brand span:last-child, .sp-body .set-nav-item span:last-child, .sp-body .set-find { display: none; }
+  .sp-body .set-input { width: 160px; }
+}
