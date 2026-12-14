@@ -574,9 +574,9 @@
   --glass-blur: 28px;
 
   --window-tint: rgba(44, 44, 48, 0.6);
-  --preview-wallpaper: radial-gradient(circle at 20% 25%, #5a5d63 0, transparent 45%),
-    radial-gradient(circle at 80% 70%, #3c3f45 0, transparent 45%),
-    linear-gradient(160deg, #26272b, #17181a);
+  --preview-wallpaper: radial-gradient(circle at 15% 15%, #8a8f99 0, transparent 50%),
+    radial-gradient(circle at 90% 85%, #6b6560 0, transparent 50%),
+    linear-gradient(135deg, #4a4d54, #2a2b2f 55%, #1b1c1f);
 
   --glass-bg: rgba(255, 255, 255, 0.07);
   --glass-border: rgba(255, 255, 255, 0.14);
